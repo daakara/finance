@@ -40,7 +40,7 @@ class TestApiKeyAuthRoutingSecurity(unittest.TestCase):
             "public_health": 0,
             "public_instruments": 0,
             "delegated_cache": 0,
-            "protected_secret": 0,
+            "protected_classified": 0,
             "protected_dynamic": 0,
             "protected_slash": 0,
             "mounted_action": 0,
@@ -67,7 +67,7 @@ class TestApiKeyAuthRoutingSecurity(unittest.TestCase):
         # Registered protected static endpoint: /api/v1/protected/classified
         @self.app.get("/api/v1/protected/classified")
         def protected_classified_endpoint():
-            self.handler_invocations["protected_secret"] += 1
+            self.handler_invocations["protected_classified"] += 1
             return {"data": "classified_payload"}
 
         # Registered protected dynamic endpoint: /api/v1/protected/users/{user_id}
@@ -148,7 +148,7 @@ class TestApiKeyAuthRoutingSecurity(unittest.TestCase):
                 self.assertEqual(data["message"], "Authentication service is currently unavailable.")
                 self.assertNotIn("ARX_API_KEY", data["message"])
                 self.assertEqual(resp.headers.get("X-Content-Type-Options"), "nosniff")
-                self.assertEqual(self.handler_invocations["protected_secret"], 0)
+                self.assertEqual(self.handler_invocations["protected_classified"], 0)
 
                 # Confirm CRITICAL log specifically fired for the protected route
                 critical_messages = [r.getMessage() for r in log_capture.records if r.levelno == logging.CRITICAL]
@@ -209,7 +209,7 @@ class TestApiKeyAuthRoutingSecurity(unittest.TestCase):
             resp_missing = self.client.get("/api/v1/protected/classified")
             self.assertEqual(resp_missing.status_code, 401)
             self.assertEqual(resp_missing.json()["error"], "Unauthorized")
-            self.assertEqual(self.handler_invocations["protected_secret"], 0)
+            self.assertEqual(self.handler_invocations["protected_classified"], 0)
 
             # Invalid key -> 403
             resp_invalid = self.client.get(
@@ -217,7 +217,7 @@ class TestApiKeyAuthRoutingSecurity(unittest.TestCase):
             )
             self.assertEqual(resp_invalid.status_code, 403)
             self.assertEqual(resp_invalid.json()["error"], "Forbidden")
-            self.assertEqual(self.handler_invocations["protected_secret"], 0)
+            self.assertEqual(self.handler_invocations["protected_classified"], 0)
 
             # Valid key -> 200
             resp_valid = self.client.get(
@@ -225,7 +225,7 @@ class TestApiKeyAuthRoutingSecurity(unittest.TestCase):
             )
             self.assertEqual(resp_valid.status_code, 200)
             self.assertEqual(resp_valid.json()["data"], "classified_payload")
-            self.assertEqual(self.handler_invocations["protected_secret"], 1)
+            self.assertEqual(self.handler_invocations["protected_classified"], 1)
 
     # -------------------------------------------------------------------------
     # 6. Framework-Aware Matching: Dynamic Parameters & Trailing Slashes
@@ -290,20 +290,20 @@ class TestApiKeyAuthRoutingSecurity(unittest.TestCase):
         with patch.dict(os.environ, {"ENVIRONMENT": "production", "ARX_API_KEY": ""}):
             resp_500 = self.client.post("/api/v1/protected/classified")
             self.assertEqual(resp_500.status_code, 500)
-            self.assertEqual(self.handler_invocations["protected_secret"], 0)
+            self.assertEqual(self.handler_invocations["protected_classified"], 0)
 
         # Configured key in production without auth header -> 401
         with patch.dict(os.environ, {"ENVIRONMENT": "production", "ARX_API_KEY": "prod-secret-key-42"}):
             resp_401 = self.client.post("/api/v1/protected/classified")
             self.assertEqual(resp_401.status_code, 401)
-            self.assertEqual(self.handler_invocations["protected_secret"], 0)
+            self.assertEqual(self.handler_invocations["protected_classified"], 0)
 
             # Configured key with invalid auth header -> 403
             resp_403 = self.client.post(
                 "/api/v1/protected/classified", headers={"X-API-Key": "wrong-key"}
             )
             self.assertEqual(resp_403.status_code, 403)
-            self.assertEqual(self.handler_invocations["protected_secret"], 0)
+            self.assertEqual(self.handler_invocations["protected_classified"], 0)
 
             # Configured key with VALID auth header -> Starlette handles method mismatch and returns 405
             resp_405 = self.client.post(
@@ -311,7 +311,7 @@ class TestApiKeyAuthRoutingSecurity(unittest.TestCase):
             )
             self.assertEqual(resp_405.status_code, 405)
             # The protected GET handler was NEVER invoked
-            self.assertEqual(self.handler_invocations["protected_secret"], 0)
+            self.assertEqual(self.handler_invocations["protected_classified"], 0)
 
     # -------------------------------------------------------------------------
     # 8. Generic Client Errors: Zero Exposure of Environment Variables
