@@ -50,6 +50,7 @@ def main():
         "tests/test_sec_disclosure_postgres_integration.py",
         "tests/test_sec_disclosure_view.py",
         "tests/test_fred_sec_presentation_integrity.py",
+        "tests/test_api_key_auth_routing_security.py",
     ]
 
     cmd = [sys.executable, "-m", "pytest"] + test_files + ["-v"]

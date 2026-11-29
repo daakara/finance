@@ -1,7 +1,7 @@
 {
-  "release_candidate_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
+  "release_candidate_commit": "7e97debee0e0176daad4744c444a015a5bd945f3",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 97,
+  "total_files": 98,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -343,11 +343,11 @@
     },
     "api/middleware/api_key_auth.py": {
       "operation": "M",
-      "originating_pr_number": 323,
-      "originating_commit": "47b6e1546867e9c9419b8b96be28cbbe1445a82c",
-      "governing_requirement": "PR #323: discover new US listings from existing authenticated reference directory without history or scoring prerequisites",
-      "sha256": "8fac0bdedfd12373a2e80dd44fc747d15f5fcfcb3c5e6d604ae5f65867cf154f",
-      "size_bytes": 11718
+      "originating_pr_number": 334,
+      "originating_commit": "7e97debee0e0176daad4744c444a015a5bd945f3",
+      "governing_requirement": "PR #334: Framework-aware route matching and fail-closed authentication (ARX-TERMINAL-42 / #203)",
+      "sha256": "2a1dc683f660e3428d1e2fc78f37946ed9bccf27ba0f6f1333adb1a3888f58ac",
+      "size_bytes": 15605
     },
     "api/routes/market.py": {
       "operation": "M",
@@ -780,6 +780,14 @@
       "governing_requirement": "PR #332: Backend SEC disclosure view tests for neutral transaction codes and filing attribution",
       "sha256": "560631f62ca3286da966310fb5721a86d5577024d153ac0006ce35fd0d43394d",
       "size_bytes": 22012
+    },
+    "tests/test_api_key_auth_routing_security.py": {
+      "operation": "A",
+      "originating_pr_number": 334,
+      "originating_commit": "7e97debee0e0176daad4744c444a015a5bd945f3",
+      "governing_requirement": "PR #334: Framework-aware route matching security regression suite (ARX-TERMINAL-42 / #203)",
+      "sha256": "926a63da17d840ef0771d75384fd434ccb6a8c5b6f55f8da94e19b0c0dc70bda",
+      "size_bytes": 17322
     }
   },
   "qualification_framework_files": {
@@ -789,14 +797,14 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR list including PR #332 and PR #333",
-      "sha256": "28fc310c5d915a3eda95cda868324a1659af4ba08c2990d25da67808b5aa50a8",
-      "size_bytes": 58271
+      "description": "Hardened diff integrity validation with approved PR list including PR #332, PR #333, and PR #334",
+      "sha256": "8dff0374d420901f79ce8e86e0a50033d3a9d3d6c30a31a8a466afd8c00a9bcd",
+      "size_bytes": 58276
     },
     "scripts/release/rq03_backend_regression.py": {
-      "description": "Backend regression runner including Cornish-Fisher and Radar behavioral test suites (ccxt-dependent contract test run on hosted CI only)",
-      "sha256": "b16db9e548fc1a247259f1c423d8beba7a2e00e305bfa89cddf350abe199c59a",
-      "size_bytes": 4703
+      "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
+      "sha256": "d1941dee90a84c73fd025ae0311baba6a92c07f04c20bfe7891017dd3b2a4541",
+      "size_bytes": 4758
     },
     "scripts/release/rq04_frontend_regression.py": {
       "description": "Frontend regression runner including typecheck, sizing, Spotlight, CDNS, SEC Form 4, Radar, Risk Metrics, and Mobile Chart & Preflight Truth suites",
