@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, Suspense, useRef } from 'react
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import TerminalShell from '../../components/terminal/TerminalShell';
-import PageIntro from '../../components/PageIntro';
+import PageIntro, { PageIntroAction } from '../../components/PageIntro';
 import {
   calculateGovernedPositionSize,
   getTraderContextFromUnifiedCockpit,
@@ -38,7 +38,17 @@ function formatPct(val: number | null | undefined): string {
   return `${val >= 0 ? "+" : ""}${val.toFixed(1)}%`;
 }
 
-function SetupsContent() {
+interface SetupsContentProps {
+  executionMode: 'STANDARD' | 'GUIDED' | 'QUANT';
+  onSetupChange?: (info: {
+    ticker: string | null;
+    isActionable?: boolean;
+    primaryAction?: PageIntroAction;
+    secondaryAction?: PageIntroAction;
+  }) => void;
+}
+
+function SetupsContent({ executionMode, onSetupChange }: SetupsContentProps) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const tickerParam = searchParams.get('ticker') || searchParams.get('symbol') || null;
@@ -51,7 +61,6 @@ function SetupsContent() {
   const [unsupportedError, setUnsupportedError] = useState<string | null>(null);
   const [showMobileCatalog, setShowMobileCatalog] = useState(false);
   const [browseError, setBrowseError] = useState<string | null>(null);
-  const [executionMode, setExecutionMode] = useState<'STANDARD' | 'GUIDED' | 'QUANT'>('GUIDED');
   const [userRole, setUserRole] = useState<'DAY_TRADER' | 'LONG_TERM'>('LONG_TERM');
   const [copyStatus, setCopyStatus] = useState<'IDLE' | 'SUCCESS' | 'FAILED'>('IDLE');
   const [copyErrorMessage, setCopyErrorMessage] = useState<string | null>(null);
@@ -434,115 +443,31 @@ function SetupsContent() {
     };
   }, [showFillModal]);
 
-  const handleModeKeyDown = (e: React.KeyboardEvent, current: 'STANDARD' | 'GUIDED' | 'QUANT') => {
-    const modes: ('STANDARD' | 'GUIDED' | 'QUANT')[] = ['STANDARD', 'GUIDED', 'QUANT'];
-    const idx = modes.indexOf(current);
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-      e.preventDefault();
-      const next = modes[(idx + 1) % modes.length];
-      setExecutionMode(next);
-      document.getElementById(`tab-mode-${next.toLowerCase()}`)?.focus();
-    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      const prev = modes[(idx - 1 + modes.length) % modes.length];
-      setExecutionMode(prev);
-      document.getElementById(`tab-mode-${prev.toLowerCase()}`)?.focus();
-    } else if (e.key === 'Home') {
-      e.preventDefault();
-      setExecutionMode(modes[0]);
-      document.getElementById(`tab-mode-${modes[0].toLowerCase()}`)?.focus();
-    } else if (e.key === 'End') {
-      e.preventDefault();
-      setExecutionMode(modes[modes.length - 1]);
-      document.getElementById(`tab-mode-${modes[modes.length - 1].toLowerCase()}`)?.focus();
-    }
-  };
+  useEffect(() => {
+    const ticker = selectedSetup?.ticker || (tickerParam ? tickerParam.trim().toUpperCase() : null);
+    const primaryAction =
+      isActionable && sizing.isAvailable && sizing.recommendedShares > 0
+        ? {
+            label: "Record Broker Fill →",
+            onClick: handleOpenFillModal,
+          }
+        : undefined;
+
+    const secondaryAction = {
+      label: "Explore Radar Candidates →",
+      href: "/radar",
+    };
+
+    onSetupChange?.({
+      ticker,
+      isActionable: selectedSetup?.isActionable,
+      primaryAction,
+      secondaryAction,
+    });
+  }, [selectedSetup, tickerParam, isActionable, sizing.isAvailable, sizing.recommendedShares, onSetupChange]);
 
   return (
-    <TerminalShell
-      activeHub="setups"
-      activeSymbol={selectedSetup?.ticker || (tickerParam ? tickerParam.trim().toUpperCase() : null)}
-    >
-      <div className="space-y-6 pb-20 md:pb-0">
-        {/* Hub Guidance & Orientation (A3-AC1, A3-AC2, A3-AC5) */}
-        <PageIntro
-          hubId="setups"
-          title={selectedSetup?.ticker ? `Setups — ${selectedSetup.ticker}` : "Setups"}
-          purpose="Prepare and size your execution ticket according to risk limits."
-          badge={selectedSetup?.isActionable ? "Actionable Setup" : "Setup Sizing"}
-          symbol={selectedSetup?.ticker || (tickerParam ? tickerParam.trim().toUpperCase() : null)}
-          primaryAction={
-            isActionable && sizing.isAvailable && sizing.recommendedShares > 0
-              ? {
-                  label: "Record Broker Fill →",
-                  onClick: handleOpenFillModal,
-                }
-              : undefined
-          }
-          secondaryAction={{
-            label: "Explore Radar Candidates →",
-            href: "/radar",
-          }}
-        >
-          {/* Mode Switcher (WAI-ARIA Tablist) */}
-          <div
-            role="tablist"
-            aria-label="Execution Modes"
-            className="flex flex-wrap items-center gap-1 p-1 bg-[var(--surface-1)] rounded-xl border border-[var(--border-subtle)] max-w-full"
-          >
-            <button
-              type="button"
-              role="tab"
-              id="tab-mode-standard"
-              aria-selected={executionMode === 'STANDARD'}
-              aria-controls="panel-mode-standard"
-              tabIndex={executionMode === 'STANDARD' ? 0 : -1}
-              onKeyDown={(e) => handleModeKeyDown(e, 'STANDARD')}
-              onClick={() => setExecutionMode('STANDARD')}
-              className={`focus-ring px-2 sm:px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-all cursor-pointer ${
-                executionMode === 'STANDARD'
-                  ? 'bg-slate-800 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              Standard
-            </button>
-            <button
-              type="button"
-              role="tab"
-              id="tab-mode-guided"
-              aria-selected={executionMode === 'GUIDED'}
-              aria-controls="panel-mode-guided"
-              tabIndex={executionMode === 'GUIDED' ? 0 : -1}
-              onKeyDown={(e) => handleModeKeyDown(e, 'GUIDED')}
-              onClick={() => setExecutionMode('GUIDED')}
-              className={`focus-ring px-2 sm:px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-all cursor-pointer ${
-                executionMode === 'GUIDED'
-                  ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/40 shadow-sm font-bold'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <span>🛡️ Guided<span className="hidden sm:inline"> (Recommended)</span></span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              id="tab-mode-quant"
-              aria-selected={executionMode === 'QUANT'}
-              aria-controls="panel-mode-quant"
-              tabIndex={executionMode === 'QUANT' ? 0 : -1}
-              onKeyDown={(e) => handleModeKeyDown(e, 'QUANT')}
-              onClick={() => setExecutionMode('QUANT')}
-              className={`focus-ring px-2 sm:px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-all cursor-pointer ${
-                executionMode === 'QUANT'
-                  ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40 shadow-sm font-bold'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              🔬 Quant
-            </button>
-          </div>
-        </PageIntro>
+    <>
 
         {/* Loading Indicator */}
         {loadState === 'LOADING' && (
@@ -1201,22 +1126,134 @@ function SetupsContent() {
             </div>
           </div>
         )}
-      </div>
       <SynthesisMobileDock activeSymbol={selectedSetup?.ticker || tickerParam || null} />
-    </TerminalShell>
+    </>
   );
 }
 
 export default function SetupsPage() {
+  const [activeSetupInfo, setActiveSetupInfo] = useState<{
+    ticker: string | null;
+    isActionable?: boolean;
+    primaryAction?: PageIntroAction;
+    secondaryAction?: PageIntroAction;
+  } | null>(null);
+  const [executionMode, setExecutionMode] = useState<'STANDARD' | 'GUIDED' | 'QUANT'>('GUIDED');
+
+  const handleModeKeyDown = (e: React.KeyboardEvent, current: 'STANDARD' | 'GUIDED' | 'QUANT') => {
+    const modes: ('STANDARD' | 'GUIDED' | 'QUANT')[] = ['STANDARD', 'GUIDED', 'QUANT'];
+    const idx = modes.indexOf(current);
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      const next = modes[(idx + 1) % modes.length];
+      setExecutionMode(next);
+      document.getElementById(`tab-mode-${next.toLowerCase()}`)?.focus();
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const prev = modes[(idx - 1 + modes.length) % modes.length];
+      setExecutionMode(prev);
+      document.getElementById(`tab-mode-${prev.toLowerCase()}`)?.focus();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setExecutionMode(modes[0]);
+      document.getElementById(`tab-mode-${modes[0].toLowerCase()}`)?.focus();
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      setExecutionMode(modes[modes.length - 1]);
+      document.getElementById(`tab-mode-${modes[modes.length - 1].toLowerCase()}`)?.focus();
+    }
+  };
+
   return (
-    <Suspense fallback={
-      <TerminalShell activeHub="setups">
-        <div className="p-12 text-center text-slate-400 font-mono">
-          Loading Tactical Setups...
-        </div>
-      </TerminalShell>
-    }>
-      <SetupsContent />
-    </Suspense>
+    <TerminalShell
+      activeHub="setups"
+      activeSymbol={activeSetupInfo?.ticker || null}
+    >
+      <div className="space-y-6 pb-20 md:pb-0">
+        {/* Hub Guidance & Orientation (A3-AC1, A3-AC2, A3-AC5) */}
+        <PageIntro
+          hubId="setups"
+          title={activeSetupInfo?.ticker ? `Tactical Trade Setups — ${activeSetupInfo.ticker}` : "Tactical Trade Setups"}
+          purpose="Prepare and size your execution ticket according to risk limits."
+          badge={activeSetupInfo?.isActionable ? "Actionable Setup" : "Setup Sizing"}
+          symbol={activeSetupInfo?.ticker || null}
+          primaryAction={activeSetupInfo?.primaryAction}
+          secondaryAction={activeSetupInfo?.secondaryAction || {
+            label: "Explore Radar Candidates →",
+            href: "/radar",
+          }}
+        >
+          {/* Mode Switcher (WAI-ARIA Tablist) */}
+          <div
+            role="tablist"
+            aria-label="Execution Modes"
+            className="flex flex-wrap items-center gap-1 p-1 bg-[var(--surface-1)] rounded-xl border border-[var(--border-subtle)] max-w-full"
+          >
+            <button
+              type="button"
+              role="tab"
+              id="tab-mode-standard"
+              aria-selected={executionMode === 'STANDARD'}
+              aria-controls="panel-mode-standard"
+              tabIndex={executionMode === 'STANDARD' ? 0 : -1}
+              onKeyDown={(e) => handleModeKeyDown(e, 'STANDARD')}
+              onClick={() => setExecutionMode('STANDARD')}
+              className={`focus-ring px-2 sm:px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-all cursor-pointer ${
+                executionMode === 'STANDARD'
+                  ? 'bg-slate-800 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              Standard
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-mode-guided"
+              aria-selected={executionMode === 'GUIDED'}
+              aria-controls="panel-mode-guided"
+              tabIndex={executionMode === 'GUIDED' ? 0 : -1}
+              onKeyDown={(e) => handleModeKeyDown(e, 'GUIDED')}
+              onClick={() => setExecutionMode('GUIDED')}
+              className={`focus-ring px-2 sm:px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-all cursor-pointer ${
+                executionMode === 'GUIDED'
+                  ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/40 shadow-sm font-bold'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <span>🛡️ Guided<span className="hidden sm:inline"> (Recommended)</span></span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-mode-quant"
+              aria-selected={executionMode === 'QUANT'}
+              aria-controls="panel-mode-quant"
+              tabIndex={executionMode === 'QUANT' ? 0 : -1}
+              onKeyDown={(e) => handleModeKeyDown(e, 'QUANT')}
+              onClick={() => setExecutionMode('QUANT')}
+              className={`focus-ring px-2 sm:px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-all cursor-pointer ${
+                executionMode === 'QUANT'
+                  ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40 shadow-sm font-bold'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              🔬 Quant
+            </button>
+          </div>
+        </PageIntro>
+
+        <Suspense fallback={
+          <div className="p-12 text-center text-slate-400 font-mono text-xs animate-pulse">
+            ⏳ Loading authoritative setup data from exchange tape...
+          </div>
+        }>
+          <SetupsContent
+            executionMode={executionMode}
+            onSetupChange={setActiveSetupInfo}
+          />
+        </Suspense>
+      </div>
+    </TerminalShell>
   );
 }

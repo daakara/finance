@@ -1,9 +1,9 @@
 {
-  "release_candidate_commit": "7e97debee0e0176daad4744c444a015a5bd945f3",
+  "release_candidate_commit": "00a19c0c8ec5298bcb4cbbbf383da894be4c9c81",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 98,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
+  "total_files": 115,
   "files": {
     ".github/workflows/asset-discovery.yml": {
       "operation": "A",
@@ -79,11 +79,11 @@
     },
     "api/routes/analytics.py": {
       "operation": "M",
-      "originating_pr_number": 324,
-      "originating_commit": "3c7ef0c922fe5ea0c79d5258c6ddbc1ada1eb158",
-      "governing_requirement": "TASK-OPEN-03 / PR #324 + PR #323: Cornish-Fisher gate integration with dynamic asset discovery",
-      "sha256": "c411ec36084469b80000cbb66e275807101b6c1b3ac6fdc03417af23b360ad38",
-      "size_bytes": 97681
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: Multi-exchange calendar caching, 17:35:30 CET Xetra auction buffer, and session completion semantics",
+      "sha256": "39aba9545d6fac358b12ea79ccc57084497f8dc5e2ac6a494f21803a6b6a1bd5",
+      "size_bytes": 101286
     },
     "data/research/sourced_fundamentals/raw/CIK0001045810/CIK0001045810_companyfacts.json": {
       "operation": "A",
@@ -207,11 +207,11 @@
     },
     "frontend/lib/api.ts": {
       "operation": "M",
-      "sha256": "7b186fd73564d8736df14306c755642fa3a38f755c613eab477185e023aa1438",
-      "size_bytes": 204358,
-      "originating_pr_number": 327,
-      "originating_commit": "0d4e3461f1fcc372ba443c36d9343f6cb766a1d2",
-      "governing_requirement": "ARX-S4-RADAR-001 / PR #327: Radar operational truth, candidate isolation, served-row date bounds, and pending state remediation"
+      "sha256": "4cb67d874189b62addcccea97581600f49ad9d0cc07dfe4e5542489d3b12d469",
+      "size_bytes": 204379,
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: Frontend API client currency normalization and foreign ticker routing"
     },
     "frontend/lib/assetDiscovery.ts": {
       "operation": "A",
@@ -239,11 +239,11 @@
     },
     "frontend/lib/preflightEvaluator.ts": {
       "operation": "M",
-      "originating_pr_number": 333,
-      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
-      "governing_requirement": "DEF-POL-CHK4-001: Fail closed Check #4 on unconfirmed distant earnings estimates and preserve 5-check denominator",
-      "sha256": "f46e8b11ef644a57da37698cb8ec1eddfe689eed3c4e0b9ccaf8efe4e271a42c",
-      "size_bytes": 52970
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: Preflight evaluator handling of German assets without SEC filings",
+      "sha256": "1fe096697838e8100266a7f27d5464fba7bd1d1e70c2feaebb118c8aed122a59",
+      "size_bytes": 53255
     },
     "frontend/package.json": {
       "operation": "M",
@@ -334,12 +334,12 @@
       "size_bytes": 25864
     },
     "analyst_dashboard/data/asset_discovery.py": {
-      "operation": "A",
-      "originating_pr_number": 323,
-      "originating_commit": "47b6e1546867e9c9419b8b96be28cbbe1445a82c",
-      "governing_requirement": "PR #323: discover new US listings from existing authenticated reference directory without history or scoring prerequisites",
-      "sha256": "a9b70e3aa640b8d5b0bf744c60177003144dd9de517e0e482fce5adf3525afa4",
-      "size_bytes": 5041
+      "operation": "M",
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: Retain German Xetra instrument identity (ISIN, MIC, provider routing)",
+      "sha256": "898c4754af47c43b514f4eb9b399e21183d5218d409e68225c41bfe757204350",
+      "size_bytes": 8702
     },
     "api/middleware/api_key_auth.py": {
       "operation": "M",
@@ -367,11 +367,11 @@
     },
     "frontend/app/page.tsx": {
       "operation": "M",
-      "originating_pr_number": 329,
-      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
-      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
-      "sha256": "2dad838473f858884b4637dc70878b1109524dd4166722ee8c36518dac22cf69",
-      "size_bytes": 58609
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: Terminal landing page currency support and research pilot indicators",
+      "sha256": "85794ac5ddbf3cdaaef0e8c57bdddd14fad64cb5662087bf2801da2cf214c85f",
+      "size_bytes": 59075
     },
     "frontend/components/discovery/DiscoveryLandingView.tsx": {
       "operation": "M",
@@ -415,11 +415,11 @@
     },
     "analyst_dashboard/analyzers/advanced_risk_analyzer.py": {
       "operation": "M",
-      "sha256": "d5d5fc8ff86da46272cd5f4ad1a5aa5fc8454b16bf7fc6da51891a96a98986e1",
-      "size_bytes": 33262,
-      "originating_pr_number": 324,
-      "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+      "sha256": "a184dc15cba1567c39c6c1d939f251f95598967fc38e579a4a9e5f8b97492a67",
+      "size_bytes": 33455,
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: Fail-closed FX position sizing and portfolio currency normalization"
     },
     "analyst_dashboard/analyzers/self_healing_engine.py": {
       "operation": "M",
@@ -511,16 +511,16 @@
     },
     "api/routes/screener.py": {
       "operation": "M",
-      "sha256": "3e658db0d558c651e3574a10960f99758cb9e03e61cc358d89cf102e591a8183",
-      "size_bytes": 141169,
-      "originating_pr_number": 327,
-      "originating_commit": "0d4e3461f1fcc372ba443c36d9343f6cb766a1d2",
-      "governing_requirement": "ARX-S4-RADAR-001 / PR #327: Radar operational truth, candidate isolation, served-row date bounds, and pending state remediation"
+      "sha256": "0cce1c69b8b062e07c5ebf7a1f10a0b6561a693970c704728bb0846f3be137e3",
+      "size_bytes": 141380,
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: Screener isolation and non-US asset handling"
     },
     "frontend/app/radar/page.tsx": {
       "operation": "M",
-      "sha256": "74a1d4eef520e2531ac7ea7344889c3b22ed106bdd68cc025a61968d2599d9fb",
-      "size_bytes": 139614,
+      "sha256": "7c6b94da6e3c4ef5dffdfa673430d898c188f59ba96b9c2841cab1095ea6580b",
+      "size_bytes": 140544,
       "originating_pr_number": 327,
       "originating_commit": "0d4e3461f1fcc372ba443c36d9343f6cb766a1d2",
       "governing_requirement": "ARX-S4-RADAR-001 / PR #327: Radar operational truth, candidate isolation, served-row date bounds, and pending state remediation"
@@ -583,11 +583,11 @@
     },
     "frontend/components/PreFlightChecklistModal.tsx": {
       "operation": "M",
-      "originating_pr_number": 329,
-      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
-      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
-      "sha256": "b3778605c2c2a2a63cf6c396fb71f0473d688960301f76963874c129bf886971",
-      "size_bytes": 42407
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: Preflight checklist foreign asset fail-closed disclosures",
+      "sha256": "a1ae8486f100823702c601260b8bc2db7e2980de910fa091918597cfdf585c7f",
+      "size_bytes": 43003
     },
     "frontend/components/PreFlightReadinessBar.tsx": {
       "operation": "M",
@@ -599,11 +599,11 @@
     },
     "frontend/components/PriceChart.tsx": {
       "operation": "M",
-      "sha256": "56cae61ac1d71773378adafa5e862a91994d663addd918b98cdb44f5b6a04e0e",
-      "size_bytes": 56095,
-      "originating_pr_number": 328,
-      "originating_commit": "c16ee72026d92ce657126edefa7d83b9085878bc",
-      "governing_requirement": "PR #328: grouped mobile-clean markers, compact levels legend, separated Candle/Range controls, accessible Activity drawer"
+      "sha256": "72a555b546296064d3efcfb39713117d25fb08d957976e59c02b29f2cbae73ca",
+      "size_bytes": 56566,
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: PriceChart currency truthfulness and explicit USD/EUR formatting"
     },
     "frontend/lib/tradeMarkers.ts": {
       "operation": "A",
@@ -614,12 +614,12 @@
       "governing_requirement": "PR #328: canonical Form 4 transaction classifier, open-market evidence guard, date provenance, and marker grouping"
     },
     "frontend/components/__tests__/MobileChartAndPreflightEvidenceTruth.test.tsx": {
-      "operation": "A",
-      "sha256": "52b1e36a5c5b6476080d431d4695bcdb93183c8eb903c4b3370728b4c08094c3",
-      "size_bytes": 24810,
-      "originating_pr_number": 328,
-      "originating_commit": "1ae7eaa766e66debf691f38b7075b1fb7c63da73",
-      "governing_requirement": "PR #328: focused behavioral regression suite for Form 4 labels, mobile chart readability, and preflight accounting"
+      "operation": "M",
+      "sha256": "dc0cae2e944c05fb86d4b751639f4725986a87db9b5becacb79d138d1100c3f9",
+      "size_bytes": 24856,
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: Mobile chart test fixture explicit USD passing for US assets"
     },
     "frontend/components/AdaptiveTerminal.tsx": {
       "operation": "M",
@@ -639,11 +639,11 @@
     },
     "frontend/components/OptimalEntryExitCard.tsx": {
       "operation": "M",
-      "originating_pr_number": 329,
-      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
-      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
-      "sha256": "ac93f7c8b3f2acb071cd10ba9ea4eb8922bcf7225cb1a916a4779e0702aeeece",
-      "size_bytes": 52247
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: Entry/exit card currency presentation for EUR instruments",
+      "sha256": "62d46b2fb9731c4c3f768cfc0395d892eca59a095f3a3d037ac621b0b101948c",
+      "size_bytes": 52650
     },
     "frontend/components/__tests__/NvdaStandardUxTruthfulness.test.tsx": {
       "operation": "A",
@@ -781,6 +781,62 @@
       "sha256": "560631f62ca3286da966310fb5721a86d5577024d153ac0006ce35fd0d43394d",
       "size_bytes": 22012
     },
+    "frontend/app/guide/page.tsx": {
+      "operation": "M",
+      "sha256": "3fdc31ed606662acef2d0243d0c8937f0e61e1ced2b61390d0e8fceeabc8787b",
+      "size_bytes": 5588,
+      "originating_pr_number": 335,
+      "originating_commit": "a48d0a43d9880a684ac0eb835187207fd17eb981",
+      "governing_requirement": "PR #335: Technical SEO metadata title deduplication and description trimming"
+    },
+    "frontend/app/screener/layout.tsx": {
+      "operation": "M",
+      "sha256": "7ff4cffc685317bdaaf0dde42f4331b5604497be7d33b2db6746d31786d247fb",
+      "size_bytes": 2170,
+      "originating_pr_number": 335,
+      "originating_commit": "a48d0a43d9880a684ac0eb835187207fd17eb981",
+      "governing_requirement": "PR #335: Technical SEO metadata title deduplication and canonical preservation"
+    },
+    "frontend/app/setups/page.tsx": {
+      "operation": "M",
+      "sha256": "ff2a608803798a745d759493aca625632b4ba035cfe85ac5eba82ffacb699efb",
+      "size_bytes": 62673,
+      "originating_pr_number": 335,
+      "originating_commit": "a48d0a43d9880a684ac0eb835187207fd17eb981",
+      "governing_requirement": "PR #335: Technical SEO prerendered H1 outside Suspense boundary and WAI-ARIA tablist"
+    },
+    "frontend/components/terminal/GuidedTerminalView.tsx": {
+      "operation": "M",
+      "sha256": "12f9f6bf77d30c7b50344036a75302c0aa9537a0f299f1dda18e946c9f5e2bc2",
+      "size_bytes": 17666,
+      "originating_pr_number": 335,
+      "originating_commit": "075660defc9f797757deba9903bf7b4d5a5f1b8d",
+      "governing_requirement": "PR #335 / DEF-UX-GUIDED-001: Align non-actionable Guided view CTA with inspect trigger criteria"
+    },
+    "frontend/components/__tests__/Wave1DeclutterPreservation.test.tsx": {
+      "operation": "M",
+      "sha256": "c380d696a45e1a07f3561014d4402754c722357ac0c77407e273dd1d25aadd37",
+      "size_bytes": 13295,
+      "originating_pr_number": 335,
+      "originating_commit": "779ce71f3c51bcc16a3fd08e2a4f689c3d4a0036",
+      "governing_requirement": "PR #335: Frontend test fixture update for header declutter preservation"
+    },
+    "frontend/lib/__tests__/authorityPrecisionAndConfirmation.test.ts": {
+      "operation": "M",
+      "sha256": "45b70b6bf7e1d5ee1f1560f30dfa56c643c16d97cf7201553618be2eb39088d8",
+      "size_bytes": 16439,
+      "originating_pr_number": 335,
+      "originating_commit": "779ce71f3c51bcc16a3fd08e2a4f689c3d4a0036",
+      "governing_requirement": "PR #335: Frontend test fixture update for unverified earnings estimate authority (DEF-POL-CHK4-001)"
+    },
+    "frontend/lib/__tests__/integratedAuthorityMatrix.test.ts": {
+      "operation": "M",
+      "sha256": "da443d6bc4f25d125a5feaacf2a78a38f2434f7ad84c2427515040f40a193b1f",
+      "size_bytes": 6986,
+      "originating_pr_number": 335,
+      "originating_commit": "779ce71f3c51bcc16a3fd08e2a4f689c3d4a0036",
+      "governing_requirement": "PR #335: Frontend test fixture update for integrated authority matrix (DEF-POL-CHK4-001)"
+    },
     "tests/test_api_key_auth_routing_security.py": {
       "operation": "A",
       "originating_pr_number": 334,
@@ -788,6 +844,86 @@
       "governing_requirement": "PR #334: Framework-aware route matching security regression suite (ARX-TERMINAL-42 / #203)",
       "sha256": "926a63da17d840ef0771d75384fd434ccb6a8c5b6f55f8da94e19b0c0dc70bda",
       "size_bytes": 17322
+    },
+    ".env.example": {
+      "operation": "M",
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: Clarify canonical EODHD_API_KEY and EODHD_API_TOKEN configuration alias",
+      "sha256": "154ddb630ddbe162c8d1355ff2a0197d0d25c675417d285ed253823ba439ed94",
+      "size_bytes": 1211
+    },
+    "analyst_dashboard/analyzers/confluence_engine.py": {
+      "operation": "M",
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: International asset confluence evaluation and German research pilot support",
+      "sha256": "e37398bcc2de5ba5677ce43d2c8a555300009c000059691a36c656a7854a7622",
+      "size_bytes": 40765
+    },
+    "analyst_dashboard/data/eodhd_fetcher.py": {
+      "operation": "M",
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: EODHD .XETRA provider mapping and credential alias reconciliation",
+      "sha256": "dce6a6ec1074f57e306c53091e76663407208591e07cbd0e8d55a4df001c8603",
+      "size_bytes": 5203
+    },
+    "analyst_dashboard/security_master/alpaca_adapter.py": {
+      "operation": "M",
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: Alpaca adapter symbol normalization and foreign asset rejection",
+      "sha256": "185be016addcd34ee53b199a1feb68c0488160db7819c57514693b6794f708fb",
+      "size_bytes": 11712
+    },
+    "analyst_dashboard/security_master/models.py": {
+      "operation": "M",
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: Security Master models for European listing identity and share classes",
+      "sha256": "eac695340b04f4751c907a92b0afeddd2b08188ff09c91f6a68c02379d1f3f29",
+      "size_bytes": 6018
+    },
+    "analyst_dashboard/security_master/normalization.py": {
+      "operation": "M",
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: Xetra symbol normalization and exchange routing rules",
+      "sha256": "3cd0117a9a10cce805124bb20906631fbb4102a713fdd302239a44999b4af927",
+      "size_bytes": 17460
+    },
+    "analyst_dashboard/security_master/openfigi_adapter.py": {
+      "operation": "M",
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: OpenFIGI adapter mapping for German listings and ISIN lookups",
+      "sha256": "61a704f46b743312f70d163cf6129fc99c13d444170ca7d51218b25f56777d85",
+      "size_bytes": 15916
+    },
+    "analyst_dashboard/security_master/persistence.py": {
+      "operation": "M",
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: Security Master persistence schema and metadata storage",
+      "sha256": "9008389067ad743ff00d4ac59b251c4a97efc9f842938b8f9f0d4042b3605efa",
+      "size_bytes": 11047
+    },
+    "frontend/tests/germanPilotFrontendCurrency.test.ts": {
+      "operation": "A",
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: German pilot frontend currency resolution and symbol verification tests",
+      "sha256": "cb20af31d5a76e616d8f39df7ff7ac2ad9cf4eb0c4167bb19ed8a5612ab5e611",
+      "size_bytes": 4534
+    },
+    "tests/test_german_market_pilot.py": {
+      "operation": "A",
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: German market research pilot comprehensive behavioral test suite",
+      "sha256": "460ba70160af7efa796f739bf822c9ab92e8814fbec664bf3c86ce9a5204aa59",
+      "size_bytes": 42747
     }
   },
   "qualification_framework_files": {
@@ -797,9 +933,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR list including PR #332, PR #333, and PR #334",
-      "sha256": "8dff0374d420901f79ce8e86e0a50033d3a9d3d6c30a31a8a466afd8c00a9bcd",
-      "size_bytes": 58276
+      "description": "Hardened diff integrity validation with approved PR list including PR #332, PR #333, PR #334, PR #335, and PR #337",
+      "sha256": "d64d871c9d3e0afa06d1f9cf624ae7e1f72a7eb51b27e0416c4394568ba0c566",
+      "size_bytes": 58286
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
@@ -896,7 +1032,5 @@
       "sha256": "09c648995962beb4aebfa3c61fc5b09963be2eb0299f3c18e744f94a758d8ab1",
       "size_bytes": 4773
     }
-  },
-  "candidate_commit_sha": "f32514608a13d1ab46a1243465e5e7c24930b845",
-  "target_commit_sha": "d5ee805abce8029b9c2adf4f1230b8a4de84e486"
+  }
 }
