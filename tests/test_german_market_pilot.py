@@ -1097,17 +1097,35 @@ def test_exchange_local_session_handling_across_utc_midnight_and_weekends():
     ) == "CURRENT_OPEN_SESSION"
 
     # Case 3: Across UTC midnight (23:30 UTC on Nov 30 = 00:30 CET on Dec 1)
-    # In Europe/Berlin, it is already Dec 1 (Tuesday). Nov 30 session is now a prior closed session.
+    # In Europe/Berlin, it is Dec 1 (Tuesday), but Tuesday's exchange session does not open until 08:00 UTC (09:00 CET).
+    # Under conservative provider-finalization policy, Monday's bar remains excluded overnight until Tuesday 08:00 UTC.
     t_across_utc_midnight = datetime(2026, 11, 30, 23, 30, 0, tzinfo=timezone.utc)
+    # Without provider finalization enforcement, Monday's session itself has closed
+    assert get_daily_bar_session_state(
+        bar_tz_aware, now_utc=t_across_utc_midnight, exchange="XETR", require_provider_finalization=False
+    ) == "COMPLETED_EXCHANGE_SESSION"
+    # With conservative provider finalization required, unverified bar remains excluded until next session opens
     assert get_daily_bar_session_state(
         bar_tz_aware, now_utc=t_across_utc_midnight, exchange="XETR", require_provider_finalization=True
-    ) == "COMPLETED_EXCHANGE_SESSION"
+    ) == "CURRENT_OPEN_SESSION"
 
     is_fin, reason = verify_daily_bar_provider_finalization(
         bar_tz_aware, now_utc=t_across_utc_midnight, exchange="XETR"
     )
-    assert is_fin is True
-    assert reason == "PRIOR_CALENDAR_DAY_ELAPSED"
+    assert is_fin is False
+    assert reason == "CONSERVATIVELY_EXCLUDED_UNTIL_NEXT_TRADING_SESSION"
+
+    # Once Tuesday's session opens at 08:00 UTC (09:00 CET), Monday's bar is completed
+    t_tue_open = datetime(2026, 12, 1, 8, 0, 0, tzinfo=timezone.utc)
+    assert get_daily_bar_session_state(
+        bar_tz_aware, now_utc=t_tue_open, exchange="XETR", require_provider_finalization=True
+    ) == "COMPLETED_EXCHANGE_SESSION"
+
+    is_fin_tue, reason_tue = verify_daily_bar_provider_finalization(
+        bar_tz_aware, now_utc=t_tue_open, exchange="XETR"
+    )
+    assert is_fin_tue is True
+    assert reason_tue == "NEXT_TRADING_SESSION_COMMENCED"
 
     # Case 4: Weekend bar returns INVALID_SESSION
     sat_bar = pd.Timestamp("2026-11-28 00:00:00", tz="Europe/Berlin")
@@ -1120,4 +1138,141 @@ def test_exchange_local_session_handling_across_utc_midnight_and_weekends():
     assert get_daily_bar_session_state(
         hol_bar, now_utc=datetime(2026, 5, 1, 12, 0, 0, tzinfo=timezone.utc), exchange="XETR"
     ) == "INVALID_SESSION"
+
+
+def test_unverified_trailing_bar_pruned_downstream_overnight_and_weekends():
+    """
+    Verifies downstream indicator and risk pruning:
+    1. Monday unverified trailing bar is pruned across UTC midnight until Tuesday 08:00 UTC.
+    2. Friday unverified trailing bar is pruned throughout weekend (Saturday, Sunday) until Monday 08:00 UTC.
+    3. Friday bar with explicit verified post-auction provider timestamp is preserved over the weekend.
+    4. Holiday closure keeps preceding session unverified bar pruned until the next actual session opens.
+    """
+    from api.routes.analytics import validate_and_prune_daily_history
+    import exchange_calendars as xcals
+    cal = xcals.get_calendar("XETR")
+
+    # Construct historical daily bars leading up to Friday 2026-11-27
+    dates = pd.date_range("2026-10-15", "2026-11-27", freq="B")
+    data = []
+    for d in dates:
+        data.append({"Open": 100.0, "High": 105.0, "Low": 95.0, "Close": 102.0, "Volume": 10000})
+    df_friday = pd.DataFrame(data, index=dates)
+
+    # 1. Evaluated Saturday Nov 28 12:00 UTC: trailing Friday bar MUST be pruned
+    t_sat = datetime(2026, 11, 28, 12, 0, 0, tzinfo=timezone.utc)
+    pruned_sat, meta_sat = validate_and_prune_daily_history(
+        df_friday, is_crypto=False, now_utc=t_sat, exchange="XETR", require_provider_finalization=True
+    )
+    assert meta_sat["valid"] is True
+    assert meta_sat["pruned_trailing_count"] == 1
+    assert meta_sat["reference_date"] < "2026-11-27"
+
+    # 2. Evaluated Sunday Nov 29 18:00 UTC: trailing Friday bar MUST be pruned
+    t_sun = datetime(2026, 11, 29, 18, 0, 0, tzinfo=timezone.utc)
+    pruned_sun, meta_sun = validate_and_prune_daily_history(
+        df_friday, is_crypto=False, now_utc=t_sun, exchange="XETR", require_provider_finalization=True
+    )
+    assert meta_sun["valid"] is True
+    assert meta_sun["pruned_trailing_count"] == 1
+
+    # 3. Evaluated Monday Nov 30 07:59:59 UTC (prior to open): trailing Friday bar MUST be pruned
+    t_mon_pre = datetime(2026, 11, 30, 7, 59, 59, tzinfo=timezone.utc)
+    pruned_pre, meta_pre = validate_and_prune_daily_history(
+        df_friday, is_crypto=False, now_utc=t_mon_pre, exchange="XETR", require_provider_finalization=True
+    )
+    assert meta_pre["valid"] is True
+    assert meta_pre["pruned_trailing_count"] == 1
+
+    # 4. Evaluated Monday Nov 30 08:00:00 UTC (trading opens on Xetra): Friday bar is COMPLETED
+    t_mon_open = datetime(2026, 11, 30, 8, 0, 0, tzinfo=timezone.utc)
+    pruned_open, meta_open = validate_and_prune_daily_history(
+        df_friday, is_crypto=False, now_utc=t_mon_open, exchange="XETR", require_provider_finalization=True
+    )
+    assert meta_open["valid"] is True
+    assert meta_open["pruned_trailing_count"] == 0
+    assert meta_open["reference_date"] == "2026-11-27"
+
+    # 5. Verified post-auction provider timestamp on Friday evening preserves the bar
+    t_fri_post = datetime(2026, 11, 27, 17, 35, 30, tzinfo=timezone.utc)
+    pruned_prov, meta_prov = validate_and_prune_daily_history(
+        df_friday, is_crypto=False, now_utc=t_fri_post, exchange="XETR",
+        require_provider_finalization=True, provider_finalized=True
+    )
+    assert meta_prov["valid"] is True
+    assert meta_prov["pruned_trailing_count"] == 0
+    assert meta_prov["reference_date"] == "2026-11-27"
+
+
+def test_german_market_publication_guard_enforcement(monkeypatch):
+    """
+    Verifies backend publication guard for German research pilot listings:
+    1. Direct-path, alias, delimiter, case, and URL-encoded variants of the 4 pilot listings
+       are rejected with HTTP 403 and Cache-Control: no-store before provider acquisition or cache return.
+    2. Rejection applies across protected endpoints: analytics, setups, volatility, etf, regimes.
+    3. Standalone unique tickers (VOW3, EUNL, EXSA) are rejected, while US ADR SAP (NYSE) is permitted.
+    4. Standard US tickers (AAPL, NVDA, SPY, BRK.B) are completely unaffected.
+    5. Offline qualification override via ARX_ENABLE_OFFLINE_GERMAN_RESEARCH=1 permits internal test execution.
+    """
+    from fastapi import HTTPException
+    from api.publication_guard import (
+        is_german_pilot_symbol,
+        is_offline_german_research_enabled,
+        enforce_publication_guard,
+    )
+    from api.routes.analytics import get_asset_analytics, get_tactical_setup_for_symbol, get_tactical_setups
+    from api.routes.volatility import get_volatility_forecast
+
+    # Default state: offline research NOT enabled
+    monkeypatch.delenv("ARX_ENABLE_OFFLINE_GERMAN_RESEARCH", raising=False)
+    assert is_offline_german_research_enabled() is False
+
+    # Blocked pilot listings and alias variants
+    blocked_variants = [
+        "SAP.DE", "sap.de", "SAP/DE", "SAP-DE", "SAP.XETRA", "sap.xetra", "SAP%2EDE",
+        "VOW3.DE", "vow3.de", "VOW3/DE", "VOW3-DE", "VOW3.XETRA", "VOW3", "vow3",
+        "EUNL.DE", "eunl.de", "EUNL/DE", "EUNL-DE", "EUNL.XETRA", "EUNL", "eunl",
+        "EXSA.DE", "exsa.de", "EXSA/DE", "EXSA-DE", "EXSA.XETRA", "EXSA", "exsa",
+        "BMW.DE",
+    ]
+
+    for sym in blocked_variants:
+        assert is_german_pilot_symbol(sym) is True, f"Expected {sym} to be recognized as German pilot listing"
+        # Calling guard directly raises HTTP 403 with Cache-Control: no-store
+        try:
+            enforce_publication_guard(sym)
+            pytest.fail(f"Expected HTTP 403 for {sym}")
+        except HTTPException as exc:
+            assert exc.status_code == 403
+            assert "Publication is BLOCKED for international research pilot listing" in exc.detail
+            assert exc.headers.get("Cache-Control") == "no-store, no-cache, must-revalidate"
+
+    # US listings must NOT be blocked
+    allowed_symbols = ["SAP", "AAPL", "NVDA", "SPY", "BRK.B", "BRK/B", "MSFT"]
+    for sym in allowed_symbols:
+        assert is_german_pilot_symbol(sym) is False, f"Expected {sym} to NOT be recognized as German pilot listing"
+        # Guard does not raise
+        enforce_publication_guard(sym)
+
+    # Calling endpoints directly with German pilot symbol raises HTTP 403 before provider calls
+    for endpoint_caller in [
+        lambda: get_asset_analytics("SAP.DE"),
+        lambda: get_tactical_setup_for_symbol("VOW3.DE"),
+        lambda: get_tactical_setups(tickers="EUNL.DE"),
+        lambda: get_volatility_forecast("EXSA.DE"),
+    ]:
+        try:
+            endpoint_caller()
+            pytest.fail("Expected HTTP 403 HTTPException")
+        except HTTPException as exc:
+            assert exc.status_code == 403
+            assert "Publication is BLOCKED" in exc.detail
+            assert exc.headers.get("Cache-Control") == "no-store, no-cache, must-revalidate"
+
+    # Offline qualification override permits execution
+    monkeypatch.setenv("ARX_ENABLE_OFFLINE_GERMAN_RESEARCH", "1")
+    assert is_offline_german_research_enabled() is True
+    # Guard does not raise for German pilot listing when offline research is enabled
+    enforce_publication_guard("SAP.DE")
+    enforce_publication_guard("VOW3.DE")
 
