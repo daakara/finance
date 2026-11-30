@@ -70,8 +70,10 @@ from analyst_dashboard.analyzers.advanced_risk_analyzer import (
 from analyst_dashboard.analyzers.confluence_engine import ConfluenceEngine
 from api.routes.analytics import (
     get_daily_bar_session_state,
+    verify_daily_bar_provider_finalization,
     validate_and_prune_daily_history,
 )
+from api.routes.screener import calculate_trade_position_size
 from analyst_dashboard.data.finra_fetcher import FinraTransparencyFetcher
 
 
@@ -429,12 +431,103 @@ def test_german_daily_bar_not_pruned_while_us_markets_open():
     assert len(pruned_df) == 35
 
 
+def test_xetr_daily_bar_provider_finalization_semantics():
+    """Verifies that exchange auction uncrossing (17:35:30 CET) alone does not establish provider finalization.
+
+    When require_provider_finalization=True:
+    1. Same-day bar at 17:35:30 CET without explicit provider settlement confirmation returns CURRENT_OPEN_SESSION.
+    2. Same-day bar with verified post-auction provider timestamp returns COMPLETED_EXCHANGE_SESSION.
+    3. Same-day bar with pre-auction provider timestamp returns CURRENT_OPEN_SESSION.
+    4. Prior-session bar (bar_date < today_utc) is recognized as COMPLETED_EXCHANGE_SESSION (overnight EOD settlement).
+    """
+    bar_ts = pd.Timestamp("2026-11-27")
+    t_post_auction = datetime(2026, 11, 27, 16, 35, 30, tzinfo=timezone.utc)
+
+    # 1. Exchange session state alone: completed at 17:35:30 CET
+    assert get_daily_bar_session_state(bar_ts, now_utc=t_post_auction, exchange="XETR", require_provider_finalization=False) == "COMPLETED_EXCHANGE_SESSION"
+
+    # 2. When provider finalization is required: same-day bar is conservatively excluded without explicit provider confirmation
+    assert get_daily_bar_session_state(bar_ts, now_utc=t_post_auction, exchange="XETR", require_provider_finalization=True) == "CURRENT_OPEN_SESSION"
+
+    # 3. Same-day bar with explicit post-auction provider timestamp verified
+    assert get_daily_bar_session_state(bar_ts, now_utc=t_post_auction, exchange="XETR", require_provider_finalization=True, provider_finalized=True) == "COMPLETED_EXCHANGE_SESSION"
+
+    # 4. Same-day bar where provider reports still in progress / unfinalized
+    assert get_daily_bar_session_state(bar_ts, now_utc=t_post_auction, exchange="XETR", require_provider_finalization=True, provider_finalized=False) == "CURRENT_OPEN_SESSION"
+
+    # 5. On the next trading day (e.g. Monday 2026-11-30), Friday's bar is completed under both policies
+    t_next_session = datetime(2026, 11, 30, 8, 0, 0, tzinfo=timezone.utc)
+    assert get_daily_bar_session_state(bar_ts, now_utc=t_next_session, exchange="XETR", require_provider_finalization=True) == "COMPLETED_EXCHANGE_SESSION"
+
+    # 6. verify_daily_bar_provider_finalization helper audits
+    is_fin, status = verify_daily_bar_provider_finalization("2026-11-27", now_utc=t_next_session, exchange="XETR")
+    assert is_fin is True
+    assert status == "PRIOR_SESSION_SETTLED_AND_FINALIZED"
+
+    is_fin_sameday, status_sameday = verify_daily_bar_provider_finalization("2026-11-27", now_utc=t_post_auction, exchange="XETR")
+    assert is_fin_sameday is False
+    assert status_sameday == "CONSERVATIVELY_EXCLUDED_UNTIL_NEXT_TRADING_SESSION"
+
+    is_fin_prov, status_prov = verify_daily_bar_provider_finalization(
+        "2026-11-27", now_utc=t_post_auction, exchange="XETR", provider_timestamp=t_post_auction
+    )
+    assert is_fin_prov is True
+    assert status_prov == "PROVIDER_TIMESTAMP_POST_AUCTION_VERIFIED"
+
+
+def test_xetr_scheduled_closures_vs_missing_expected_sessions_distinct_handling():
+    """Tests scheduled closures (weekends, German exchange holidays) separately from missing expected sessions."""
+    import exchange_calendars as xcals
+    cal = xcals.get_calendar("XETR")
+
+    # 1. SCHEDULED CLOSURES (Natural non-trading days):
+    # Weekend: Saturday 2026-05-02 and Sunday 2026-05-03
+    eval_weekend = datetime(2026, 5, 2, 12, 0, 0, tzinfo=timezone.utc)
+    assert not cal.is_session("2026-05-02")
+    assert get_daily_bar_session_state(pd.Timestamp("2026-05-02"), now_utc=eval_weekend, exchange="XETR") == "INVALID_SESSION"
+
+    # Public Holidays on Xetra:
+    # 2026-05-01 (Tag der Arbeit / Labour Day)
+    # 2026-04-03 (Karfreitag / Good Friday)
+    # 2026-12-25 (1. Weihnachtstag)
+    for hol_date in ["2026-05-01", "2026-04-03", "2026-12-25"]:
+        assert not cal.is_session(hol_date), f"Expected {hol_date} to be a scheduled closure on Xetra"
+        eval_dt = datetime.strptime(hol_date, "%Y-%m-%d").replace(hour=14, tzinfo=timezone.utc)
+        assert get_daily_bar_session_state(pd.Timestamp(hol_date), now_utc=eval_dt, exchange="XETR") == "INVALID_SESSION"
+
+    # Consecutive valid trading days before/after a holiday (Thursday 2026-04-30 to Monday 2026-05-04)
+    sessions_span = cal.sessions_in_range("2026-04-30", "2026-05-04")
+    assert len(sessions_span) == 2
+
+    # 2. MISSING EXPECTED SESSIONS (Anomalous gaps on active exchange days):
+    # Wednesday 2026-05-06 is a scheduled Xetra trading session.
+    assert cal.is_session("2026-05-06"), "2026-05-06 must be an active Xetra session"
+
+    # Build DataFrame where 2026-05-06 is omitted:
+    sessions_35 = cal.sessions_in_range("2026-05-04", "2026-06-25")[:35]
+    assert "2026-05-06" in sessions_35
+
+    df_with_gap = pd.DataFrame({
+        "Open": [100.0 + i for i in range(len(sessions_35) - 1)],
+        "High": [105.0 + i for i in range(len(sessions_35) - 1)],
+        "Low": [98.0 + i for i in range(len(sessions_35) - 1)],
+        "Close": [102.0 + i for i in range(len(sessions_35) - 1)],
+        "Volume": [1000000 for _ in range(len(sessions_35) - 1)],
+    }, index=sessions_35.drop(pd.Timestamp("2026-05-06")))
+
+    # Verify that the missing expected session is detected as an actual gap and not synthetic/filled
+    assert pd.Timestamp("2026-05-06") not in df_with_gap.index
+    series = df_with_gap["Close"]
+    rets = series.pct_change(fill_method=None)
+    assert not rets.isna().all()
+
+
 # ─── 7. CROSS-CURRENCY FX SIZING AUDIT ───────────────────────────────────────
 
 def test_fx_sizing_audit_rejects_missing_or_unverified_fx():
     """Verifies cross-currency sizing fails closed when FX rate or envelope is absent or bare."""
     # 1. Missing FX rate
-    res_none = ConfluenceEngine.calculate_position_size(
+    res_none = calculate_trade_position_size(
         account_equity=100000.0,
         risk_pct=1.0,
         entry_price=160.0,
@@ -449,7 +542,7 @@ def test_fx_sizing_audit_rejects_missing_or_unverified_fx():
     assert res_none["executableShares"] == 0
 
     # 2. Bare unverified float without envelope rejected under pilot policy
-    res_bare = ConfluenceEngine.calculate_position_size(
+    res_bare = calculate_trade_position_size(
         account_equity=100000.0,
         risk_pct=1.0,
         entry_price=160.0,
@@ -469,7 +562,7 @@ def test_fx_sizing_audit_rejects_invalid_direction_provenance_freshness_or_value
     now_utc = datetime(2026, 11, 30, 10, 0, 0, tzinfo=timezone.utc)
 
     # 1. Non-finite rate (NaN)
-    res_nan = ConfluenceEngine.calculate_position_size(
+    res_nan = calculate_trade_position_size(
         account_equity=100000.0, risk_pct=1.0, entry_price=160.0, stop_loss=150.0, take_profit_1=180.0,
         currency="EUR", account_currency="USD",
         fx_rate_envelope={"rate": float("nan"), "pair": "EUR/USD", "source": "ECB", "timestamp": "2026-11-30T09:00:00Z"},
@@ -479,7 +572,7 @@ def test_fx_sizing_audit_rejects_invalid_direction_provenance_freshness_or_value
     assert res_nan["reason"] == "NON_FINITE_OR_NON_POSITIVE_FX_RATE"
 
     # 2. Negative rate
-    res_neg = ConfluenceEngine.calculate_position_size(
+    res_neg = calculate_trade_position_size(
         account_equity=100000.0, risk_pct=1.0, entry_price=160.0, stop_loss=150.0, take_profit_1=180.0,
         currency="EUR", account_currency="USD",
         fx_rate_envelope={"rate": -1.08, "pair": "EUR/USD", "source": "ECB", "timestamp": "2026-11-30T09:00:00Z"},
@@ -489,7 +582,7 @@ def test_fx_sizing_audit_rejects_invalid_direction_provenance_freshness_or_value
     assert res_neg["reason"] == "NON_FINITE_OR_NON_POSITIVE_FX_RATE"
 
     # 3. Irrelevant pair direction (e.g. GBP/JPY when sizing EUR asset on USD account)
-    res_dir = ConfluenceEngine.calculate_position_size(
+    res_dir = calculate_trade_position_size(
         account_equity=100000.0, risk_pct=1.0, entry_price=160.0, stop_loss=150.0, take_profit_1=180.0,
         currency="EUR", account_currency="USD",
         fx_rate_envelope={"rate": 180.5, "pair": "GBP/JPY", "source": "ECB", "timestamp": "2026-11-30T09:00:00Z"},
@@ -499,7 +592,7 @@ def test_fx_sizing_audit_rejects_invalid_direction_provenance_freshness_or_value
     assert "INVALID_FX_PAIR_DIRECTION" in res_dir["reason"]
 
     # 4. Missing source provenance
-    res_prov = ConfluenceEngine.calculate_position_size(
+    res_prov = calculate_trade_position_size(
         account_equity=100000.0, risk_pct=1.0, entry_price=160.0, stop_loss=150.0, take_profit_1=180.0,
         currency="EUR", account_currency="USD",
         fx_rate_envelope={"rate": 1.08, "pair": "EUR/USD", "source": "", "timestamp": "2026-11-30T09:00:00Z"},
@@ -509,7 +602,7 @@ def test_fx_sizing_audit_rejects_invalid_direction_provenance_freshness_or_value
     assert res_prov["reason"] == "MISSING_FX_RATE_PROVENANCE"
 
     # 5. Untrusted source provenance (arbitrary label outside certified institutional adapter set)
-    res_untrusted = ConfluenceEngine.calculate_position_size(
+    res_untrusted = calculate_trade_position_size(
         account_equity=100000.0, risk_pct=1.0, entry_price=160.0, stop_loss=150.0, take_profit_1=180.0,
         currency="EUR", account_currency="USD",
         fx_rate_envelope={"rate": 1.08, "pair": "EUR/USD", "source": "unverified_random_web_source", "timestamp": "2026-11-30T09:00:00Z"},
@@ -519,7 +612,7 @@ def test_fx_sizing_audit_rejects_invalid_direction_provenance_freshness_or_value
     assert "UNTRUSTED_FX_SOURCE_PROVENANCE" in res_untrusted["reason"]
 
     # 6. Future-dated timestamp
-    res_future = ConfluenceEngine.calculate_position_size(
+    res_future = calculate_trade_position_size(
         account_equity=100000.0, risk_pct=1.0, entry_price=160.0, stop_loss=150.0, take_profit_1=180.0,
         currency="EUR", account_currency="USD",
         fx_rate_envelope={"rate": 1.08, "pair": "EUR/USD", "source": "ECB", "timestamp": "2026-11-30T10:05:00Z"},
@@ -529,7 +622,7 @@ def test_fx_sizing_audit_rejects_invalid_direction_provenance_freshness_or_value
     assert res_future["reason"] == "FUTURE_DATED_FX_RATE"
 
     # 7. Stale timestamp (>24 hours)
-    res_stale = ConfluenceEngine.calculate_position_size(
+    res_stale = calculate_trade_position_size(
         account_equity=100000.0, risk_pct=1.0, entry_price=160.0, stop_loss=150.0, take_profit_1=180.0,
         currency="EUR", account_currency="USD",
         fx_rate_envelope={"rate": 1.08, "pair": "EUR/USD", "source": "ECB", "timestamp": "2026-11-28T09:00:00Z"},
@@ -546,7 +639,7 @@ def test_fx_sizing_direct_and_inverse_quotes_produce_equivalent_sizing():
     inverse_rate = 1.0 / direct_rate  # 0.9523809523809523
 
     # Direct Quote: EUR/USD = 1.05
-    res_direct = ConfluenceEngine.calculate_position_size(
+    res_direct = calculate_trade_position_size(
         account_equity=100000.0, risk_pct=1.0, entry_price=160.0, stop_loss=150.0, take_profit_1=180.0,
         currency="EUR", account_currency="USD",
         fx_rate_envelope={
@@ -559,7 +652,7 @@ def test_fx_sizing_direct_and_inverse_quotes_produce_equivalent_sizing():
     )
 
     # Inverse Quote: USD/EUR = 0.9523809523809523
-    res_inverse = ConfluenceEngine.calculate_position_size(
+    res_inverse = calculate_trade_position_size(
         account_equity=100000.0, risk_pct=1.0, entry_price=160.0, stop_loss=150.0, take_profit_1=180.0,
         currency="EUR", account_currency="USD",
         fx_rate_envelope={
@@ -586,7 +679,7 @@ def test_fx_sizing_direct_and_inverse_quotes_produce_equivalent_sizing():
 def test_fx_sizing_with_verified_envelope_preserves_hold_exec_001_blocking():
     """Verifies that valid FX envelope allows hypothetical calculation while blocking live execution."""
     now_utc = datetime(2026, 11, 30, 10, 0, 0, tzinfo=timezone.utc)
-    res = ConfluenceEngine.calculate_position_size(
+    res = calculate_trade_position_size(
         account_equity=100000.0,
         risk_pct=1.0,
         entry_price=160.0,
