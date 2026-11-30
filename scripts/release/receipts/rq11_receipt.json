@@ -2,22 +2,22 @@
   "control_id": "RQ-11",
   "name": "Rollback Readiness & Target Authority",
   "status": "PASS",
-  "start_time": "2026-11-30T17:28:40.408021+00:00",
-  "end_time": "2026-11-30T17:28:40.422500+00:00",
-  "duration_sec": 0.014,
-  "candidate_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
-  "source_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
-  "execution_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
+  "start_time": "2026-11-30T20:18:14.199256+00:00",
+  "end_time": "2026-11-30T20:18:14.214779+00:00",
+  "duration_sec": 0.015,
+  "candidate_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
+  "source_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
+  "execution_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
   "target_branch": "release/production",
   "execution_context": {
     "repository": "daakara/finance",
     "event_name": "workflow_dispatch",
     "pr_number": null,
-    "source_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
-    "execution_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
+    "source_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
+    "execution_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
     "base_sha": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
     "target_branch": "release/production",
-    "workflow_run_id": "46472994462",
+    "workflow_run_id": "46503920848",
     "workflow_run_attempt": 1,
     "qualification_policy_version": "2.2.0-D074A4"
   },
@@ -68,7 +68,7 @@
     "scripts/release/rq_rollback_targets.json"
   ],
   "evidence_digests": {
-    "scripts/release/rq_rollback_targets.json": "3073f2cb53d1a26f58ab0efe11a360824d67384a889c3aca880af4fc7660c031"
+    "scripts/release/rq_rollback_targets.json": "da5f927193356a8bd4c1ec372558fe9def81111821b85b772759b7f4d34d3d06"
   },
   "errors": [],
   "metadata": {
@@ -76,5 +76,5 @@
     "live_mutation_barred": true,
     "policy_version": "2.2.0-D074A4"
   },
-  "receipt_digest": "358d7f07010decc95c2f9285bb4db5090ad348701a08d26f76b026ed2ff40f81"
+  "receipt_digest": "c506efd7ed0429e47504b4fa423a0eae0438e425baf83cd53628a06b95069912"
 }

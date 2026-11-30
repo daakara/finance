@@ -2,22 +2,22 @@
   "control_id": "RQ-09",
   "name": "Four-Way Cross-Platform Compatibility",
   "status": "PASS",
-  "start_time": "2026-11-30T17:28:39.325317+00:00",
-  "end_time": "2026-11-30T17:28:40.302605+00:00",
-  "duration_sec": 0.975,
-  "candidate_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
-  "source_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
-  "execution_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
+  "start_time": "2026-11-30T20:18:13.101701+00:00",
+  "end_time": "2026-11-30T20:18:14.090223+00:00",
+  "duration_sec": 0.986,
+  "candidate_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
+  "source_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
+  "execution_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
   "target_branch": "release/production",
   "execution_context": {
     "repository": "daakara/finance",
     "event_name": "workflow_dispatch",
     "pr_number": null,
-    "source_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
-    "execution_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
+    "source_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
+    "execution_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
     "base_sha": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
     "target_branch": "release/production",
-    "workflow_run_id": "46472994462",
+    "workflow_run_id": "46503920848",
     "workflow_run_attempt": 1,
     "qualification_policy_version": "2.2.0-D074A4"
   },
@@ -139,7 +139,7 @@
   ],
   "evidence_digests": {
     "frontend/tests/fourWayCompatibilityHarness.ts": "e8030ac45a2eabaa876e8c681b51aa86ff0827f2ec4527b09de235d8e3d1a468",
-    "scripts/release/rq_compatibility_results.json": "5221489c7cd92931308402292b7b92387e97e4ad0d1b1cd5f728a6fa808f8eb8"
+    "scripts/release/rq_compatibility_results.json": "f45fe4663a35bd46f79e74541106a0531d835fec1e2cae338b92b7eeeae593ae"
   },
   "errors": [],
   "metadata": {
@@ -152,5 +152,5 @@
     "harness_version": "2.2.0-D074A4",
     "policy_version": "2.2.0-D074A4"
   },
-  "receipt_digest": "d974c0d4df6c757a28f6b3f1809288fbaf35c26864effbce3211024f3db6633c"
+  "receipt_digest": "6f432686b4ec46278f2880d0bcddb94aa9258c723dfcf0fa29284bdbc6681f44"
 }

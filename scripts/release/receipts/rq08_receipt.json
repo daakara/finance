@@ -2,29 +2,29 @@
   "control_id": "RQ-08",
   "name": "Artifact Provenance & Digest Binding",
   "status": "PASS",
-  "start_time": "2026-11-30T17:28:39.273538+00:00",
-  "end_time": "2026-11-30T17:28:39.277569+00:00",
+  "start_time": "2026-11-30T20:18:13.049765+00:00",
+  "end_time": "2026-11-30T20:18:13.053857+00:00",
   "duration_sec": 0.004,
-  "candidate_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
-  "source_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
-  "execution_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
+  "candidate_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
+  "source_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
+  "execution_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
   "target_branch": "release/production",
   "execution_context": {
     "repository": "daakara/finance",
     "event_name": "workflow_dispatch",
     "pr_number": null,
-    "source_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
-    "execution_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
+    "source_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
+    "execution_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
     "base_sha": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
     "target_branch": "release/production",
-    "workflow_run_id": "46472994462",
+    "workflow_run_id": "46503920848",
     "workflow_run_attempt": 1,
     "qualification_policy_version": "2.2.0-D074A4"
   },
   "assertions": [
     {
       "assertion": "Release manifest exists and is hashed",
-      "observed": "93f012587535be60da6e50962ee47eee9dc369e3573051c84e6008b3343b24a6",
+      "observed": "9d35518214a51a1b68bc1e5b2d735e8dd346d2b8e32cde6ad8ca126cb6812215",
       "passed": true
     },
     {
@@ -53,13 +53,13 @@
     "scripts/release/rq_provenance_receipt.json"
   ],
   "evidence_digests": {
-    "scripts/release/release_manifest.json": "93f012587535be60da6e50962ee47eee9dc369e3573051c84e6008b3343b24a6",
-    "scripts/release/rq_provenance_receipt.json": "ddc759225436bfbd10449550c2f3f5b1526bef818fe762e2b7cf2cf7b132a7c9"
+    "scripts/release/release_manifest.json": "9d35518214a51a1b68bc1e5b2d735e8dd346d2b8e32cde6ad8ca126cb6812215",
+    "scripts/release/rq_provenance_receipt.json": "f59f446f35ffe6027bf930cb58493794c374785f9c40787e8da0ab88d1e11d31"
   },
   "errors": [],
   "metadata": {
     "policy_version": "2.2.0-D074A4",
-    "bound_tree": "c184547ec329ddb23211713c72ad9da5545088b0"
+    "bound_tree": "69a3d9aa3c395eba211f755f55b0ccad6cad7f3a"
   },
-  "receipt_digest": "46b6c28f6ae8ce59a7fb8dc0df252d225cc836f63850e9027e1f648d729e7c5c"
+  "receipt_digest": "4c2f67426606ad9ad9a2b5f41e8ddcc5882adfdc2ccc9953040f2153ab0a0a10"
 }

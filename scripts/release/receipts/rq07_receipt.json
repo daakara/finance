@@ -2,22 +2,22 @@
   "control_id": "RQ-07",
   "name": "Deployment Safety & Secret Isolation",
   "status": "PASS",
-  "start_time": "2026-11-30T17:28:39.178587+00:00",
-  "end_time": "2026-11-30T17:28:39.223512+00:00",
-  "duration_sec": 0.043,
-  "candidate_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
-  "source_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
-  "execution_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
+  "start_time": "2026-11-30T20:18:12.959763+00:00",
+  "end_time": "2026-11-30T20:18:13.003977+00:00",
+  "duration_sec": 0.042,
+  "candidate_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
+  "source_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
+  "execution_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
   "target_branch": "release/production",
   "execution_context": {
     "repository": "daakara/finance",
     "event_name": "workflow_dispatch",
     "pr_number": null,
-    "source_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
-    "execution_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
+    "source_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
+    "execution_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
     "base_sha": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
     "target_branch": "release/production",
-    "workflow_run_id": "46472994462",
+    "workflow_run_id": "46503920848",
     "workflow_run_attempt": 1,
     "qualification_policy_version": "2.2.0-D074A4"
   },
@@ -61,5 +61,5 @@
     "secrets_scanned": 5,
     "policy_version": "2.2.0-D074A4"
   },
-  "receipt_digest": "64d318de4e765776bb319f189e74dd56d56f3b26678a35e58f7aa295ffdf6b7b"
+  "receipt_digest": "59f34320f34262f4bd95a2ae43fe10e12d543deb22ed658e47cd1ae6c9f7c083"
 }

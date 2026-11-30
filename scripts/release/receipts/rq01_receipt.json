@@ -2,29 +2,29 @@
   "control_id": "RQ-01",
   "name": "Candidate Identity & Lineage",
   "status": "PASS",
-  "start_time": "2026-11-30T17:26:37.819278+00:00",
-  "end_time": "2026-11-30T17:26:37.832414+00:00",
+  "start_time": "2026-11-30T20:16:12.049393+00:00",
+  "end_time": "2026-11-30T20:16:12.062465+00:00",
   "duration_sec": 0.013,
-  "candidate_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
-  "source_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
-  "execution_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
+  "candidate_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
+  "source_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
+  "execution_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
   "target_branch": "release/production",
   "execution_context": {
     "repository": "daakara/finance",
     "event_name": "workflow_dispatch",
     "pr_number": null,
-    "source_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
-    "execution_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
+    "source_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
+    "execution_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
     "base_sha": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
     "target_branch": "release/production",
-    "workflow_run_id": "46472994462",
+    "workflow_run_id": "46503920848",
     "workflow_run_attempt": 1,
     "qualification_policy_version": "2.2.0-D074A4"
   },
   "assertions": [
     {
       "assertion": "HEAD is valid 40-char hex SHA",
-      "observed": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
+      "observed": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
       "passed": true
     },
     {
@@ -45,8 +45,8 @@
     {
       "assertion": "Candidate SHA incorporates authorized candidate",
       "observed": {
-        "candidate_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
-        "expected": "ff7519860ed727e9a0e09cafc5dfbfbaa682fedb",
+        "candidate_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
+        "expected": "d2a85e22fc3d5a1712f04645c89017f67cf0dc8b",
         "ancestor": true
       },
       "passed": true
@@ -61,8 +61,8 @@
   "errors": [],
   "metadata": {
     "is_merge_commit": false,
-    "checked_out_head": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
+    "checked_out_head": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
     "policy_version": "2.2.0-D074A4"
   },
-  "receipt_digest": "676899b32b56798b80eabceb1beb34a1ed99c3d29e30a675b76e64c82901cddc"
+  "receipt_digest": "b7b3bc5b88b5b29db0ca2378ee27a19436f846e59230602bc102491b921000c0"
 }
