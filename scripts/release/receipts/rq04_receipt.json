@@ -2,22 +2,22 @@
   "control_id": "RQ-04",
   "name": "Frontend Regression & Typecheck",
   "status": "PASS",
-  "start_time": "2026-11-30T10:28:41.359690+00:00",
-  "end_time": "2026-11-30T10:28:57.183363+00:00",
-  "duration_sec": 15.794,
-  "candidate_sha": "59a6622db6207ca30910562dc2d768460d1d27da",
-  "source_sha": "59a6622db6207ca30910562dc2d768460d1d27da",
-  "execution_sha": "59a6622db6207ca30910562dc2d768460d1d27da",
+  "start_time": "2026-11-30T12:58:11.895298+00:00",
+  "end_time": "2026-11-30T12:58:48.874980+00:00",
+  "duration_sec": 36.977,
+  "candidate_sha": "d634c67a4683721e4df85ac5bc39a54c163a7fd1",
+  "source_sha": "d634c67a4683721e4df85ac5bc39a54c163a7fd1",
+  "execution_sha": "d634c67a4683721e4df85ac5bc39a54c163a7fd1",
   "target_branch": "release/production",
   "execution_context": {
     "repository": "daakara/finance",
-    "event_name": "local_execution",
+    "event_name": "workflow_dispatch",
     "pr_number": null,
-    "source_sha": "59a6622db6207ca30910562dc2d768460d1d27da",
-    "execution_sha": "59a6622db6207ca30910562dc2d768460d1d27da",
+    "source_sha": "d634c67a4683721e4df85ac5bc39a54c163a7fd1",
+    "execution_sha": "d634c67a4683721e4df85ac5bc39a54c163a7fd1",
     "base_sha": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
     "target_branch": "release/production",
-    "workflow_run_id": "local_run",
+    "workflow_run_id": "46423140789",
     "workflow_run_attempt": 1,
     "qualification_policy_version": "2.2.0-D074A4"
   },
@@ -165,5 +165,5 @@
     "sizing_tests_passed": 17,
     "policy_version": "2.2.0-D074A4"
   },
-  "receipt_digest": "e6065a64b7808a1205ca84996e93f459c8154cffd138d8e67f362ced4f0dd2e3"
+  "receipt_digest": "dca08ada27b314573d7db844c7cffa2345a1107b2c9b12edc2daeeeae4caffb3"
 }

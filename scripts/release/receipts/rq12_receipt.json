@@ -1,23 +1,23 @@
 {
   "control_id": "RQ-12",
   "name": "Qualification Summary Aggregation",
-  "status": "FAIL",
-  "start_time": "2026-11-25T10:18:28.138305+00:00",
-  "end_time": "2026-11-25T10:18:28.171295+00:00",
-  "duration_sec": 0.032,
-  "candidate_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
-  "source_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
-  "execution_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
+  "status": "PASS",
+  "start_time": "2026-11-30T12:58:52.093627+00:00",
+  "end_time": "2026-11-30T12:58:52.105120+00:00",
+  "duration_sec": 0.011,
+  "candidate_sha": "d634c67a4683721e4df85ac5bc39a54c163a7fd1",
+  "source_sha": "d634c67a4683721e4df85ac5bc39a54c163a7fd1",
+  "execution_sha": "d634c67a4683721e4df85ac5bc39a54c163a7fd1",
   "target_branch": "release/production",
   "execution_context": {
     "repository": "daakara/finance",
-    "event_name": "local_execution",
+    "event_name": "workflow_dispatch",
     "pr_number": null,
-    "source_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
-    "execution_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
+    "source_sha": "d634c67a4683721e4df85ac5bc39a54c163a7fd1",
+    "execution_sha": "d634c67a4683721e4df85ac5bc39a54c163a7fd1",
     "base_sha": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
     "target_branch": "release/production",
-    "workflow_run_id": "local_run",
+    "workflow_run_id": "46423140789",
     "workflow_run_attempt": 1,
     "qualification_policy_version": "2.2.0-D074A4"
   },
@@ -26,29 +26,26 @@
       "assertion": "All 11 mandatory release qualification stages passed",
       "observed": {
         "total": 12,
-        "passed": 10,
-        "failed": 1,
+        "passed": 12,
+        "failed": 0,
         "blocked": 0,
-        "missing": 1
+        "missing": 0
       },
-      "passed": false
+      "passed": true
     }
   ],
   "evidence_paths": [
     "scripts/release/release_qualification_summary.json"
   ],
   "evidence_digests": {
-    "scripts/release/release_qualification_summary.json": "bfcaafd76918066258073a4f2e78b9b6776cff293111bd297aadf3956f0a6701"
+    "scripts/release/release_qualification_summary.json": "8d6dcd51c945da11786f23bc24e0f8a3ec5920118b48df57b77ce78f26ca9b5f"
   },
-  "errors": [
-    "Stage RQ-03 failed with status FAIL",
-    "Missing receipt for mandatory stage RQ-04"
-  ],
+  "errors": [],
   "metadata": {
-    "summary_verdict": "RELEASE_QUALIFICATION_BLOCKED",
-    "passed_controls": 10,
+    "summary_verdict": "RELEASE_QUALIFIED",
+    "passed_controls": 12,
     "total_controls": 12,
     "policy_version": "2.2.0-D074A4"
   },
-  "receipt_digest": "266a21e29718f501e736f3859b9f8d5f8997ebb8dea25d45eaf54c7ed2b32983"
+  "receipt_digest": "5cdae6680bead1e2cf87e2a38bbd1dd18417afb74dc9de92c3ce5fb02d618b29"
 }

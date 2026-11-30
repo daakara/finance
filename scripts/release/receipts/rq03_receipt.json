@@ -1,35 +1,35 @@
 {
   "control_id": "RQ-03",
   "name": "Backend Regression Suite",
-  "status": "FAIL",
-  "start_time": "2026-11-25T10:28:33.595329+00:00",
-  "end_time": "2026-11-25T10:29:16.168788+00:00",
-  "duration_sec": 42.533,
-  "candidate_sha": "0000000000000000000000000000000000000000",
-  "source_sha": "0000000000000000000000000000000000000000",
-  "execution_sha": "0000000000000000000000000000000000000000",
+  "status": "PASS",
+  "start_time": "2026-11-30T12:56:48.419778+00:00",
+  "end_time": "2026-11-30T12:57:18.285750+00:00",
+  "duration_sec": 29.862,
+  "candidate_sha": "d634c67a4683721e4df85ac5bc39a54c163a7fd1",
+  "source_sha": "d634c67a4683721e4df85ac5bc39a54c163a7fd1",
+  "execution_sha": "d634c67a4683721e4df85ac5bc39a54c163a7fd1",
   "target_branch": "release/production",
   "execution_context": {
     "repository": "daakara/finance",
-    "event_name": "unknown",
+    "event_name": "workflow_dispatch",
     "pr_number": null,
-    "source_sha": "0000000000000000000000000000000000000000",
-    "execution_sha": "0000000000000000000000000000000000000000",
-    "base_sha": "0000000000000000000000000000000000000000",
+    "source_sha": "d634c67a4683721e4df85ac5bc39a54c163a7fd1",
+    "execution_sha": "d634c67a4683721e4df85ac5bc39a54c163a7fd1",
+    "base_sha": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
     "target_branch": "release/production",
-    "workflow_run_id": "local",
-    "workflow_run_attempt": "1",
+    "workflow_run_id": "46423140789",
+    "workflow_run_attempt": 1,
     "qualification_policy_version": "2.2.0-D074A4"
   },
   "assertions": [
     {
       "assertion": "All backend regression tests pass",
       "observed": {
-        "passed": 340,
-        "failed": 4,
-        "exit_code": 1
+        "passed": 390,
+        "failed": 0,
+        "exit_code": 0
       },
-      "passed": false
+      "passed": true
     }
   ],
   "evidence_paths": [
@@ -56,7 +56,8 @@
     "tests/test_smart_money_worker_lifecycle_and_fencing.py",
     "tests/test_sec_disclosure_postgres_integration.py",
     "tests/test_sec_disclosure_view.py",
-    "tests/test_fred_sec_presentation_integrity.py"
+    "tests/test_fred_sec_presentation_integrity.py",
+    "tests/test_api_key_auth_routing_security.py"
   ],
   "evidence_digests": {
     "tests/test_arx_s4_radar_001_operational_truth.py": "ec70e0c784b4fd2f4ed5685b2c288dfabd0b986df29408d07870c9961f871b4f",
@@ -81,17 +82,16 @@
     "tests/test_sm_act_020_continuous_authorization.py": "4d4d85eb4420f629aaa30648bb21eea7a3cbe115ba3aed974ac392d5d9504dd9",
     "tests/test_smart_money_worker_lifecycle_and_fencing.py": "d1515ea74413c3548b0faab616cc9ddea82ae39d519b17fbd756ce4bbc23e810",
     "tests/test_sec_disclosure_postgres_integration.py": "f74cc353f27fe791f1fa8a91adccaadd0111b84f863fc94a4130edec49b29f74",
-    "tests/test_sec_disclosure_view.py": "d83bb8a22199984c0999220a49da39c178cb432f2d2574c22bca11dee79f6c8f",
-    "tests/test_fred_sec_presentation_integrity.py": "2c2d9d7db91487383e05c9d5c0ef3e8c0583b6d4b11d1f8663db940f7998b589"
+    "tests/test_sec_disclosure_view.py": "560631f62ca3286da966310fb5721a86d5577024d153ac0006ce35fd0d43394d",
+    "tests/test_fred_sec_presentation_integrity.py": "2c2d9d7db91487383e05c9d5c0ef3e8c0583b6d4b11d1f8663db940f7998b589",
+    "tests/test_api_key_auth_routing_security.py": "926a63da17d840ef0771d75384fd434ccb6a8c5b6f55f8da94e19b0c0dc70bda"
   },
-  "errors": [
-    "Pytest suite failed with returncode 1, 4 failures."
-  ],
+  "errors": [],
   "metadata": {
-    "pytest_passed": 340,
-    "pytest_failed": 4,
-    "pytest_duration": 42.533427000045776,
+    "pytest_passed": 390,
+    "pytest_failed": 0,
+    "pytest_duration": 29.86247181892395,
     "policy_version": "2.2.0-D074A4"
   },
-  "receipt_digest": "a92ad6e1a951e3f75a6fa5f6fccadfd61870dda4f3b168f72294d696b0bed5e4"
+  "receipt_digest": "9b21e75350e7b8722947f98a6d72008584878cf6a6534660f3481d2c3b7f2f5a"
 }
