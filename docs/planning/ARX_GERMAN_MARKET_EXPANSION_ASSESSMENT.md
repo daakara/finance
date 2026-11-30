@@ -255,14 +255,43 @@ The assessment challenged whether a German research release requires expanding e
    - `EODHDMarketFetcher` already exists in ARX; explicit per-provider mapping (`GERMAN_PILOT_PROVIDER_SYMBOL_MAP`) maps `.DE` to `.XETRA` for EODHD. `.DE` is strictly forbidden from being sent as raw `.DE` to EODHD.
    - EODHD configuration contract is unified via `resolve_eodhd_credential()`, giving precedence to `EODHD_API_KEY` and falling back to `EODHD_API_TOKEN` alias without leaking secrets. When unconfigured, fetchers cleanly return `None` without network activity or crashes.
    - `OpenFIGI` natively resolves structural subtypes, Composite FIGIs, and Share Class FIGIs for German assets when `exchCode="GY"` is passed or queries use `ID_ISIN`.
-2. **Market Data Rights: `BLOCKED (DEUTSCHE_BOERSE_DATA_RIGHTS_UNRESOLVED)`:**
-   - While technical retrieval of daily OHLCV bars for Xetra symbols via `yfinance` is functional for offline research, commercial redistribution and public display rights from Deutsche Börse AG have **not been established**.
-   - Public production publication on live Web/Cloudflare is therefore strictly **`BLOCKED (DEUTSCHE_BOERSE_DATA_RIGHTS_UNRESOLVED)`** until contractual licensing or explicit safe-harbor terms are established. Research implementation remains isolated offline.
-3. **Official Xetra Session Boundaries & Daily-Bar Completion Rule:**
-   - Official Xetra continuous electronic trading operates from 09:00:00 to 17:30:00 Europe/Berlin (CET = UTC+1 in winter, CEST = UTC+2 in summer daylight saving).
-   - The closing auction (`Schlussauktion`) begins at 17:30:00 with price determination starting at 17:35:00 and concluding with a randomized uncrossing end (*Zufallsendung*) of up to 30 seconds (*Cash Market Trading Architecture Xetra T7*, Release 12.0).
-   - Post-trading (`Nachhandel`) runs 17:35:30 to 20:00:00 Europe/Berlin (order maintenance and trade inquiry; no continuous execution).
-   - Daily-bar completion is governed by an explicit ARX policy buffer (+5 minutes 30 seconds from continuous trading close, i.e., **17:35:30 Europe/Berlin**; 16:35:30 UTC winter, 15:35:30 UTC summer). Bars evaluated before 17:35:30 (e.g. at 17:35:00 or 17:35:29) remain classified as `CURRENT_OPEN_SESSION`, and completed bars are never pruned while US markets remain open after German close.
+2. **Primary-Source Market Data Rights Matrix & Publication Status: `BLOCKED (DEUTSCHE_BOERSE_DATA_RIGHTS_UNRESOLVED)`:**
+   - Empirical testing demonstrated that `yfinance` retrieves complete historical series for Xetra symbols (`.DE`), and `EODHD` provides programmatic API access. However, public web display and commercial dissemination require primary-source legal analysis.
+   - The intended usage dimensions were audited against official terms of service, developer agreements, and exchange distribution policies as of November 30, 2026:
+
+| Usage Dimension | Yahoo Finance / yfinance (Reverse-Engineered Scraping) | EODHD (Authenticated Financial API) | Deutsche Börse Xetra (Direct Exchange Data / MDDA) | Supported Legal & Operational Conclusion |
+| :--- | :--- | :--- | :--- | :--- |
+| **1. Programmatic Acquisition** | **PROHIBITED** without written consent under Yahoo Terms of Service §7 ("Prohibited Conduct": automated bots, scrapers, data-mining). Reverse-engineered JSON endpoints are technically tolerated under IP rate limits but legally unauthorized. | **PERMITTED** for authenticated subscribers via registered API tokens (`api_token`) within subscription query rate limits. | **N/A (INDIRECT FEED)**. Direct electronic connection requires an authorized technical connection (CEF Core / T7) under an MDDA agreement. | Acquisition for offline internal research is operational via EODHD (compliant) or yfinance (informal research only). |
+| **2. Local Research & Retention** | **PERMITTED (PERSONAL / NON-COMMERCIAL)**. Yahoo TOS grants a personal, revocable, non-exclusive license for private evaluation. Mass local database archiving or commercial compilation breaches §7. | **PERMITTED** under standard/developer subscriptions for internal analysis, research, and non-distributive portfolio modeling. | **PERMITTED VIA VENDOR PASS-THROUGH**. Internal research without external display does not trigger direct exchange licensing fees. | Local storage in SQLite cache for internal testing of the 4 pilot listings is **PERMITTED**. Mass harvesting is prohibited. |
+| **3. Public Historical / Delayed Chart Display** | **STRICTLY PROHIBITED**. Yahoo TOS §7 and §13 prohibit public retransmission, framing, embedding, or commercial display of market data feeds. | **PROHIBITED ON PERSONAL PLANS; REQUIRES COMMERCIAL REDISTRIBUTION CONTRACT**. Standard terms state: *"Users are expressly banned from displaying the information on public websites, building apps used by others, or showing data in published charts."* Requires bespoke contract via `sales@eodhistoricaldata.com`. | **REQUIRES DISPLAY DATA USAGE LICENSE**. Under MiFIR Art. 13, delayed data is free for view on exchange sites; however, onward external hosting or embedding of Xetra data requires a Display Redistribution License under the MDDA. | Public interactive chart rendering on live Web / Cloudflare Pages (`finance-xp8.pages.dev`) is **BLOCKED**. |
+| **4. Derived Analytics (VaR, Stage, ATR)** | **PROHIBITED FOR PUBLIC COMMERCIAL PRODUCTS**. Yahoo terms bar using data to create competing derivative services or public analytical indices. | **PERMITTED FOR INTERNAL USE; UNCLEAR FOR PUBLIC DISPLAY**. Calculating proprietary risk metrics (Cornish-Fisher VaR, Semi-Variance) where underlying raw tick data cannot be reconstructed is permissible internally, but public deployment is governed by commercial terms. | **GOVERNED BY NON-DISPLAY (NDDU) POLICY**. If derived data forms an index or automated trading trigger, NDDU reporting applies; qualitative research cards are typically treated under vendor redistribution tiers. | Offline derived risk calculations are **PERMITTED**. Public display of derived analytics remains **BLOCKED** pending vendor clarification. |
+| **5. Redistribution & Raw Downloads** | **STRICTLY PROHIBITED**. Zero distribution or onward transfer rights under any circumstances. | **STRICTLY PROHIBITED UNDER STANDARD PLANS**. Retransmitting raw JSON, CSV downloads, or providing third-party API access is forbidden. | **STRICTLY PROHIBITED WITHOUT MDDA DISTRIBUTOR LICENSE**. | External data download buttons, public API proxies, or ticker retransmission are strictly **EXCLUDED**. |
+| **6. Required Attribution & Exchange Conditions** | **MANDATORY NOTICE**. Quotes delayed per exchange rules (15-min delay for Xetra). Attribution to Yahoo and underlying providers (ICE/Refinitiv) is mandatory, but attribution does NOT grant redistribution rights. | **MANDATORY ATTRIBUTION & DELAY NOTICES**. Requires: *"Market Data provided by EOD Historical Data. Quotes delayed at least 15 minutes. Deutsche Börse Xetra data is for informational purposes only."* | **MANDATORY STATUTORY NOTICE**. Clear indication of 15-minute delay, CET/CEST timezone, and Deutsche Börse copyright notice. | Clear attribution and 15-minute delay disclosures are implemented, but do not waive display licensing blocks. |
+
+   - **Primary-Source Legal References (Accessed 2026-11-30):**
+     - *Yahoo Terms of Service & Developer Policies:* [legal.yahoo.com/us/en/yahoo/terms/otos/index.html](https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html) (§7 "Prohibited Conduct", §13 "Commercial Use").
+     - *EODHD Terms and Conditions & Commercial Licensing:* [eodhd.com/terms](https://eodhd.com/terms) ("Redistribution Policy", "Non-Professional vs Commercial Use").
+     - *Deutsche Börse Market Data + Services:* [deutsche-boerse.com/dbg-en/our-portfolio/market-data-services](https://www.deutsche-boerse.com/dbg-en/our-portfolio/market-data-services) ("Market Data Dissemination Agreement / MDDA", "MiFIR Article 13 Delayed Data Policy").
+   - **Operational Determination & Publication Verdict:**
+     - **Internal Research Status:** `PERMITTED_OFFLINE`. Technical acquisition and local analytics for `SAP.DE`, `VOW3.DE`, `EUNL.DE`, and `EXSA.DE` are fully qualified offline under zero-risk research terms.
+     - **Production Publication Status:** **`BLOCKED (DEUTSCHE_BOERSE_DATA_RIGHTS_UNRESOLVED)`**.
+     - **Exact Missing Entitlement:** An **EODHD Commercial Display Redistribution Addendum** covering Deutsche Börse Xetra (`MIC: XETR`) delayed data, or written vendor safe-harbor terms confirming that delayed educational charts in an analytical web app do not require direct exchange reporting.
+     - **Public Preview Governance:** The feature-branch preview (`https://ff8bd8f5.finance-xp8.pages.dev`) is a temporary staging build for internal qualification. A `noindex` header does not make a public URL private; production publication of German asset pages remains strictly suppressed.
+3. **Official Xetra Session Boundaries & Provider-Finalization Enforcement:**
+   - **Authoritative Session Boundaries:** In accordance with official Deutsche Börse documentation (*Cash Market Trading Architecture Xetra T7*, Release 12.0):
+     - *Continuous Trading:* 09:00:00 to 17:30:00 Europe/Berlin (CET/CEST).
+     - *Closing Auction (`Schlussauktion`):* Begins at 17:30:00 with price determination starting at 17:35:00 and concluding with a randomized uncrossing end (*Zufallsendung*) of up to 30 seconds (17:35:00–17:35:30 Europe/Berlin).
+     - *Post-Trading (`Nachhandel`):* 17:35:30 to 20:00:00 Europe/Berlin (order maintenance and trade inquiry; no continuous execution).
+   - **Three-Tier Completion vs. Finalization Architecture:**
+     1. *Calendar Close (17:30:00 Europe/Berlin):* Continuous electronic trading concludes.
+     2. *Exchange Auction Completion (17:35:30 Europe/Berlin):* Randomized uncrossing window concludes (`ARX_XETRA_AUCTION_BUFFER = 5m 30s`). Daily bars evaluated prior to 17:35:30 remain `CURRENT_OPEN_SESSION`.
+     3. *Provider Finalization (Overnight EOD Settlement / Next Trading Session):* Auction uncrossing at 17:35:30 CET confirms matching completion, but downstream providers (yfinance, EODHD) do NOT provide instantaneous finality guarantees. Ordinary quote or retrieval timestamps do NOT prove that an EOD daily bar is final.
+   - **Enforcement at Analytics Call Sites (`api/routes/analytics.py`):**
+     - In `validate_and_prune_daily_history`, `require_provider_finalization=True` is explicitly enforced across all daily bar evaluation paths.
+     - Under conservative policy, any same-day daily bar (`bar_date >= today_utc`) evaluated without verified provider settlement (`provider_finalized=True`) returns `CURRENT_OPEN_SESSION` and is **pruned back to the prior completed session**.
+     - **Unverified current-session daily bars cannot enter technical indicators, moving averages, or Cornish-Fisher risk calculations.**
+     - On the next trading session (or upon verified provider settlement), the completed session is admitted.
+     - Scheduled closures (weekends, German exchange holidays like Labour Day May 1) return `INVALID_SESSION`, distinctly separated from missing expected sessions without synthetic interpolation.
 4. **No Broad Directory Ingestion Required:**
    - Ingesting all 15,000+ instruments listed on Deutsche Börse would cause directory bloat and maintainability issues.
    - The bounded 4-listing research pilot (`SAP.DE`, `VOW3.DE`, `EUNL.DE`, `EXSA.DE`) satisfies institutional capability proof with zero directory bloat. Broader DAX 40 + 10 ETFs coverage is deferred to future phases.
@@ -319,8 +348,10 @@ flowchart TD
 - Add `resolve_eodhd_credential()` giving precedence to `EODHD_API_KEY` and falling back to `EODHD_API_TOKEN` alias without leaking secrets. Add `is_configured()` guard ensuring EODHD is treated as optional: returns `None` without network activity or crashes when unconfigured.
 - In `analyst_dashboard/data/asset_discovery.py`, add bounded `GERMAN_PILOT_CATALOG` searchable by ticker, ISIN, WKN, or company name.
 
-#### Step 4: Daily History Pruning Calendar Alignment (`IMPLEMENTED`)
-- In `api/routes/analytics.py`, pass resolved `exchange="XETR"` to `validate_and_prune_daily_history`, preventing completed German bars from being pruned while US markets remain open.
+#### Step 4: Daily History Pruning Calendar Alignment & Conservative Provider Finalization (`IMPLEMENTED`)
+- In `api/routes/analytics.py`, pass resolved `exchange="XETR"` and enforce `require_provider_finalization=True` at all analytics call sites (`validate_and_prune_daily_history`).
+- Prevents completed German bars from being pruned while US markets remain open after German close.
+- Enforces conservative provider-finalization policy: unverified same-day daily bars without documented provider settlement guarantee (`provider_finalized=True`) are conservatively pruned back to the prior completed session. Unverified current-session bars cannot enter indicators or risk calculations.
 - Preserve 30-observation floor for Cornish-Fisher VaR on Xetra assets.
 
 #### Step 5: Analytical Gating, Boundary FX Envelope Audit & Seed Catalog Isolation (`IMPLEMENTED`)
@@ -333,37 +364,39 @@ flowchart TD
 - Return explicit `UNAVAILABLE` status for US SEC Form 4 and FINRA ATS transparency.
 
 #### Step 6: Bounded Qualification Suite, Release CI Runner & Frontend Verification (`PASSED`)
-- **German Pilot Unit Test Suite (`tests/test_german_market_pilot.py`):** Expanded to **30/30 tests passing** (duration: 10.7s). Covers:
+- **German Pilot Unit Test Suite (`tests/test_german_market_pilot.py`):** Expanded to **31/31 tests passing** (duration: 10.4s). Covers:
   1. Identity & collision prevention (`SAP.DE` vs US `SAP`, `VOW3.DE` vs `VOW`).
   2. Bounded discovery catalog queries.
   3. Calendar session state transitions (CET winter, CEST summer, Labour Day holiday, open US market hours, boundary seconds 17:35:00 vs 17:35:30).
-  4. Daily-bar provider finalization semantics (distinguishing exchange uncrossing from downstream EOD settlement; conservative same-day exclusion).
-  5. Scheduled closures (weekends, German holidays) tested separately from missing expected exchange sessions without synthetic interpolation.
-  6. Explicit provider symbol mapping (`.DE` -> `.XETRA`) and optional unconfigured EODHD.
-  7. FX envelope safety audit: direct (`EUR/USD`) and inverse (`USD/EUR`) equivalence, untrusted source rejection, stale quote rejection, future-dated quote rejection, zero/negative rate rejection.
-  8. 30-observation Cornish-Fisher sufficiency floor and unbridged session gaps.
-  9. Corporate action integrity: 2:1 stock split (`SAP.DE`) raw vs adjusted return integrity, double-adjustment prevention, cash distribution vs accumulating NAV separation (`EXSA.DE`).
-  10. SQLite persistence roundtrip.
-- **Combined Candidate Verification (`candidate/pr334-pr337-combined`):**
-  - **Source Candidate Commit:** `b31ad1272b084ffbfc6ba1a83fc674c56522cd9d`
-  - **Manifest-Binding Commit:** `59a6622db6207ca30910562dc2d768460d1d27da`
-  - **Verified Execution SHA:** `9eab4639d79024fd8eefd3489dee303da9dc33c8`
-  - **Hosted CI Release Qualification Run [46400532886](https://github.com/daakara/finance/actions/runs/46400532886):** **`PASS (RELEASE QUALIFIED)`** in 3m53s.
+  4. Daily-bar provider finalization semantics (distinguishing exchange uncrossing from downstream EOD settlement; conservative same-day exclusion at call sites).
+  5. Unverified current-session bar exclusion from technical indicators and Cornish-Fisher risk calculations.
+  6. Scheduled closures (weekends, German holidays) tested separately from missing expected exchange sessions without synthetic interpolation.
+  7. Explicit provider symbol mapping (`.DE` -> `.XETRA`) and optional unconfigured EODHD.
+  8. FX envelope safety audit: direct (`EUR/USD`) and inverse (`USD/EUR`) equivalence, untrusted source rejection, stale quote rejection, future-dated quote rejection, zero/negative rate rejection.
+  9. 30-observation Cornish-Fisher sufficiency floor and unbridged session gaps.
+  10. Corporate action integrity: 2:1 stock split (`SAP.DE`) raw vs adjusted return integrity, double-adjustment prevention, cash distribution vs accumulating NAV separation (`EXSA.DE`).
+  11. SQLite persistence roundtrip.
+- **Combined Candidate Lineage & Verification (`candidate/pr334-pr337-combined`):**
+  - **Source Candidate Commit:** `f4296f49869306b0a39a9a61fbfc8cc67e0a9dfe` (incorporating provider finalization call-site enforcement `8b8b2bdf42b01daebda34aa73e3bf8e62247fb2d`)
+  - **Manifest-Binding Commit:** `05e1fc474a2fc5d3d4b65ddda05d761bc978500c`
+  - **Verified Execution SHA:** `d634c67a36f75db2f44c4fae99dc44cf0ae6d89b` (superseding run `46400532886` on `9eab4639d79024fd8eefd3489dee303da9dc33c8`)
+  - **Feature-Branch Preview:** Cloudflare Pages preview at commit `2810b8b8` (`https://ff8bd8f5.finance-xp8.pages.dev`)
+  - **Hosted CI Release Qualification Run [46423140789](https://github.com/daakara/finance/actions/runs/46423140789):** **`PASS (RELEASE QUALIFIED)`**.
   - Release Qualification Suite Controls Summary:
     - **RQ-01 (Candidate Identity & Lineage):** `PASS` (lineage to base anchor `2eccc64a` verified).
     - **RQ-02 (Release Diff Integrity):** `PASS` (all 141 changed files match release manifest, 11/11 adversarial falsification controls passed, 12/12 Gate H attacks passed).
-    - **RQ-03 (Backend Regression):** `PASS` (30/30 backend regression tests passed).
-    - **RQ-SEC-EVIDENCE (SEC Evidence Integrity):** `PASS`.
-    - **RQ-SEC-CANARY (NVDA Canary Executor):** `PASS`.
-    - **RQ-04 (Frontend Regression):** `PASS` (17 tests passed, `tsc --noEmit` clean 0 errors).
+    - **RQ-03 (Backend Regression Suite):** `PASS` (**390 passed**, 1 warning across 25 regression test modules).
+    - **RQ-SEC-EVIDENCE (SEC Evidence Integrity Suite):** `PASS` (**72 passed**).
+    - **RQ-SEC-CANARY (NVDA Canary Executor Suite):** `PASS` (**150 passed**).
+    - **RQ-04 (Frontend Regression & Parity):** `PASS` (Governor sizing engine: 17 passed; `tsc --noEmit` clean with 0 type errors; Spotlight: 6 passed; CDNS parity: 9 passed; SEC Form 4: 6 passed; Risk metrics: 8 passed; Radar operational truth & render: 10 passed; Radar category integrity: 5 passed; Pre-flight copy: 3 passed; Mobile chart truth: 8 passed).
     - **RQ-05 (Cross-Engine Invariants):** `PASS` (sizing floor, confluence truthfulness, risk copy).
     - **RQ-06 (Governance Invariants):** `PASS` (canonical backlog schema and multi-gate invariants verified).
     - **RQ-07 (Deployment Safety):** `PASS` (zero plaintext credentials in diff).
     - **RQ-08 (Artifact Provenance):** `PASS` (cryptographic tree and execution SHA binding verified).
-    - **RQ-09 (Compatibility Suite):** `PASS` (all 4 deployment combinations C1..C4 + 13 adversarial scenarios verified).
-    - **RQ-10 (Configuration Integrity):** `PASS` (ratified production engine manifest `FROZEN_ENGINE_MANIFEST_V2_5_3.json` verified).
+    - **RQ-09 (Four-Way Cross-Platform Compatibility):** `PASS` (all 4 deployment combinations C1..C4 + 13 adversarial scenarios verified).
+    - **RQ-10 (Configuration Integrity):** `PASS` (ratified production engine manifest `FROZEN_ENGINE_MANIFEST_V2_5_3.json` verified byte-for-byte).
     - **RQ-11 (Rollback Readiness):** `PASS` (0-DDL verified, rollback targets bound).
-    - **RQ-13 (Financial Evidence):** `PASS` (transaction codes, coverage caps, synthetic suppression).
+    - **RQ-13 (Financial Evidence & Decision Integrity):** `PASS` (transaction codes, coverage caps, synthetic suppression).
     - **RQ-12 (Final Qualification Aggregation):** `PASS (RELEASE QUALIFIED)`.
 
 ---
@@ -374,15 +407,15 @@ In accordance with ARX Terminal governance, the five independent lifecycle state
 
 | Subsystem / Capability | Assessment | Implementation | Qualification | Deployment | Operational Activation |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **4-Listing Pilot Universe** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — RELEASE_QUALIFIED`** (30/30) | **`BLOCKED`** (Rights) | **`HELD`** (`HOLD_SCAN_001`) |
-| **OpenFIGI & Subtype Mapping** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — RELEASE_QUALIFIED`** | **`BLOCKED`** (Rights) | **`HELD`** |
-| **XETR 17:35:30 CET Calendar** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — RELEASE_QUALIFIED`** | **`BLOCKED`** (Rights) | **`HELD`** |
-| **Cross-Currency FX Guard** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — RELEASE_QUALIFIED`** | **`BLOCKED`** (Rights) | **`HELD`** |
-| **Frontend Currency (`€`)** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — RELEASE_QUALIFIED`** | **`BLOCKED`** (Rights) | **`HELD`** |
-| **Production Publication** | **`COMPLETED`** | `DEFERRED` | `DEFERRED` | **`BLOCKED`** (Rights) | **`HELD`** |
-| **DAX 40 + 10 ETFs Expansion** | **`ASSESSED`** | `DEFERRED` | `DEFERRED` | `DEFERRED` | **`HELD`** |
-| **BaFin MAR 19 Ingestion** | **`OUT_OF_SCOPE`** | `EXCLUDED` | `EXCLUDED` | `EXCLUDED` | **`HELD`** (`HOLD_SEC_001`) |
-| **Live Order Execution** | **`OUT_OF_SCOPE`** | `EXCLUDED` | `EXCLUDED` | `EXCLUDED` | **`HELD`** (`HOLD_EXEC_001`) |
+| **4-Listing Pilot Universe** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — RELEASE_QUALIFIED`** (31/31) | **`BLOCKED`** (Rights) | **`DISARMED / HELD`** (`HOLD_SCAN_001` ACTIVE) |
+| **OpenFIGI & Subtype Mapping** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — RELEASE_QUALIFIED`** | **`BLOCKED`** (Rights) | **`DISARMED / HELD`** |
+| **XETR Calendar & Finalization** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — RELEASE_QUALIFIED`** | **`BLOCKED`** (Rights) | **`DISARMED / HELD`** |
+| **Cross-Currency FX Guard** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — RELEASE_QUALIFIED`** | **`BLOCKED`** (Rights) | **`DISARMED / HELD`** |
+| **Frontend Currency (`€`)** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — RELEASE_QUALIFIED`** | **`BLOCKED`** (Rights) | **`DISARMED / HELD`** |
+| **Production Publication** | **`COMPLETED`** | `DEFERRED` | `DEFERRED` | **`BLOCKED`** (Rights) | **`DISARMED / HELD`** |
+| **DAX 40 + 10 ETFs Expansion** | **`ASSESSED`** | `DEFERRED` | `DEFERRED` | `DEFERRED` | **`DISARMED / HELD`** |
+| **BaFin MAR 19 Ingestion** | **`OUT_OF_SCOPE`** | `EXCLUDED` | `EXCLUDED` | `EXCLUDED` | **`DISARMED / HELD`** (`HOLD_SEC_001` ACTIVE) |
+| **Live Order Execution** | **`OUT_OF_SCOPE`** | `EXCLUDED` | `EXCLUDED` | `EXCLUDED` | **`DISARMED / HELD`** (`HOLD_EXEC_001` ACTIVE) |
 
 ---
 
