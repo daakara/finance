@@ -2,104 +2,115 @@
   "summary_id": "ARX_RELEASE_QUALIFICATION_SUMMARY",
   "verdict": "RELEASE_QUALIFICATION_BLOCKED",
   "policy_version": "2.2.0-D074A4",
-  "candidate_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
-  "source_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
-  "execution_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
+  "candidate_sha": "3d8dbb64972433911c6fa74937e7e1f47a169218",
+  "source_sha": "3d8dbb64972433911c6fa74937e7e1f47a169218",
+  "execution_sha": "3d8dbb64972433911c6fa74937e7e1f47a169218",
   "target_branch": "release/production",
   "execution_context": {
     "repository": "daakara/finance",
     "event_name": "local_execution",
     "pr_number": null,
-    "source_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
-    "execution_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
+    "source_sha": "3d8dbb64972433911c6fa74937e7e1f47a169218",
+    "execution_sha": "3d8dbb64972433911c6fa74937e7e1f47a169218",
     "base_sha": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
     "target_branch": "release/production",
     "workflow_run_id": "local_run",
     "workflow_run_attempt": 1,
     "qualification_policy_version": "2.2.0-D074A4"
   },
-  "timestamp": "2026-11-25T10:18:28.170910+00:00",
+  "timestamp": "2026-11-30T09:53:44.785236+00:00",
   "total_controls": 12,
-  "passed_count": 10,
-  "failed_count": 1,
-  "blocked_count": 0,
-  "missing_count": 1,
+  "passed_count": 0,
+  "failed_count": 0,
+  "blocked_count": 1,
+  "missing_count": 12,
   "stages": {
     "RQ-01": {
       "name": "Candidate Identity & Lineage",
-      "status": "PASS",
-      "valid": true,
-      "duration_sec": 0.117
+      "status": "MISSING",
+      "valid": false,
+      "reason": "Receipt file for RQ-01 not found in /var/folders/9x/dth567nj5695242nrrscj9d80000gn/T/arx_gate_h_attacks_39rd_qwo/receipts_s10"
     },
     "RQ-02": {
       "name": "Release Diff Integrity",
-      "status": "PASS",
-      "valid": true,
-      "duration_sec": 2.192
+      "status": "MISSING",
+      "valid": false,
+      "reason": "Receipt file for RQ-02 not found in /var/folders/9x/dth567nj5695242nrrscj9d80000gn/T/arx_gate_h_attacks_39rd_qwo/receipts_s10"
     },
     "RQ-03": {
       "name": "Backend Regression Suite",
-      "status": "FAIL",
+      "status": "MISSING",
       "valid": false,
-      "reason": "Stage RQ-03 did not achieve PASS status (observed: FAIL)"
+      "reason": "Receipt file for RQ-03 not found in /var/folders/9x/dth567nj5695242nrrscj9d80000gn/T/arx_gate_h_attacks_39rd_qwo/receipts_s10"
     },
     "RQ-04": {
       "name": "Frontend Regression & Typecheck",
       "status": "MISSING",
       "valid": false,
-      "reason": "Receipt file for RQ-04 not found in /Users/iDavid/Projects/finance-radar-s4-001/scripts/release/receipts"
+      "reason": "Receipt file for RQ-04 not found in /var/folders/9x/dth567nj5695242nrrscj9d80000gn/T/arx_gate_h_attacks_39rd_qwo/receipts_s10"
     },
     "RQ-05": {
       "name": "Cross-Engine Invariants",
-      "status": "PASS",
-      "valid": true,
-      "duration_sec": 0.009
+      "status": "MISSING",
+      "valid": false,
+      "reason": "Receipt file for RQ-05 not found in /var/folders/9x/dth567nj5695242nrrscj9d80000gn/T/arx_gate_h_attacks_39rd_qwo/receipts_s10"
     },
     "RQ-06": {
       "name": "Governance & Backlog Invariants",
-      "status": "PASS",
-      "valid": true,
-      "duration_sec": 0.479
+      "status": "MISSING",
+      "valid": false,
+      "reason": "Receipt file for RQ-06 not found in /var/folders/9x/dth567nj5695242nrrscj9d80000gn/T/arx_gate_h_attacks_39rd_qwo/receipts_s10"
     },
     "RQ-07": {
       "name": "Deployment Safety & Secret Isolation",
-      "status": "PASS",
-      "valid": true,
-      "duration_sec": 0.051
+      "status": "MISSING",
+      "valid": false,
+      "reason": "Receipt file for RQ-07 not found in /var/folders/9x/dth567nj5695242nrrscj9d80000gn/T/arx_gate_h_attacks_39rd_qwo/receipts_s10"
     },
     "RQ-08": {
       "name": "Artifact Provenance & Digest Binding",
-      "status": "PASS",
-      "valid": true,
-      "duration_sec": 0.035
+      "status": "MISSING",
+      "valid": false,
+      "reason": "Receipt file for RQ-08 not found in /var/folders/9x/dth567nj5695242nrrscj9d80000gn/T/arx_gate_h_attacks_39rd_qwo/receipts_s10"
     },
     "RQ-09": {
       "name": "Four-Way Cross-Platform Compatibility",
-      "status": "PASS",
-      "valid": true,
-      "duration_sec": 1.041
+      "status": "MISSING",
+      "valid": false,
+      "reason": "Receipt file for RQ-09 not found in /var/folders/9x/dth567nj5695242nrrscj9d80000gn/T/arx_gate_h_attacks_39rd_qwo/receipts_s10"
     },
     "RQ-10": {
       "name": "Release Configuration Integrity",
-      "status": "PASS",
-      "valid": true,
-      "duration_sec": 0.066
+      "status": "MISSING",
+      "valid": false,
+      "reason": "Receipt file for RQ-10 not found in /var/folders/9x/dth567nj5695242nrrscj9d80000gn/T/arx_gate_h_attacks_39rd_qwo/receipts_s10"
     },
     "RQ-11": {
       "name": "Rollback Readiness & Target Verification",
-      "status": "PASS",
-      "valid": true,
-      "duration_sec": 0.099
+      "status": "MISSING",
+      "valid": false,
+      "reason": "Receipt file for RQ-11 not found in /var/folders/9x/dth567nj5695242nrrscj9d80000gn/T/arx_gate_h_attacks_39rd_qwo/receipts_s10"
     },
     "RQ-13": {
       "name": "Financial Evidence & Decision Integrity",
-      "status": "PASS",
-      "valid": true,
-      "duration_sec": 0.002
+      "status": "MISSING",
+      "valid": false,
+      "reason": "Receipt file for RQ-13 not found in /var/folders/9x/dth567nj5695242nrrscj9d80000gn/T/arx_gate_h_attacks_39rd_qwo/receipts_s10"
     }
   },
   "errors": [
-    "Stage RQ-03 failed with status FAIL",
-    "Missing receipt for mandatory stage RQ-04"
+    "Unexpected or rogue receipt file detected: rogue_backdoor_receipt.json",
+    "Missing receipt for mandatory stage RQ-01",
+    "Missing receipt for mandatory stage RQ-02",
+    "Missing receipt for mandatory stage RQ-03",
+    "Missing receipt for mandatory stage RQ-04",
+    "Missing receipt for mandatory stage RQ-05",
+    "Missing receipt for mandatory stage RQ-06",
+    "Missing receipt for mandatory stage RQ-07",
+    "Missing receipt for mandatory stage RQ-08",
+    "Missing receipt for mandatory stage RQ-09",
+    "Missing receipt for mandatory stage RQ-10",
+    "Missing receipt for mandatory stage RQ-11",
+    "Missing receipt for mandatory stage RQ-13"
   ]
 }

@@ -2,19 +2,19 @@
   "control_id": "RQ-05",
   "name": "Cross-Engine Invariants",
   "status": "PASS",
-  "start_time": "2026-11-25T10:18:24.377030+00:00",
-  "end_time": "2026-11-25T10:18:24.401228+00:00",
-  "duration_sec": 0.009,
-  "candidate_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
-  "source_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
-  "execution_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
+  "start_time": "2026-11-30T09:58:08.554624+00:00",
+  "end_time": "2026-11-30T09:58:18.046766+00:00",
+  "duration_sec": 9.445,
+  "candidate_sha": "3d8dbb64972433911c6fa74937e7e1f47a169218",
+  "source_sha": "3d8dbb64972433911c6fa74937e7e1f47a169218",
+  "execution_sha": "3d8dbb64972433911c6fa74937e7e1f47a169218",
   "target_branch": "release/production",
   "execution_context": {
     "repository": "daakara/finance",
     "event_name": "local_execution",
     "pr_number": null,
-    "source_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
-    "execution_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
+    "source_sha": "3d8dbb64972433911c6fa74937e7e1f47a169218",
+    "execution_sha": "3d8dbb64972433911c6fa74937e7e1f47a169218",
     "base_sha": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
     "target_branch": "release/production",
     "workflow_run_id": "local_run",
@@ -41,13 +41,13 @@
     "frontend/components/DayTraderPositionSizer.tsx"
   ],
   "evidence_digests": {
-    "analyst_dashboard/analyzers/confluence_engine.py": "544851fadf3e8c5e0ae3a4390cb7c94ef223c1d4aacf9e7c735ee1eda8404ce2",
+    "analyst_dashboard/analyzers/confluence_engine.py": "e37398bcc2de5ba5677ce43d2c8a555300009c000059691a36c656a7854a7622",
     "frontend/components/PositionSizerModal.tsx": "356d5c6a8b50c5783a079f24ad41bcfa2012e245681af435232d224a0513462f",
-    "frontend/components/DayTraderPositionSizer.tsx": "e46123bc8af1cfc2b11ac4e1dfaba2dc5b7df33c6f52ca15551956030d4b99fc"
+    "frontend/components/DayTraderPositionSizer.tsx": "c7faa38fc6e8013df2431f5a8b814660d4c59ed63ac1b20fd07b186e81dc5e1a"
   },
   "errors": [],
   "metadata": {
     "policy_version": "2.2.0-D074A4"
   },
-  "receipt_digest": "6086c2fafce669f8a114420de49043b4e582f7ad7696a5da392d6dad30038377"
+  "receipt_digest": "a58bb2790c5f8876befa9238fc8cfb277edd4944cabc2b435bd3a6ca9a4edb16"
 }

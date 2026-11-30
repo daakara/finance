@@ -1,8 +1,8 @@
 {
   "control_id": "RQ-11",
   "status": "PASS",
-  "timestamp": "2026-11-25T10:18:26.621754+00:00",
-  "candidate_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
+  "timestamp": "2026-11-30T09:58:47.902024+00:00",
+  "candidate_sha": "3d8dbb64972433911c6fa74937e7e1f47a169218",
   "production_base_anchor": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
   "ancestor_baseline_anchor": "6d4020ca3fef3ae07ac01204b03e0629b6a7cc79",
   "railway_recovery_anchor": {

@@ -1,5 +1,5 @@
 {
-  "release_candidate_commit": "00a19c0c8ec5298bcb4cbbbf383da894be4c9c81",
+  "release_candidate_commit": "3d8dbb64972433911c6fa74937e7e1f47a169218",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",

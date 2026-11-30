@@ -2,19 +2,19 @@
   "control_id": "RQ-06",
   "name": "Governance & Backlog Invariants",
   "status": "PASS",
-  "start_time": "2026-11-25T10:18:24.462438+00:00",
-  "end_time": "2026-11-25T10:18:24.957352+00:00",
-  "duration_sec": 0.479,
-  "candidate_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
-  "source_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
-  "execution_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
+  "start_time": "2026-11-30T09:58:24.675471+00:00",
+  "end_time": "2026-11-30T09:58:25.473342+00:00",
+  "duration_sec": 0.781,
+  "candidate_sha": "3d8dbb64972433911c6fa74937e7e1f47a169218",
+  "source_sha": "3d8dbb64972433911c6fa74937e7e1f47a169218",
+  "execution_sha": "3d8dbb64972433911c6fa74937e7e1f47a169218",
   "target_branch": "release/production",
   "execution_context": {
     "repository": "daakara/finance",
     "event_name": "local_execution",
     "pr_number": null,
-    "source_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
-    "execution_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
+    "source_sha": "3d8dbb64972433911c6fa74937e7e1f47a169218",
+    "execution_sha": "3d8dbb64972433911c6fa74937e7e1f47a169218",
     "base_sha": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
     "target_branch": "release/production",
     "workflow_run_id": "local_run",
@@ -55,5 +55,5 @@
     "backlog_validator_exit": 0,
     "policy_version": "2.2.0-D074A4"
   },
-  "receipt_digest": "79eadb65d69465e1cf18c74970b24b13ff15b627a28051a526561d19e30d2fe2"
+  "receipt_digest": "7e4a09b11135d9e5504d592d1f9abd5f4ebeac77c62450693da71cd716c43a73"
 }
