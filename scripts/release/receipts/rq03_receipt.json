@@ -2,22 +2,22 @@
   "control_id": "RQ-03",
   "name": "Backend Regression Suite",
   "status": "PASS",
-  "start_time": "2026-11-30T20:16:18.660998+00:00",
-  "end_time": "2026-11-30T20:16:47.685419+00:00",
-  "duration_sec": 29.022,
-  "candidate_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
-  "source_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
-  "execution_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
+  "start_time": "2026-11-30T21:10:29.914412+00:00",
+  "end_time": "2026-11-30T21:10:56.415685+00:00",
+  "duration_sec": 26.499,
+  "candidate_sha": "f650269f02fa7f30725955de8e836da4807f0f66",
+  "source_sha": "f650269f02fa7f30725955de8e836da4807f0f66",
+  "execution_sha": "f650269f02fa7f30725955de8e836da4807f0f66",
   "target_branch": "release/production",
   "execution_context": {
     "repository": "daakara/finance",
     "event_name": "workflow_dispatch",
     "pr_number": null,
-    "source_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
-    "execution_sha": "0bba28628b1df3ec8cdba9c6a5e589e556da5859",
+    "source_sha": "f650269f02fa7f30725955de8e836da4807f0f66",
+    "execution_sha": "f650269f02fa7f30725955de8e836da4807f0f66",
     "base_sha": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
     "target_branch": "release/production",
-    "workflow_run_id": "46503920848",
+    "workflow_run_id": "46513574519",
     "workflow_run_attempt": 1,
     "qualification_policy_version": "2.2.0-D074A4"
   },
@@ -90,8 +90,8 @@
   "metadata": {
     "pytest_passed": 390,
     "pytest_failed": 0,
-    "pytest_duration": 29.021625757217407,
+    "pytest_duration": 26.499221324920654,
     "policy_version": "2.2.0-D074A4"
   },
-  "receipt_digest": "7432ad5994fd33101f85f1faba6dc7b8d82e11e633590ec5dc4ea410a65b3794"
+  "receipt_digest": "8729a3bfa2992fae5ee7ac1efb438b96da0f53ae25dcb0e63d6ec025662f9e73"
 }
