@@ -1,10 +1,18 @@
 {
-  "release_candidate_commit": "d2a85e22fc3d5a1712f04645c89017f67cf0dc8b",
+  "release_candidate_commit": "db6091288ada6833fbef3cc3d41303ce26f62dad",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
-  "total_files": 115,
+  "total_files": 117,
   "files": {
+    ".env.example": {
+      "operation": "M",
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: Clarify canonical EODHD_API_KEY and EODHD_API_TOKEN configuration alias",
+      "sha256": "154ddb630ddbe162c8d1355ff2a0197d0d25c675417d285ed253823ba439ed94",
+      "size_bytes": 1211
+    },
     ".github/workflows/asset-discovery.yml": {
       "operation": "A",
       "sha256": "6d7b45380fc7525cf36082eb3fc0f86aa9a3888f46fac7fcf237083596a678a3",
@@ -21,6 +29,30 @@
       "sha256": "f4c19ffc0f9864c13118e716bc4ee4639bc0276649a86352e2d9928ab6c01df6",
       "size_bytes": 1507
     },
+    "analyst_dashboard/analyzers/advanced_risk_analyzer.py": {
+      "operation": "M",
+      "sha256": "a184dc15cba1567c39c6c1d939f251f95598967fc38e579a4a9e5f8b97492a67",
+      "size_bytes": 33455,
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: Fail-closed FX position sizing and portfolio currency normalization"
+    },
+    "analyst_dashboard/analyzers/scanner_runner.py": {
+      "operation": "M",
+      "sha256": "9accbb7d8e2902cda37871fcea6fcc9963794e839ef8af61676d7e9de8f6082c",
+      "size_bytes": 86778,
+      "originating_pr_number": 327,
+      "originating_commit": "0d4e3461f1fcc372ba443c36d9343f6cb766a1d2",
+      "governing_requirement": "ARX-S4-RADAR-001 / PR #327: Radar operational truth, candidate isolation, served-row date bounds, and pending state remediation"
+    },
+    "analyst_dashboard/analyzers/self_healing_engine.py": {
+      "operation": "M",
+      "sha256": "7709829d4af1592ad126f0ff5d5f261aaca9a1932f6a6089f739f73c0b350c4a",
+      "size_bytes": 4673,
+      "originating_pr_number": 324,
+      "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+    },
     "analyst_dashboard/analyzers/smart_money.py": {
       "operation": "M",
       "originating_pr_number": 332,
@@ -28,6 +60,38 @@
       "governing_requirement": "PR #332: SEC Form 4 neutral transaction mapping and disclosure metadata",
       "sha256": "0b0185a7ce1cc0fd2bf3d3c8097c61434f1124a7ae57cb561ba8133c7d6c9a16",
       "size_bytes": 190524
+    },
+    "analyst_dashboard/corporate_events.py": {
+      "operation": "M",
+      "originating_pr_number": 333,
+      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
+      "governing_requirement": "DEF-POL-CHK4-001: Fail closed Check #4 on unconfirmed distant earnings estimates",
+      "sha256": "ed03e169f655bd83c4387c9e6eda0389bf4602fca6da6cfd54ec846a7f6e861d",
+      "size_bytes": 22161
+    },
+    "analyst_dashboard/data/asset_discovery.py": {
+      "operation": "M",
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: Retain German Xetra instrument identity (ISIN, MIC, provider routing)",
+      "sha256": "898c4754af47c43b514f4eb9b399e21183d5218d409e68225c41bfe757204350",
+      "size_bytes": 8702
+    },
+    "analyst_dashboard/data/eodhd_fetcher.py": {
+      "operation": "M",
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: EODHD .XETRA provider mapping and credential alias reconciliation",
+      "sha256": "dce6a6ec1074f57e306c53091e76663407208591e07cbd0e8d55a4df001c8603",
+      "size_bytes": 5203
+    },
+    "analyst_dashboard/data/sec_edgar_fetcher.py": {
+      "operation": "M",
+      "originating_pr_number": 332,
+      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
+      "governing_requirement": "PR #332: Disambiguate SEC Form 4 regulatory disclosure copy and neutral transaction labels",
+      "sha256": "ef3e558b5783b4f834bd8852323770c79e7bf04324a59f5a34218c65f8116238",
+      "size_bytes": 108796
     },
     "analyst_dashboard/provenance/evidence_contract.py": {
       "operation": "M",
@@ -77,790 +141,6 @@
       "sha256": "97a0cf158ff3b740f1bc9157d00f5adf98b1f329b9b26b9ebc3a6798ca7e7879",
       "size_bytes": 18384
     },
-    "api/routes/analytics.py": {
-      "operation": "M",
-      "originating_pr_number": 337,
-      "originating_commit": "4e5ec2fb11d4d38581e289ec0a0cf83ec0e36391",
-      "governing_requirement": "PR #337: Multi-exchange calendar caching, 17:35:30 CET Xetra auction buffer, and session completion semantics",
-      "sha256": "3f3e6308de1c1915bfc47045e9497cdba8280d0e2c71c642aafa800d278989c7",
-      "size_bytes": 107448
-    },
-    "data/research/sourced_fundamentals/raw/CIK0001045810/CIK0001045810_companyfacts.json": {
-      "operation": "A",
-      "originating_pr_number": 318,
-      "originating_commit": "74b39e7fe6112985c2208f08cd8ad75d0ee0d3ea",
-      "governing_requirement": "Issue #165 / Sprint P3 #231: Official retained SEC EDGAR company facts disclosure JSON for CIK 0001045810",
-      "sha256": "19ef503a5770f5660964b3c3aea6937579d9b359da344afe6a9adf59c63d26ff",
-      "size_bytes": 4092966
-    },
-    "data/research/sourced_fundamentals/raw/CIK0001045810/CIK0001045810_submissions.json": {
-      "operation": "A",
-      "originating_pr_number": 318,
-      "originating_commit": "74b39e7fe6112985c2208f08cd8ad75d0ee0d3ea",
-      "governing_requirement": "Issue #165 / Sprint P3 #231: Official retained SEC EDGAR submissions disclosure JSON for CIK 0001045810",
-      "sha256": "8dd44fbc9bc7fd47f0b16155e66cd22445345d0f9706f316e9e55d7ce4f48045",
-      "size_bytes": 160255
-    },
-    "data/research/sourced_fundamentals/raw/CIK0001045810/manifest.json": {
-      "operation": "A",
-      "originating_pr_number": 318,
-      "originating_commit": "74b39e7fe6112985c2208f08cd8ad75d0ee0d3ea",
-      "governing_requirement": "Issue #165 / Sprint P3 #231: Retained custody manifest and SHA-256 provenance for NVDA fundamentals files",
-      "sha256": "02e9518ca8ba5db66fc5813a6238c3f76c1069d0093e3fcbc50f08c32db0f470",
-      "size_bytes": 1382
-    },
-    "docs/reports/ARX_NVDA_FUNDAMENTAL_EVIDENCE_GAP_2026_11_22.md": {
-      "operation": "A",
-      "originating_pr_number": 318,
-      "originating_commit": "37bded139a69912640b979db5609f3e6818ad240",
-      "governing_requirement": "Issue #165 / Sprint P3 #231: Record the read-only NVDA source-custody inventory, limitations and separately authorized continuation boundary",
-      "sha256": "b1b81c5de43610f6ffdaeaa3562ded3dc1ced73c92ba4e4498c30c937123cbab",
-      "size_bytes": 23361
-    },
-    "frontend/app/layout.tsx": {
-      "operation": "M",
-      "originating_pr_number": 319,
-      "originating_commit": "3c7ef0c922fe5ea0c79d5258c6ddbc1ada1eb158",
-      "governing_requirement": "Issue #165 / Sprint P3 #231: Eliminate redundant Matomo image preload warning while preserving analytics",
-      "sha256": "f0d36424f44ea84daa3a9ca2bcb7c6316d9b609891b3fefe15542301010b4813",
-      "size_bytes": 8107
-    },
-    "frontend/components/CommandPaletteModal.tsx": {
-      "operation": "M",
-      "sha256": "1b915af8a22461555c3493e559c73b4641debb8e82b1f337e58171f524e70865",
-      "size_bytes": 24572,
-      "originating_pr_number": 323,
-      "originating_commit": "4f9912f7b66d751f8e1205322e8740ec88de231f",
-      "governing_requirement": "PR #323: dynamic provider-backed asset discovery without scoring/identity promotion"
-    },
-    "frontend/components/CompositeConvictionCard.tsx": {
-      "operation": "M",
-      "originating_pr_number": 329,
-      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
-      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
-      "sha256": "e75e0b4a7b3efe58ecb8279793fff720cc127ca4502d3ede07d8c2cad8c1fcfb",
-      "size_bytes": 17679
-    },
-    "frontend/components/InstitutionalFeeds.tsx": {
-      "operation": "M",
-      "originating_pr_number": 332,
-      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
-      "governing_requirement": "PR #332: Neutral Form 4 transaction display and explicit unprovisioned congressional status",
-      "sha256": "583b90c62d5e12da4ef9636213a83b9046b1ac24192ea8269e742cfee87b5c4a",
-      "size_bytes": 45685
-    },
-    "frontend/components/UniversalOmniSearch.tsx": {
-      "operation": "M",
-      "originating_pr_number": 323,
-      "originating_commit": "4f9912f7b66d751f8e1205322e8740ec88de231f",
-      "governing_requirement": "PR #323: discover new US listings from existing authenticated reference directory without history or scoring prerequisites",
-      "sha256": "6026e40f5056c50e097f6ef98b5181bb4461f12979b8c9563268779787c01ba9",
-      "size_bytes": 18005
-    },
-    "frontend/components/WhyInspectModal.tsx": {
-      "operation": "M",
-      "originating_pr_number": 329,
-      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
-      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
-      "sha256": "9603b359c32cb67f13cbf13bae44f76be3b95800262b1bd4f5590d1883e7c53e",
-      "size_bytes": 24680
-    },
-    "frontend/components/__tests__/AssetDiscoveryMenus.test.tsx": {
-      "operation": "A",
-      "sha256": "e7b248cd6d3ceac7c93d0038f313da9dbeeaa4aa6d66ac2dc9049dff8f9aacd3",
-      "size_bytes": 8292,
-      "originating_pr_number": 323,
-      "originating_commit": "4f9912f7b66d751f8e1205322e8740ec88de231f",
-      "governing_requirement": "PR #323: dynamic provider-backed asset discovery without scoring/identity promotion"
-    },
-    "frontend/functions/api/assets/search.ts": {
-      "operation": "A",
-      "originating_pr_number": 323,
-      "originating_commit": "47b6e1546867e9c9419b8b96be28cbbe1445a82c",
-      "governing_requirement": "PR #323: discover new US listings from existing authenticated reference directory without history or scoring prerequisites",
-      "sha256": "33a3a9ec02fb8833741901a884e1574632d1379d8e0049c132715f95850449a0",
-      "size_bytes": 2255
-    },
-    "frontend/hooks/__tests__/useAssetDiscovery.test.tsx": {
-      "operation": "A",
-      "originating_pr_number": 323,
-      "originating_commit": "47b6e1546867e9c9419b8b96be28cbbe1445a82c",
-      "governing_requirement": "PR #323: discover new US listings from existing authenticated reference directory without history or scoring prerequisites",
-      "sha256": "617835ca8e26fe58ecd7ac182318a0e496a49606f27f94b91a58521263782bab",
-      "size_bytes": 2650
-    },
-    "frontend/hooks/useAssetDiscovery.ts": {
-      "operation": "A",
-      "sha256": "fc766977a08b3adf32a11569a9f3f36239759de299a89c85fb5fcd0c2a3c10dc",
-      "size_bytes": 1458,
-      "originating_pr_number": 323,
-      "originating_commit": "478243106f57a49c9a6ced05867ccac792b898f5",
-      "governing_requirement": "PR #323: dynamic provider-backed asset discovery without scoring/identity promotion"
-    },
-    "frontend/lib/__tests__/assetDiscovery.test.ts": {
-      "operation": "A",
-      "originating_pr_number": 323,
-      "originating_commit": "47b6e1546867e9c9419b8b96be28cbbe1445a82c",
-      "governing_requirement": "PR #323: discover new US listings from existing authenticated reference directory without history or scoring prerequisites",
-      "sha256": "6bb0f4ff68edd1bc7ce83a2f5d521364ed1c153ecadb0caa6b2981f52815c5b1",
-      "size_bytes": 5441
-    },
-    "frontend/lib/api.ts": {
-      "operation": "M",
-      "sha256": "4cb67d874189b62addcccea97581600f49ad9d0cc07dfe4e5542489d3b12d469",
-      "size_bytes": 204379,
-      "originating_pr_number": 337,
-      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
-      "governing_requirement": "PR #337: Frontend API client currency normalization and foreign ticker routing"
-    },
-    "frontend/lib/assetDiscovery.ts": {
-      "operation": "A",
-      "originating_pr_number": 323,
-      "originating_commit": "47b6e1546867e9c9419b8b96be28cbbe1445a82c",
-      "governing_requirement": "PR #323: discover new US listings from existing authenticated reference directory without history or scoring prerequisites",
-      "sha256": "6bc4d21c38c3fa76b74ce041c4b49b2798efc169e0a7334037c288f2b86130f5",
-      "size_bytes": 2787
-    },
-    "frontend/lib/evidenceDomains.ts": {
-      "operation": "M",
-      "originating_pr_number": 332,
-      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
-      "governing_requirement": "PR #332: SEC Form 4 disclosure copy and unverified domain precision",
-      "sha256": "4a0c3bfa2ecc06fec3a7b04ff18df25945e1417fb49a570d40b4c9f1c264ccc6",
-      "size_bytes": 29020
-    },
-    "frontend/lib/institutionalFeeds.ts": {
-      "operation": "M",
-      "originating_pr_number": 319,
-      "originating_commit": "3c7ef0c922fe5ea0c79d5258c6ddbc1ada1eb158",
-      "governing_requirement": "Issue #165 / Sprint P3 #231: Pass symbol, coverageStatus, certifiedWatermark, and isPipelineHeld in SecFilingsResponse",
-      "sha256": "a33cbb8d4fe05bc819b52edc3ec327dc15a0c53ec74d39553f6ba88df119fe8c",
-      "size_bytes": 26062
-    },
-    "frontend/lib/preflightEvaluator.ts": {
-      "operation": "M",
-      "originating_pr_number": 337,
-      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
-      "governing_requirement": "PR #337: Preflight evaluator handling of German assets without SEC filings",
-      "sha256": "1fe096697838e8100266a7f27d5464fba7bd1d1e70c2feaebb118c8aed122a59",
-      "size_bytes": 53255
-    },
-    "frontend/package.json": {
-      "operation": "M",
-      "originating_pr_number": 319,
-      "originating_commit": "3c7ef0c922fe5ea0c79d5258c6ddbc1ada1eb158",
-      "governing_requirement": "Issue #165 / Sprint P3 #231: Add integrity test script for CSP and telemetry console",
-      "sha256": "47d0fcec6339ffcee611e5e860f7cbd2c04bddd6b16d0076142693b281ab2ba1",
-      "size_bytes": 4006
-    },
-    "frontend/public/_headers": {
-      "operation": "M",
-      "originating_pr_number": 319,
-      "originating_commit": "3c7ef0c922fe5ea0c79d5258c6ddbc1ada1eb158",
-      "governing_requirement": "Issue #165 / Sprint P3 #231: Permit exact Sentry ingestion origin in Content-Security-Policy connect-src",
-      "sha256": "ccdd5fea22e4b1fc02da126e1412b4a51c04de6fce07bd3f19c5e1b3ab748684",
-      "size_bytes": 1981
-    },
-    "frontend/tests/cspAndTelemetryConsoleIntegrity.test.ts": {
-      "operation": "A",
-      "originating_pr_number": 319,
-      "originating_commit": "3c7ef0c922fe5ea0c79d5258c6ddbc1ada1eb158",
-      "governing_requirement": "Issue #165 / Sprint P3 #231: Automated invariant tests for CSP connect-src and Matomo preload elimination",
-      "sha256": "85decedf7074b8bc0d18bdfdbff8ee10795a0d987d5c7c59dc0133eb0b2656e2",
-      "size_bytes": 3493
-    },
-    "frontend/tests/secInsiderFlowPresentation.test.ts": {
-      "operation": "A",
-      "originating_pr_number": 319,
-      "originating_commit": "3c7ef0c922fe5ea0c79d5258c6ddbc1ada1eb158",
-      "governing_requirement": "Issue #165/#231: presentation-only held scoring labels and separate historical coverage from issuer support",
-      "sha256": "951f9c7824931c7e983644d7d509554ec06565eeaec067e8db8b8a0d81344ae6",
-      "size_bytes": 18182
-    },
-    "requirements.txt": {
-      "operation": "M",
-      "originating_pr_number": 319,
-      "originating_commit": "ac2d3c8f46a6e69ca55a5f367f7e3bbfd08a9ff6",
-      "governing_requirement": "Issue #165 / Sprint P3 #231: Cap sentry-sdk below 3.0.0 to prevent breaking change in worker exception capture",
-      "sha256": "514e6161fb66b25a3b6d2c29cb973c30a3171634fc0da27b31b7b8b3cbb28d28",
-      "size_bytes": 472
-    },
-    "scripts/research/acquire_nvda_fundamentals.py": {
-      "operation": "A",
-      "originating_pr_number": 318,
-      "originating_commit": "0b3515b9bcf84d56461ec6688c420b79418ce369",
-      "governing_requirement": "Issue #165 / Sprint P3 #231: Bounded acquisition tooling and offline normalizer qualification for NVDA SEC EDGAR fundamentals",
-      "sha256": "80ee60f6acfb35a90563e0e3db91650987ea79770a21604180cabda22a667610",
-      "size_bytes": 14952
-    },
-    "tests/test_adversarial_phase16_verification.py": {
-      "operation": "M",
-      "originating_pr_number": 319,
-      "originating_commit": "3c7ef0c922fe5ea0c79d5258c6ddbc1ada1eb158",
-      "governing_requirement": "Issue #165 / Sprint P3 #231: Add regression tests for exact Sentry CSP connect-src and Matomo preload removal",
-      "sha256": "c8d375baef4836d92df55a84a8d5a92509b13c4a810b119b34c60383087c552b",
-      "size_bytes": 7350
-    },
-    "tests/test_fred_sec_presentation_integrity.py": {
-      "operation": "M",
-      "originating_pr_number": 318,
-      "originating_commit": "6401be2381aeb933f08f3f693564f11963ca2b6d",
-      "governing_requirement": "Issue #165 / Sprint P3 #231: make the macro freshness regression deterministic so qualification measures candidate behavior rather than wall-clock drift",
-      "sha256": "2c2d9d7db91487383e05c9d5c0ef3e8c0583b6d4b11d1f8663db940f7998b589",
-      "size_bytes": 21723
-    },
-    "tests/test_fundamental_evidence_diagnostics.py": {
-      "operation": "A",
-      "originating_pr_number": 318,
-      "originating_commit": "af4769b460500c3c4355239362bb8d2ef163c8d1",
-      "governing_requirement": "Issue #165 / Sprint P3 #231: Offline regressions for runtime estimates, metadata-only verification, missing/future/stale evidence and ETF exemption",
-      "sha256": "a98fbf1ba7cfc92193577157d60b5709c66d6470e0ff81c856926b1d628da7eb",
-      "size_bytes": 3028
-    },
-    "tests/test_offline_fundamentals_reader.py": {
-      "operation": "A",
-      "originating_pr_number": 318,
-      "originating_commit": "74b39e7fe6112985c2208f08cd8ad75d0ee0d3ea",
-      "governing_requirement": "Issue #165 / Sprint P3 #231: Offline regressions for hash/issuer/accession verification, null preservation, and anti-masking protection",
-      "sha256": "b6548f08c11b82115cbb761ec428d71b8e5c43f035add1611f00e26a4425e6f6",
-      "size_bytes": 9463
-    },
-    "tests/test_sec_insider_flow_presentation.py": {
-      "operation": "A",
-      "originating_pr_number": 319,
-      "originating_commit": "3c7ef0c922fe5ea0c79d5258c6ddbc1ada1eb158",
-      "governing_requirement": "Issue #165/#231: presentation-only held scoring labels and separate historical coverage from issuer support",
-      "sha256": "35deae6ceeae171d69822197517406f1c336bc2d5979559474e538d70514a304",
-      "size_bytes": 25864
-    },
-    "analyst_dashboard/data/asset_discovery.py": {
-      "operation": "M",
-      "originating_pr_number": 337,
-      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
-      "governing_requirement": "PR #337: Retain German Xetra instrument identity (ISIN, MIC, provider routing)",
-      "sha256": "898c4754af47c43b514f4eb9b399e21183d5218d409e68225c41bfe757204350",
-      "size_bytes": 8702
-    },
-    "api/middleware/api_key_auth.py": {
-      "operation": "M",
-      "originating_pr_number": 334,
-      "originating_commit": "7e97debee0e0176daad4744c444a015a5bd945f3",
-      "governing_requirement": "PR #334: Framework-aware route matching and fail-closed authentication (ARX-TERMINAL-42 / #203)",
-      "sha256": "2a1dc683f660e3428d1e2fc78f37946ed9bccf27ba0f6f1333adb1a3888f58ac",
-      "size_bytes": 15605
-    },
-    "api/routes/market.py": {
-      "operation": "M",
-      "originating_pr_number": 323,
-      "originating_commit": "47b6e1546867e9c9419b8b96be28cbbe1445a82c",
-      "governing_requirement": "PR #323: discover new US listings from existing authenticated reference directory without history or scoring prerequisites",
-      "sha256": "1b9795b06e12fc51c9365fe5a8dce7f12526bde35ba9e81465d1362ef962987b",
-      "size_bytes": 4458
-    },
-    "tests/test_asset_directory_discovery.py": {
-      "operation": "A",
-      "originating_pr_number": 323,
-      "originating_commit": "47b6e1546867e9c9419b8b96be28cbbe1445a82c",
-      "governing_requirement": "PR #323: discover new US listings from existing authenticated reference directory without history or scoring prerequisites",
-      "sha256": "844aeb0a54e0594c5d8c1eea3a0c9dbbfb3d1c60117921c9db48fbcb3ff1ab85",
-      "size_bytes": 6529
-    },
-    "frontend/app/page.tsx": {
-      "operation": "M",
-      "originating_pr_number": 337,
-      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
-      "governing_requirement": "PR #337: Terminal landing page currency support and research pilot indicators",
-      "sha256": "85794ac5ddbf3cdaaef0e8c57bdddd14fad64cb5662087bf2801da2cf214c85f",
-      "size_bytes": 59075
-    },
-    "frontend/components/discovery/DiscoveryLandingView.tsx": {
-      "operation": "M",
-      "originating_pr_number": 323,
-      "originating_commit": "4f9912f7b66d751f8e1205322e8740ec88de231f",
-      "governing_requirement": "PR #323: reuse dynamic asset discovery hook and resolution logic in homepage search",
-      "sha256": "968d8b20972a55b17e933b69c96fb46e249d959a5e794ca7d0ffe112ef36385a",
-      "size_bytes": 21732
-    },
-    "frontend/lib/insightGenerator.ts": {
-      "operation": "M",
-      "originating_pr_number": 332,
-      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
-      "governing_requirement": "PR #332: Presentation layer sanitization of regulatory disclosures in headlineExplanation",
-      "sha256": "7aedc973aadc05749f1b41a41f9ac3a3cf72cb1bff7289ebb0a87d6cc8a22f6e",
-      "size_bytes": 43015
-    },
-    "frontend/lib/__tests__/analyticsUnavailableHandling.test.ts": {
-      "operation": "A",
-      "originating_pr_number": 323,
-      "originating_commit": "4f9912f7b66d751f8e1205322e8740ec88de231f",
-      "governing_requirement": "PR #323: behavioral tests for 404 unavailable and insufficient history handling",
-      "sha256": "bd5ab02ad5d416f3371d6b8030a552202212cd51f7138f84eec6e6fc45928f94",
-      "size_bytes": 4670
-    },
-    "frontend/lib/limitedHistoryPresentation.ts": {
-      "operation": "A",
-      "originating_pr_number": 323,
-      "originating_commit": "6419213f56695cbc0a5fa6dc08b10e0496f37afa",
-      "governing_requirement": "PR #323: decouple listing identity from sec filing coverage in limited history presentation",
-      "sha256": "44d03c420fb295ef8edb884fcb9e99355023f551cd60e5c97525e3703d08901f",
-      "size_bytes": 5630
-    },
-    "frontend/lib/__tests__/limitedHistoryPresentation.test.ts": {
-      "operation": "A",
-      "originating_pr_number": 323,
-      "originating_commit": "6419213f56695cbc0a5fa6dc08b10e0496f37afa",
-      "governing_requirement": "PR #323: behavioral tests for decoupled listing identity and sec filing coverage",
-      "sha256": "a4003d97aaf4e8c3201c8b3c77d09c6f5aadcb6dc8270ca3b00e1ebce5826495",
-      "size_bytes": 7683
-    },
-    "analyst_dashboard/analyzers/advanced_risk_analyzer.py": {
-      "operation": "M",
-      "sha256": "a184dc15cba1567c39c6c1d939f251f95598967fc38e579a4a9e5f8b97492a67",
-      "size_bytes": 33455,
-      "originating_pr_number": 337,
-      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
-      "governing_requirement": "PR #337: Fail-closed FX position sizing and portfolio currency normalization"
-    },
-    "analyst_dashboard/analyzers/self_healing_engine.py": {
-      "operation": "M",
-      "sha256": "7709829d4af1592ad126f0ff5d5f261aaca9a1932f6a6089f739f73c0b350c4a",
-      "size_bytes": 4673,
-      "originating_pr_number": 324,
-      "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
-    },
-    "api/routes/regimes.py": {
-      "operation": "M",
-      "sha256": "0dea43c7f0c9a3599eabf0cde82c94ad26ff0bb185b67d3793ae5db090d3ea09",
-      "size_bytes": 14402,
-      "originating_pr_number": 324,
-      "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
-    },
-    "docs/scoring-semantics.md": {
-      "operation": "M",
-      "sha256": "ce7b2cec1cec1156271d0159610ad7b60941b81abb64e733f7d7af60bb065c1f",
-      "size_bytes": 9494,
-      "originating_pr_number": 324,
-      "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
-    },
-    "frontend/app/stock/page.tsx": {
-      "operation": "M",
-      "sha256": "09532537431cab9fd4b0cd7b5bdff60793ef442f3d62d9133fee536ebb96ec7d",
-      "size_bytes": 19668,
-      "originating_pr_number": 324,
-      "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
-    },
-    "frontend/components/AssetFactorRadar.tsx": {
-      "operation": "M",
-      "sha256": "be72dea5f8cb26c896635ff8644851f9e357dcdac260b3e12f334a618f71988d",
-      "size_bytes": 10583,
-      "originating_pr_number": 324,
-      "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
-    },
-    "frontend/components/DayTraderPositionSizer.tsx": {
-      "operation": "M",
-      "originating_pr_number": 329,
-      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
-      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
-      "sha256": "c7faa38fc6e8013df2431f5a8b814660d4c59ed63ac1b20fd07b186e81dc5e1a",
-      "size_bytes": 23968
-    },
-    "frontend/components/RiskMetricsCard.tsx": {
-      "operation": "M",
-      "sha256": "2d0ff0ea80f2162423a8dc437392d7b1922cab3af43de0e154c7386a71cbd3d6",
-      "size_bytes": 11768,
-      "originating_pr_number": 324,
-      "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
-    },
-    "frontend/components/__tests__/RiskMetricsAndSizingBehavior.test.tsx": {
-      "operation": "A",
-      "sha256": "6c2bdce0d10fe107bfb31a8c1963a75e7b53f57857c1c30e8e959a53eaadb4c6",
-      "size_bytes": 8563,
-      "originating_pr_number": 324,
-      "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
-    },
-    "tests/test_category_b_analytics.py": {
-      "operation": "M",
-      "sha256": "7ade743cb33afa3a8e6659152ba8741dcf80ffa8c381dd17d0fb0e8bec7d4ec2",
-      "size_bytes": 2048,
-      "originating_pr_number": 324,
-      "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
-    },
-    "tests/test_cornish_fisher_sufficiency_gate.py": {
-      "operation": "A",
-      "sha256": "1dc1208879abcf3d84aab566b85ea4a71d708fea57f480afe073d3be5bc41e9e",
-      "size_bytes": 22657,
-      "originating_pr_number": 324,
-      "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
-    },
-    "analyst_dashboard/analyzers/scanner_runner.py": {
-      "operation": "M",
-      "sha256": "9accbb7d8e2902cda37871fcea6fcc9963794e839ef8af61676d7e9de8f6082c",
-      "size_bytes": 86778,
-      "originating_pr_number": 327,
-      "originating_commit": "0d4e3461f1fcc372ba443c36d9343f6cb766a1d2",
-      "governing_requirement": "ARX-S4-RADAR-001 / PR #327: Radar operational truth, candidate isolation, served-row date bounds, and pending state remediation"
-    },
-    "api/routes/screener.py": {
-      "operation": "M",
-      "sha256": "568cc307673048673e3a62a32600ee48b2c884f777131d6371fcd9f42aa8c742",
-      "size_bytes": 141380,
-      "originating_pr_number": 337,
-      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
-      "governing_requirement": "PR #337: Screener isolation and non-US asset handling"
-    },
-    "frontend/app/radar/page.tsx": {
-      "operation": "M",
-      "sha256": "7c6b94da6e3c4ef5dffdfa673430d898c188f59ba96b9c2841cab1095ea6580b",
-      "size_bytes": 140544,
-      "originating_pr_number": 327,
-      "originating_commit": "0d4e3461f1fcc372ba443c36d9343f6cb766a1d2",
-      "governing_requirement": "ARX-S4-RADAR-001 / PR #327: Radar operational truth, candidate isolation, served-row date bounds, and pending state remediation"
-    },
-    "frontend/components/__tests__/RadarPageRenderTruth.test.tsx": {
-      "operation": "A",
-      "sha256": "1dd75f5aa694ff35eb6d0fff4f12be8a9e6ed6bf6445eab192f0e5d3fd540d80",
-      "size_bytes": 15531,
-      "originating_pr_number": 327,
-      "originating_commit": "0d4e3461f1fcc372ba443c36d9343f6cb766a1d2",
-      "governing_requirement": "ARX-S4-RADAR-001 / PR #327: Radar operational truth, candidate isolation, served-row date bounds, and pending state remediation"
-    },
-    "frontend/lib/__tests__/radarS4OperationalTruth.test.ts": {
-      "operation": "A",
-      "sha256": "58d5fff1e880192bb8b65933c6c39e5ac51bc7dfd7c32ccfa95415376ea63a84",
-      "size_bytes": 6823,
-      "originating_pr_number": 327,
-      "originating_commit": "0d4e3461f1fcc372ba443c36d9343f6cb766a1d2",
-      "governing_requirement": "ARX-S4-RADAR-001 / PR #327: Radar operational truth, candidate isolation, served-row date bounds, and pending state remediation"
-    },
-    "frontend/lib/radarPresentation.ts": {
-      "operation": "M",
-      "sha256": "1ce305a9cdb131af7ab99785563cba281547452c1898146d88327e1da5ae8d98",
-      "size_bytes": 25274,
-      "originating_pr_number": 327,
-      "originating_commit": "0d4e3461f1fcc372ba443c36d9343f6cb766a1d2",
-      "governing_requirement": "ARX-S4-RADAR-001 / PR #327: Radar operational truth, candidate isolation, served-row date bounds, and pending state remediation"
-    },
-    "frontend/tests/preflightRadarCopyRemediation.test.ts": {
-      "operation": "M",
-      "sha256": "a88727ca09aa584ce3ff5271d57597c950eb062a9b1344c21cfb686d8620448d",
-      "size_bytes": 10730,
-      "originating_pr_number": 327,
-      "originating_commit": "0d4e3461f1fcc372ba443c36d9343f6cb766a1d2",
-      "governing_requirement": "ARX-S4-RADAR-001 / PR #327: Radar operational truth, candidate isolation, served-row date bounds, and pending state remediation"
-    },
-    "frontend/tests/radarCategoryIntegrity002.test.ts": {
-      "operation": "M",
-      "sha256": "5bdd39b0a3d277dd58ed31ef03b3271f54f3d082f407485ea5ee0f3550f0e80f",
-      "size_bytes": 11677,
-      "originating_pr_number": 327,
-      "originating_commit": "0d4e3461f1fcc372ba443c36d9343f6cb766a1d2",
-      "governing_requirement": "ARX-S4-RADAR-001 / PR #327: Radar operational truth, candidate isolation, served-row date bounds, and pending state remediation"
-    },
-    "tests/test_arx_s4_radar_001_operational_truth.py": {
-      "operation": "A",
-      "sha256": "ec70e0c784b4fd2f4ed5685b2c288dfabd0b986df29408d07870c9961f871b4f",
-      "size_bytes": 25124,
-      "originating_pr_number": 327,
-      "originating_commit": "0d4e3461f1fcc372ba443c36d9343f6cb766a1d2",
-      "governing_requirement": "ARX-S4-RADAR-001 / PR #327: Radar operational truth, candidate isolation, served-row date bounds, and pending state remediation"
-    },
-    "frontend/app/globals.css": {
-      "operation": "M",
-      "originating_pr_number": 329,
-      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
-      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
-      "sha256": "422cbe13bc77c6ca39b62fdd82b6fe8adf3d732f8720341bc9abf751364b5db9",
-      "size_bytes": 19463
-    },
-    "frontend/components/PreFlightChecklistModal.tsx": {
-      "operation": "M",
-      "originating_pr_number": 337,
-      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
-      "governing_requirement": "PR #337: Preflight checklist foreign asset fail-closed disclosures",
-      "sha256": "a1ae8486f100823702c601260b8bc2db7e2980de910fa091918597cfdf585c7f",
-      "size_bytes": 43003
-    },
-    "frontend/components/PreFlightReadinessBar.tsx": {
-      "operation": "M",
-      "originating_pr_number": 329,
-      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
-      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
-      "sha256": "394836640061b9b2b7892d64a1ca80e07131cf593fcbefd0f9294b23d6dc23b1",
-      "size_bytes": 15314
-    },
-    "frontend/components/PriceChart.tsx": {
-      "operation": "M",
-      "sha256": "72a555b546296064d3efcfb39713117d25fb08d957976e59c02b29f2cbae73ca",
-      "size_bytes": 56566,
-      "originating_pr_number": 337,
-      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
-      "governing_requirement": "PR #337: PriceChart currency truthfulness and explicit USD/EUR formatting"
-    },
-    "frontend/lib/tradeMarkers.ts": {
-      "operation": "A",
-      "sha256": "5e2f242f61a7712c584c6277d45f306e917c2565a23c70d3dd380a95985595b0",
-      "size_bytes": 26437,
-      "originating_pr_number": 328,
-      "originating_commit": "1ae7eaa766e66debf691f38b7075b1fb7c63da73",
-      "governing_requirement": "PR #328: canonical Form 4 transaction classifier, open-market evidence guard, date provenance, and marker grouping"
-    },
-    "frontend/components/__tests__/MobileChartAndPreflightEvidenceTruth.test.tsx": {
-      "operation": "M",
-      "sha256": "dc0cae2e944c05fb86d4b751639f4725986a87db9b5becacb79d138d1100c3f9",
-      "size_bytes": 24856,
-      "originating_pr_number": 337,
-      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
-      "governing_requirement": "PR #337: Mobile chart test fixture explicit USD passing for US assets"
-    },
-    "frontend/components/AdaptiveTerminal.tsx": {
-      "operation": "M",
-      "originating_pr_number": 329,
-      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
-      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
-      "sha256": "3a3bcfe0187470a642c6376c3d8ae40e4bc2e3f3aa36ade25e9e88ad74d12b91",
-      "size_bytes": 14308
-    },
-    "frontend/components/Navbar.tsx": {
-      "operation": "M",
-      "originating_pr_number": 329,
-      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
-      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
-      "sha256": "da67c8e6b6a8be2661b314a90c3fd030b84c9b684c9440472a21414cfae94a4a",
-      "size_bytes": 40647
-    },
-    "frontend/components/OptimalEntryExitCard.tsx": {
-      "operation": "M",
-      "originating_pr_number": 337,
-      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
-      "governing_requirement": "PR #337: Entry/exit card currency presentation for EUR instruments",
-      "sha256": "62d46b2fb9731c4c3f768cfc0395d892eca59a095f3a3d037ac621b0b101948c",
-      "size_bytes": 52650
-    },
-    "frontend/components/__tests__/NvdaStandardUxTruthfulness.test.tsx": {
-      "operation": "A",
-      "originating_pr_number": 329,
-      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
-      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
-      "sha256": "8b182501d27e57ccbb77621ca5d89c045677ee65bc6bb4fcecdcc63e0ff33b32",
-      "size_bytes": 15116
-    },
-    "frontend/components/nav/MarketCommandRibbon.tsx": {
-      "operation": "M",
-      "originating_pr_number": 329,
-      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
-      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
-      "sha256": "fe6f0c22900351cf00502d88d9a3a41cfe9d12cfb319257491912724d35a6299",
-      "size_bytes": 12670
-    },
-    "frontend/components/terminal/EvidenceDomainStatusCard.tsx": {
-      "operation": "M",
-      "originating_pr_number": 332,
-      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
-      "governing_requirement": "PR #332: Accurate domain authority status copy and evidence badges",
-      "sha256": "432af81ea889eecf1c2da9f3d816c58c2a2178402de0132b61972bbdff3c3ccd",
-      "size_bytes": 14311
-    },
-    "frontend/components/terminal/SharedAssetDeck.tsx": {
-      "operation": "M",
-      "originating_pr_number": 329,
-      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
-      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
-      "sha256": "e03faa8d6df11716f1da7567e3efe7ffb4bc467ed31ad7bf38144747c444aa85",
-      "size_bytes": 6862
-    },
-    "frontend/components/terminal/StandardTerminalView.tsx": {
-      "operation": "M",
-      "originating_pr_number": 329,
-      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
-      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
-      "sha256": "7b5703811ce996a97798998ad1d6f90bb871697d1a81a82f16194d525ab628cd",
-      "size_bytes": 28692
-    },
-    "frontend/lib/decisionHierarchyUtils.ts": {
-      "operation": "M",
-      "originating_pr_number": 332,
-      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
-      "governing_requirement": "PR #332: Pure presentation-layer disqualification copy sanitizer",
-      "sha256": "036642f4f43dabbccbbf91e2ed1c4e4401688a3b649b4897cedf6fb2dc71f144",
-      "size_bytes": 8559
-    },
-    "frontend/types/insight.ts": {
-      "operation": "M",
-      "originating_pr_number": 329,
-      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
-      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
-      "sha256": "5092fa1eb9c08432d5e830d9b0302ae9916e746acc5876d6920faf820e0e139d",
-      "size_bytes": 7482
-    },
-    "analyst_dashboard/corporate_events.py": {
-      "operation": "M",
-      "originating_pr_number": 333,
-      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
-      "governing_requirement": "DEF-POL-CHK4-001: Fail closed Check #4 on unconfirmed distant earnings estimates",
-      "sha256": "ed03e169f655bd83c4387c9e6eda0389bf4602fca6da6cfd54ec846a7f6e861d",
-      "size_bytes": 22161
-    },
-    "analyst_dashboard/data/sec_edgar_fetcher.py": {
-      "operation": "M",
-      "originating_pr_number": 332,
-      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
-      "governing_requirement": "PR #332: Disambiguate SEC Form 4 regulatory disclosure copy and neutral transaction labels",
-      "sha256": "ef3e558b5783b4f834bd8852323770c79e7bf04324a59f5a34218c65f8116238",
-      "size_bytes": 108796
-    },
-    "frontend/lib/assessmentEngine.ts": {
-      "operation": "M",
-      "originating_pr_number": 332,
-      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
-      "governing_requirement": "PR #332: Sanitize regulatory disclosure wording in presentation layer without mutating frozen engine files",
-      "sha256": "c062d5c6ccd0725904df3a638dc9b09c749e4486815817b2ac63178da0d949b8",
-      "size_bytes": 21386
-    },
-    "frontend/lib/dataProvenance.ts": {
-      "operation": "M",
-      "originating_pr_number": 332,
-      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
-      "governing_requirement": "PR #332: Evidence provenance attribution and unprovisioned congressional sync disclosure",
-      "sha256": "609c68e71e3e94bcfd91b5eaabc4f2301d847abb6b90c2d2f28a4b43d02598c2",
-      "size_bytes": 7542
-    },
-    "frontend/lib/decisionPresentation.ts": {
-      "operation": "M",
-      "originating_pr_number": 332,
-      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
-      "governing_requirement": "PR #332: Sanitize disqualification reasons in shared presentation authority",
-      "sha256": "59da58644608bec9fec99f05ca7948e6f22e266811c4377d5fae129955a68895",
-      "size_bytes": 8847
-    },
-    "frontend/tests/preflightEarningsFailClosed.test.ts": {
-      "operation": "A",
-      "originating_pr_number": 333,
-      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
-      "governing_requirement": "DEF-POL-CHK4-001: Comprehensive test suite for Check #4 fail-closed behavior across confirmed, estimated, stale, and ETF events",
-      "sha256": "52ad787c17442f076730953e993d2792144c55a26ae507044ba44e5ccf4ab13f",
-      "size_bytes": 12004
-    },
-    "frontend/tests/secDisclosureEvidenceView.test.ts": {
-      "operation": "M",
-      "originating_pr_number": 332,
-      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
-      "governing_requirement": "PR #332: Verify SEC Form 4 multi-transaction mapping, neutral labels, and presentation copy sanitization",
-      "sha256": "075441bff27dfec06e3ed3446616b6fac29754c0ea8f3916e32cdf361c1eae70",
-      "size_bytes": 25872
-    },
-    "tests/test_corporate_events_boundaries.py": {
-      "operation": "M",
-      "originating_pr_number": 333,
-      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
-      "governing_requirement": "DEF-POL-CHK4-001: Verify corporate events boundary handling and unconfirmed estimate fail-closed gating",
-      "sha256": "bf192000d425849b7331a04b2b758d51a9ac3a6fb231febae03f168fa9db932d",
-      "size_bytes": 9884
-    },
-    "tests/test_corporate_events_earnings_audit.py": {
-      "operation": "M",
-      "originating_pr_number": 333,
-      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
-      "governing_requirement": "DEF-POL-CHK4-001: Audit earnings runway evaluation and hazard warning persistence",
-      "sha256": "7fc95ed62b19d4224d28ffafb22d8caeac34a0ee5624d9c09ac40f4d3f6cabb8",
-      "size_bytes": 14479
-    },
-    "tests/test_sec_disclosure_view.py": {
-      "operation": "M",
-      "originating_pr_number": 332,
-      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
-      "governing_requirement": "PR #332: Backend SEC disclosure view tests for neutral transaction codes and filing attribution",
-      "sha256": "560631f62ca3286da966310fb5721a86d5577024d153ac0006ce35fd0d43394d",
-      "size_bytes": 22012
-    },
-    "frontend/app/guide/page.tsx": {
-      "operation": "M",
-      "sha256": "3fdc31ed606662acef2d0243d0c8937f0e61e1ced2b61390d0e8fceeabc8787b",
-      "size_bytes": 5588,
-      "originating_pr_number": 335,
-      "originating_commit": "a48d0a43d9880a684ac0eb835187207fd17eb981",
-      "governing_requirement": "PR #335: Technical SEO metadata title deduplication and description trimming"
-    },
-    "frontend/app/screener/layout.tsx": {
-      "operation": "M",
-      "sha256": "7ff4cffc685317bdaaf0dde42f4331b5604497be7d33b2db6746d31786d247fb",
-      "size_bytes": 2170,
-      "originating_pr_number": 335,
-      "originating_commit": "a48d0a43d9880a684ac0eb835187207fd17eb981",
-      "governing_requirement": "PR #335: Technical SEO metadata title deduplication and canonical preservation"
-    },
-    "frontend/app/setups/page.tsx": {
-      "operation": "M",
-      "sha256": "ff2a608803798a745d759493aca625632b4ba035cfe85ac5eba82ffacb699efb",
-      "size_bytes": 62673,
-      "originating_pr_number": 335,
-      "originating_commit": "a48d0a43d9880a684ac0eb835187207fd17eb981",
-      "governing_requirement": "PR #335: Technical SEO prerendered H1 outside Suspense boundary and WAI-ARIA tablist"
-    },
-    "frontend/components/terminal/GuidedTerminalView.tsx": {
-      "operation": "M",
-      "sha256": "12f9f6bf77d30c7b50344036a75302c0aa9537a0f299f1dda18e946c9f5e2bc2",
-      "size_bytes": 17666,
-      "originating_pr_number": 335,
-      "originating_commit": "075660defc9f797757deba9903bf7b4d5a5f1b8d",
-      "governing_requirement": "PR #335 / DEF-UX-GUIDED-001: Align non-actionable Guided view CTA with inspect trigger criteria"
-    },
-    "frontend/components/__tests__/Wave1DeclutterPreservation.test.tsx": {
-      "operation": "M",
-      "sha256": "c380d696a45e1a07f3561014d4402754c722357ac0c77407e273dd1d25aadd37",
-      "size_bytes": 13295,
-      "originating_pr_number": 335,
-      "originating_commit": "779ce71f3c51bcc16a3fd08e2a4f689c3d4a0036",
-      "governing_requirement": "PR #335: Frontend test fixture update for header declutter preservation"
-    },
-    "frontend/lib/__tests__/authorityPrecisionAndConfirmation.test.ts": {
-      "operation": "M",
-      "sha256": "45b70b6bf7e1d5ee1f1560f30dfa56c643c16d97cf7201553618be2eb39088d8",
-      "size_bytes": 16439,
-      "originating_pr_number": 335,
-      "originating_commit": "779ce71f3c51bcc16a3fd08e2a4f689c3d4a0036",
-      "governing_requirement": "PR #335: Frontend test fixture update for unverified earnings estimate authority (DEF-POL-CHK4-001)"
-    },
-    "frontend/lib/__tests__/integratedAuthorityMatrix.test.ts": {
-      "operation": "M",
-      "sha256": "da443d6bc4f25d125a5feaacf2a78a38f2434f7ad84c2427515040f40a193b1f",
-      "size_bytes": 6986,
-      "originating_pr_number": 335,
-      "originating_commit": "779ce71f3c51bcc16a3fd08e2a4f689c3d4a0036",
-      "governing_requirement": "PR #335: Frontend test fixture update for integrated authority matrix (DEF-POL-CHK4-001)"
-    },
-    "tests/test_api_key_auth_routing_security.py": {
-      "operation": "A",
-      "originating_pr_number": 334,
-      "originating_commit": "7e97debee0e0176daad4744c444a015a5bd945f3",
-      "governing_requirement": "PR #334: Framework-aware route matching security regression suite (ARX-TERMINAL-42 / #203)",
-      "sha256": "926a63da17d840ef0771d75384fd434ccb6a8c5b6f55f8da94e19b0c0dc70bda",
-      "size_bytes": 17322
-    },
-    ".env.example": {
-      "operation": "M",
-      "originating_pr_number": 337,
-      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
-      "governing_requirement": "PR #337: Clarify canonical EODHD_API_KEY and EODHD_API_TOKEN configuration alias",
-      "sha256": "154ddb630ddbe162c8d1355ff2a0197d0d25c675417d285ed253823ba439ed94",
-      "size_bytes": 1211
-    },
-    "analyst_dashboard/data/eodhd_fetcher.py": {
-      "operation": "M",
-      "originating_pr_number": 337,
-      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
-      "governing_requirement": "PR #337: EODHD .XETRA provider mapping and credential alias reconciliation",
-      "sha256": "dce6a6ec1074f57e306c53091e76663407208591e07cbd0e8d55a4df001c8603",
-      "size_bytes": 5203
-    },
     "analyst_dashboard/security_master/alpaca_adapter.py": {
       "operation": "M",
       "originating_pr_number": 337,
@@ -901,6 +181,582 @@
       "sha256": "9008389067ad743ff00d4ac59b251c4a97efc9f842938b8f9f0d4042b3605efa",
       "size_bytes": 11047
     },
+    "api/middleware/api_key_auth.py": {
+      "operation": "M",
+      "originating_pr_number": 334,
+      "originating_commit": "7e97debee0e0176daad4744c444a015a5bd945f3",
+      "governing_requirement": "PR #334: Framework-aware route matching and fail-closed authentication (ARX-TERMINAL-42 / #203)",
+      "sha256": "2a1dc683f660e3428d1e2fc78f37946ed9bccf27ba0f6f1333adb1a3888f58ac",
+      "size_bytes": 15605
+    },
+    "api/publication_guard.py": {
+      "operation": "A",
+      "originating_pr_number": 337,
+      "originating_commit": "59075def59d3a778e1d528f8f2b7f75d315f3cb5",
+      "governing_requirement": "PR #337: Publication eligibility and commercial redistribution backend guard",
+      "sha256": "3919efd7a30c95ced414e33ec9947b5a2c0fbce26dbab24b9feca95349dc8a04",
+      "size_bytes": 3823
+    },
+    "api/routes/analytics.py": {
+      "operation": "M",
+      "originating_pr_number": 337,
+      "originating_commit": "59075def59d3a778e1d528f8f2b7f75d315f3cb5",
+      "governing_requirement": "PR #337: Multi-exchange calendar caching, 17:35:30 CET Xetra auction buffer, and session completion semantics",
+      "sha256": "d80cbec5935a5404e0d25232169b5a56ddfb3cfaab6d2dfcd878c9a1a5477ccc",
+      "size_bytes": 108184
+    },
+    "api/routes/etf.py": {
+      "operation": "M",
+      "originating_pr_number": 337,
+      "originating_commit": "59075def59d3a778e1d528f8f2b7f75d315f3cb5",
+      "governing_requirement": "PR #337: Publication guard enforcement on ETF analytics routes",
+      "sha256": "2bd10bf32de1f4b0a95d11938c74e34543771d4faee086de81744ed92661ac34",
+      "size_bytes": 12333
+    },
+    "api/routes/market.py": {
+      "operation": "M",
+      "originating_pr_number": 323,
+      "originating_commit": "47b6e1546867e9c9419b8b96be28cbbe1445a82c",
+      "governing_requirement": "PR #323: discover new US listings from existing authenticated reference directory without history or scoring prerequisites",
+      "sha256": "1b9795b06e12fc51c9365fe5a8dce7f12526bde35ba9e81465d1362ef962987b",
+      "size_bytes": 4458
+    },
+    "api/routes/regimes.py": {
+      "operation": "M",
+      "sha256": "104772b95a954aa4290c17361c2d459b0601f4d46ba67152e39c680dcef44710",
+      "size_bytes": 14519,
+      "originating_pr_number": 324,
+      "originating_commit": "59075def59d3a778e1d528f8f2b7f75d315f3cb5",
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+    },
+    "api/routes/screener.py": {
+      "operation": "M",
+      "sha256": "568cc307673048673e3a62a32600ee48b2c884f777131d6371fcd9f42aa8c742",
+      "size_bytes": 141380,
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: Screener isolation and non-US asset handling"
+    },
+    "api/routes/volatility.py": {
+      "operation": "M",
+      "originating_pr_number": 337,
+      "originating_commit": "59075def59d3a778e1d528f8f2b7f75d315f3cb5",
+      "governing_requirement": "PR #337: Publication guard enforcement on volatility analytics route",
+      "sha256": "83bf5ea4d1c32578c2fe030ee34787ce7476f488203a2c3f8bc18fbc0cb1534f",
+      "size_bytes": 2329
+    },
+    "data/research/sourced_fundamentals/raw/CIK0001045810/CIK0001045810_companyfacts.json": {
+      "operation": "A",
+      "originating_pr_number": 318,
+      "originating_commit": "74b39e7fe6112985c2208f08cd8ad75d0ee0d3ea",
+      "governing_requirement": "Issue #165 / Sprint P3 #231: Official retained SEC EDGAR company facts disclosure JSON for CIK 0001045810",
+      "sha256": "19ef503a5770f5660964b3c3aea6937579d9b359da344afe6a9adf59c63d26ff",
+      "size_bytes": 4092966
+    },
+    "data/research/sourced_fundamentals/raw/CIK0001045810/CIK0001045810_submissions.json": {
+      "operation": "A",
+      "originating_pr_number": 318,
+      "originating_commit": "74b39e7fe6112985c2208f08cd8ad75d0ee0d3ea",
+      "governing_requirement": "Issue #165 / Sprint P3 #231: Official retained SEC EDGAR submissions disclosure JSON for CIK 0001045810",
+      "sha256": "8dd44fbc9bc7fd47f0b16155e66cd22445345d0f9706f316e9e55d7ce4f48045",
+      "size_bytes": 160255
+    },
+    "data/research/sourced_fundamentals/raw/CIK0001045810/manifest.json": {
+      "operation": "A",
+      "originating_pr_number": 318,
+      "originating_commit": "74b39e7fe6112985c2208f08cd8ad75d0ee0d3ea",
+      "governing_requirement": "Issue #165 / Sprint P3 #231: Retained custody manifest and SHA-256 provenance for NVDA fundamentals files",
+      "sha256": "02e9518ca8ba5db66fc5813a6238c3f76c1069d0093e3fcbc50f08c32db0f470",
+      "size_bytes": 1382
+    },
+    "docs/reports/ARX_NVDA_FUNDAMENTAL_EVIDENCE_GAP_2026_11_22.md": {
+      "operation": "A",
+      "originating_pr_number": 318,
+      "originating_commit": "37bded139a69912640b979db5609f3e6818ad240",
+      "governing_requirement": "Issue #165 / Sprint P3 #231: Record the read-only NVDA source-custody inventory, limitations and separately authorized continuation boundary",
+      "sha256": "b1b81c5de43610f6ffdaeaa3562ded3dc1ced73c92ba4e4498c30c937123cbab",
+      "size_bytes": 23361
+    },
+    "docs/scoring-semantics.md": {
+      "operation": "M",
+      "sha256": "ce7b2cec1cec1156271d0159610ad7b60941b81abb64e733f7d7af60bb065c1f",
+      "size_bytes": 9494,
+      "originating_pr_number": 324,
+      "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+    },
+    "frontend/app/globals.css": {
+      "operation": "M",
+      "originating_pr_number": 329,
+      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
+      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
+      "sha256": "422cbe13bc77c6ca39b62fdd82b6fe8adf3d732f8720341bc9abf751364b5db9",
+      "size_bytes": 19463
+    },
+    "frontend/app/guide/page.tsx": {
+      "operation": "M",
+      "sha256": "3fdc31ed606662acef2d0243d0c8937f0e61e1ced2b61390d0e8fceeabc8787b",
+      "size_bytes": 5588,
+      "originating_pr_number": 335,
+      "originating_commit": "a48d0a43d9880a684ac0eb835187207fd17eb981",
+      "governing_requirement": "PR #335: Technical SEO metadata title deduplication and description trimming"
+    },
+    "frontend/app/layout.tsx": {
+      "operation": "M",
+      "originating_pr_number": 319,
+      "originating_commit": "3c7ef0c922fe5ea0c79d5258c6ddbc1ada1eb158",
+      "governing_requirement": "Issue #165 / Sprint P3 #231: Eliminate redundant Matomo image preload warning while preserving analytics",
+      "sha256": "f0d36424f44ea84daa3a9ca2bcb7c6316d9b609891b3fefe15542301010b4813",
+      "size_bytes": 8107
+    },
+    "frontend/app/page.tsx": {
+      "operation": "M",
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: Terminal landing page currency support and research pilot indicators",
+      "sha256": "85794ac5ddbf3cdaaef0e8c57bdddd14fad64cb5662087bf2801da2cf214c85f",
+      "size_bytes": 59075
+    },
+    "frontend/app/radar/page.tsx": {
+      "operation": "M",
+      "sha256": "7c6b94da6e3c4ef5dffdfa673430d898c188f59ba96b9c2841cab1095ea6580b",
+      "size_bytes": 140544,
+      "originating_pr_number": 327,
+      "originating_commit": "0d4e3461f1fcc372ba443c36d9343f6cb766a1d2",
+      "governing_requirement": "ARX-S4-RADAR-001 / PR #327: Radar operational truth, candidate isolation, served-row date bounds, and pending state remediation"
+    },
+    "frontend/app/screener/layout.tsx": {
+      "operation": "M",
+      "sha256": "7ff4cffc685317bdaaf0dde42f4331b5604497be7d33b2db6746d31786d247fb",
+      "size_bytes": 2170,
+      "originating_pr_number": 335,
+      "originating_commit": "a48d0a43d9880a684ac0eb835187207fd17eb981",
+      "governing_requirement": "PR #335: Technical SEO metadata title deduplication and canonical preservation"
+    },
+    "frontend/app/setups/page.tsx": {
+      "operation": "M",
+      "sha256": "ff2a608803798a745d759493aca625632b4ba035cfe85ac5eba82ffacb699efb",
+      "size_bytes": 62673,
+      "originating_pr_number": 335,
+      "originating_commit": "a48d0a43d9880a684ac0eb835187207fd17eb981",
+      "governing_requirement": "PR #335: Technical SEO prerendered H1 outside Suspense boundary and WAI-ARIA tablist"
+    },
+    "frontend/app/stock/page.tsx": {
+      "operation": "M",
+      "sha256": "09532537431cab9fd4b0cd7b5bdff60793ef442f3d62d9133fee536ebb96ec7d",
+      "size_bytes": 19668,
+      "originating_pr_number": 324,
+      "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+    },
+    "frontend/components/AdaptiveTerminal.tsx": {
+      "operation": "M",
+      "originating_pr_number": 329,
+      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
+      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
+      "sha256": "3a3bcfe0187470a642c6376c3d8ae40e4bc2e3f3aa36ade25e9e88ad74d12b91",
+      "size_bytes": 14308
+    },
+    "frontend/components/AssetFactorRadar.tsx": {
+      "operation": "M",
+      "sha256": "be72dea5f8cb26c896635ff8644851f9e357dcdac260b3e12f334a618f71988d",
+      "size_bytes": 10583,
+      "originating_pr_number": 324,
+      "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+    },
+    "frontend/components/CommandPaletteModal.tsx": {
+      "operation": "M",
+      "sha256": "1b915af8a22461555c3493e559c73b4641debb8e82b1f337e58171f524e70865",
+      "size_bytes": 24572,
+      "originating_pr_number": 323,
+      "originating_commit": "4f9912f7b66d751f8e1205322e8740ec88de231f",
+      "governing_requirement": "PR #323: dynamic provider-backed asset discovery without scoring/identity promotion"
+    },
+    "frontend/components/CompositeConvictionCard.tsx": {
+      "operation": "M",
+      "originating_pr_number": 329,
+      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
+      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
+      "sha256": "e75e0b4a7b3efe58ecb8279793fff720cc127ca4502d3ede07d8c2cad8c1fcfb",
+      "size_bytes": 17679
+    },
+    "frontend/components/DayTraderPositionSizer.tsx": {
+      "operation": "M",
+      "originating_pr_number": 329,
+      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
+      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
+      "sha256": "c7faa38fc6e8013df2431f5a8b814660d4c59ed63ac1b20fd07b186e81dc5e1a",
+      "size_bytes": 23968
+    },
+    "frontend/components/InstitutionalFeeds.tsx": {
+      "operation": "M",
+      "originating_pr_number": 332,
+      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
+      "governing_requirement": "PR #332: Neutral Form 4 transaction display and explicit unprovisioned congressional status",
+      "sha256": "583b90c62d5e12da4ef9636213a83b9046b1ac24192ea8269e742cfee87b5c4a",
+      "size_bytes": 45685
+    },
+    "frontend/components/Navbar.tsx": {
+      "operation": "M",
+      "originating_pr_number": 329,
+      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
+      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
+      "sha256": "da67c8e6b6a8be2661b314a90c3fd030b84c9b684c9440472a21414cfae94a4a",
+      "size_bytes": 40647
+    },
+    "frontend/components/OptimalEntryExitCard.tsx": {
+      "operation": "M",
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: Entry/exit card currency presentation for EUR instruments",
+      "sha256": "62d46b2fb9731c4c3f768cfc0395d892eca59a095f3a3d037ac621b0b101948c",
+      "size_bytes": 52650
+    },
+    "frontend/components/PreFlightChecklistModal.tsx": {
+      "operation": "M",
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: Preflight checklist foreign asset fail-closed disclosures",
+      "sha256": "a1ae8486f100823702c601260b8bc2db7e2980de910fa091918597cfdf585c7f",
+      "size_bytes": 43003
+    },
+    "frontend/components/PreFlightReadinessBar.tsx": {
+      "operation": "M",
+      "originating_pr_number": 329,
+      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
+      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
+      "sha256": "394836640061b9b2b7892d64a1ca80e07131cf593fcbefd0f9294b23d6dc23b1",
+      "size_bytes": 15314
+    },
+    "frontend/components/PriceChart.tsx": {
+      "operation": "M",
+      "sha256": "72a555b546296064d3efcfb39713117d25fb08d957976e59c02b29f2cbae73ca",
+      "size_bytes": 56566,
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: PriceChart currency truthfulness and explicit USD/EUR formatting"
+    },
+    "frontend/components/RiskMetricsCard.tsx": {
+      "operation": "M",
+      "sha256": "2d0ff0ea80f2162423a8dc437392d7b1922cab3af43de0e154c7386a71cbd3d6",
+      "size_bytes": 11768,
+      "originating_pr_number": 324,
+      "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+    },
+    "frontend/components/UniversalOmniSearch.tsx": {
+      "operation": "M",
+      "originating_pr_number": 323,
+      "originating_commit": "4f9912f7b66d751f8e1205322e8740ec88de231f",
+      "governing_requirement": "PR #323: discover new US listings from existing authenticated reference directory without history or scoring prerequisites",
+      "sha256": "6026e40f5056c50e097f6ef98b5181bb4461f12979b8c9563268779787c01ba9",
+      "size_bytes": 18005
+    },
+    "frontend/components/WhyInspectModal.tsx": {
+      "operation": "M",
+      "originating_pr_number": 329,
+      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
+      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
+      "sha256": "9603b359c32cb67f13cbf13bae44f76be3b95800262b1bd4f5590d1883e7c53e",
+      "size_bytes": 24680
+    },
+    "frontend/components/__tests__/AssetDiscoveryMenus.test.tsx": {
+      "operation": "A",
+      "sha256": "e7b248cd6d3ceac7c93d0038f313da9dbeeaa4aa6d66ac2dc9049dff8f9aacd3",
+      "size_bytes": 8292,
+      "originating_pr_number": 323,
+      "originating_commit": "4f9912f7b66d751f8e1205322e8740ec88de231f",
+      "governing_requirement": "PR #323: dynamic provider-backed asset discovery without scoring/identity promotion"
+    },
+    "frontend/components/__tests__/MobileChartAndPreflightEvidenceTruth.test.tsx": {
+      "operation": "M",
+      "sha256": "dc0cae2e944c05fb86d4b751639f4725986a87db9b5becacb79d138d1100c3f9",
+      "size_bytes": 24856,
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: Mobile chart test fixture explicit USD passing for US assets"
+    },
+    "frontend/components/__tests__/NvdaStandardUxTruthfulness.test.tsx": {
+      "operation": "A",
+      "originating_pr_number": 329,
+      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
+      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
+      "sha256": "8b182501d27e57ccbb77621ca5d89c045677ee65bc6bb4fcecdcc63e0ff33b32",
+      "size_bytes": 15116
+    },
+    "frontend/components/__tests__/RadarPageRenderTruth.test.tsx": {
+      "operation": "A",
+      "sha256": "1dd75f5aa694ff35eb6d0fff4f12be8a9e6ed6bf6445eab192f0e5d3fd540d80",
+      "size_bytes": 15531,
+      "originating_pr_number": 327,
+      "originating_commit": "0d4e3461f1fcc372ba443c36d9343f6cb766a1d2",
+      "governing_requirement": "ARX-S4-RADAR-001 / PR #327: Radar operational truth, candidate isolation, served-row date bounds, and pending state remediation"
+    },
+    "frontend/components/__tests__/RiskMetricsAndSizingBehavior.test.tsx": {
+      "operation": "A",
+      "sha256": "6c2bdce0d10fe107bfb31a8c1963a75e7b53f57857c1c30e8e959a53eaadb4c6",
+      "size_bytes": 8563,
+      "originating_pr_number": 324,
+      "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+    },
+    "frontend/components/__tests__/Wave1DeclutterPreservation.test.tsx": {
+      "operation": "M",
+      "sha256": "c380d696a45e1a07f3561014d4402754c722357ac0c77407e273dd1d25aadd37",
+      "size_bytes": 13295,
+      "originating_pr_number": 335,
+      "originating_commit": "779ce71f3c51bcc16a3fd08e2a4f689c3d4a0036",
+      "governing_requirement": "PR #335: Frontend test fixture update for header declutter preservation"
+    },
+    "frontend/components/discovery/DiscoveryLandingView.tsx": {
+      "operation": "M",
+      "originating_pr_number": 323,
+      "originating_commit": "4f9912f7b66d751f8e1205322e8740ec88de231f",
+      "governing_requirement": "PR #323: reuse dynamic asset discovery hook and resolution logic in homepage search",
+      "sha256": "968d8b20972a55b17e933b69c96fb46e249d959a5e794ca7d0ffe112ef36385a",
+      "size_bytes": 21732
+    },
+    "frontend/components/nav/MarketCommandRibbon.tsx": {
+      "operation": "M",
+      "originating_pr_number": 329,
+      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
+      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
+      "sha256": "fe6f0c22900351cf00502d88d9a3a41cfe9d12cfb319257491912724d35a6299",
+      "size_bytes": 12670
+    },
+    "frontend/components/terminal/EvidenceDomainStatusCard.tsx": {
+      "operation": "M",
+      "originating_pr_number": 332,
+      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
+      "governing_requirement": "PR #332: Accurate domain authority status copy and evidence badges",
+      "sha256": "432af81ea889eecf1c2da9f3d816c58c2a2178402de0132b61972bbdff3c3ccd",
+      "size_bytes": 14311
+    },
+    "frontend/components/terminal/GuidedTerminalView.tsx": {
+      "operation": "M",
+      "sha256": "12f9f6bf77d30c7b50344036a75302c0aa9537a0f299f1dda18e946c9f5e2bc2",
+      "size_bytes": 17666,
+      "originating_pr_number": 335,
+      "originating_commit": "075660defc9f797757deba9903bf7b4d5a5f1b8d",
+      "governing_requirement": "PR #335 / DEF-UX-GUIDED-001: Align non-actionable Guided view CTA with inspect trigger criteria"
+    },
+    "frontend/components/terminal/SharedAssetDeck.tsx": {
+      "operation": "M",
+      "originating_pr_number": 329,
+      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
+      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
+      "sha256": "e03faa8d6df11716f1da7567e3efe7ffb4bc467ed31ad7bf38144747c444aa85",
+      "size_bytes": 6862
+    },
+    "frontend/components/terminal/StandardTerminalView.tsx": {
+      "operation": "M",
+      "originating_pr_number": 329,
+      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
+      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
+      "sha256": "7b5703811ce996a97798998ad1d6f90bb871697d1a81a82f16194d525ab628cd",
+      "size_bytes": 28692
+    },
+    "frontend/functions/api/assets/search.ts": {
+      "operation": "A",
+      "originating_pr_number": 323,
+      "originating_commit": "47b6e1546867e9c9419b8b96be28cbbe1445a82c",
+      "governing_requirement": "PR #323: discover new US listings from existing authenticated reference directory without history or scoring prerequisites",
+      "sha256": "33a3a9ec02fb8833741901a884e1574632d1379d8e0049c132715f95850449a0",
+      "size_bytes": 2255
+    },
+    "frontend/hooks/__tests__/useAssetDiscovery.test.tsx": {
+      "operation": "A",
+      "originating_pr_number": 323,
+      "originating_commit": "47b6e1546867e9c9419b8b96be28cbbe1445a82c",
+      "governing_requirement": "PR #323: discover new US listings from existing authenticated reference directory without history or scoring prerequisites",
+      "sha256": "617835ca8e26fe58ecd7ac182318a0e496a49606f27f94b91a58521263782bab",
+      "size_bytes": 2650
+    },
+    "frontend/hooks/useAssetDiscovery.ts": {
+      "operation": "A",
+      "sha256": "fc766977a08b3adf32a11569a9f3f36239759de299a89c85fb5fcd0c2a3c10dc",
+      "size_bytes": 1458,
+      "originating_pr_number": 323,
+      "originating_commit": "478243106f57a49c9a6ced05867ccac792b898f5",
+      "governing_requirement": "PR #323: dynamic provider-backed asset discovery without scoring/identity promotion"
+    },
+    "frontend/lib/__tests__/analyticsUnavailableHandling.test.ts": {
+      "operation": "A",
+      "originating_pr_number": 323,
+      "originating_commit": "4f9912f7b66d751f8e1205322e8740ec88de231f",
+      "governing_requirement": "PR #323: behavioral tests for 404 unavailable and insufficient history handling",
+      "sha256": "bd5ab02ad5d416f3371d6b8030a552202212cd51f7138f84eec6e6fc45928f94",
+      "size_bytes": 4670
+    },
+    "frontend/lib/__tests__/assetDiscovery.test.ts": {
+      "operation": "A",
+      "originating_pr_number": 323,
+      "originating_commit": "47b6e1546867e9c9419b8b96be28cbbe1445a82c",
+      "governing_requirement": "PR #323: discover new US listings from existing authenticated reference directory without history or scoring prerequisites",
+      "sha256": "6bb0f4ff68edd1bc7ce83a2f5d521364ed1c153ecadb0caa6b2981f52815c5b1",
+      "size_bytes": 5441
+    },
+    "frontend/lib/__tests__/authorityPrecisionAndConfirmation.test.ts": {
+      "operation": "M",
+      "sha256": "45b70b6bf7e1d5ee1f1560f30dfa56c643c16d97cf7201553618be2eb39088d8",
+      "size_bytes": 16439,
+      "originating_pr_number": 335,
+      "originating_commit": "779ce71f3c51bcc16a3fd08e2a4f689c3d4a0036",
+      "governing_requirement": "PR #335: Frontend test fixture update for unverified earnings estimate authority (DEF-POL-CHK4-001)"
+    },
+    "frontend/lib/__tests__/integratedAuthorityMatrix.test.ts": {
+      "operation": "M",
+      "sha256": "da443d6bc4f25d125a5feaacf2a78a38f2434f7ad84c2427515040f40a193b1f",
+      "size_bytes": 6986,
+      "originating_pr_number": 335,
+      "originating_commit": "779ce71f3c51bcc16a3fd08e2a4f689c3d4a0036",
+      "governing_requirement": "PR #335: Frontend test fixture update for integrated authority matrix (DEF-POL-CHK4-001)"
+    },
+    "frontend/lib/__tests__/limitedHistoryPresentation.test.ts": {
+      "operation": "A",
+      "originating_pr_number": 323,
+      "originating_commit": "6419213f56695cbc0a5fa6dc08b10e0496f37afa",
+      "governing_requirement": "PR #323: behavioral tests for decoupled listing identity and sec filing coverage",
+      "sha256": "a4003d97aaf4e8c3201c8b3c77d09c6f5aadcb6dc8270ca3b00e1ebce5826495",
+      "size_bytes": 7683
+    },
+    "frontend/lib/__tests__/radarS4OperationalTruth.test.ts": {
+      "operation": "A",
+      "sha256": "58d5fff1e880192bb8b65933c6c39e5ac51bc7dfd7c32ccfa95415376ea63a84",
+      "size_bytes": 6823,
+      "originating_pr_number": 327,
+      "originating_commit": "0d4e3461f1fcc372ba443c36d9343f6cb766a1d2",
+      "governing_requirement": "ARX-S4-RADAR-001 / PR #327: Radar operational truth, candidate isolation, served-row date bounds, and pending state remediation"
+    },
+    "frontend/lib/api.ts": {
+      "operation": "M",
+      "sha256": "4cb67d874189b62addcccea97581600f49ad9d0cc07dfe4e5542489d3b12d469",
+      "size_bytes": 204379,
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: Frontend API client currency normalization and foreign ticker routing"
+    },
+    "frontend/lib/assessmentEngine.ts": {
+      "operation": "M",
+      "originating_pr_number": 332,
+      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
+      "governing_requirement": "PR #332: Sanitize regulatory disclosure wording in presentation layer without mutating frozen engine files",
+      "sha256": "c062d5c6ccd0725904df3a638dc9b09c749e4486815817b2ac63178da0d949b8",
+      "size_bytes": 21386
+    },
+    "frontend/lib/assetDiscovery.ts": {
+      "operation": "A",
+      "originating_pr_number": 323,
+      "originating_commit": "47b6e1546867e9c9419b8b96be28cbbe1445a82c",
+      "governing_requirement": "PR #323: discover new US listings from existing authenticated reference directory without history or scoring prerequisites",
+      "sha256": "6bc4d21c38c3fa76b74ce041c4b49b2798efc169e0a7334037c288f2b86130f5",
+      "size_bytes": 2787
+    },
+    "frontend/lib/dataProvenance.ts": {
+      "operation": "M",
+      "originating_pr_number": 332,
+      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
+      "governing_requirement": "PR #332: Evidence provenance attribution and unprovisioned congressional sync disclosure",
+      "sha256": "609c68e71e3e94bcfd91b5eaabc4f2301d847abb6b90c2d2f28a4b43d02598c2",
+      "size_bytes": 7542
+    },
+    "frontend/lib/decisionHierarchyUtils.ts": {
+      "operation": "M",
+      "originating_pr_number": 332,
+      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
+      "governing_requirement": "PR #332: Pure presentation-layer disqualification copy sanitizer",
+      "sha256": "036642f4f43dabbccbbf91e2ed1c4e4401688a3b649b4897cedf6fb2dc71f144",
+      "size_bytes": 8559
+    },
+    "frontend/lib/decisionPresentation.ts": {
+      "operation": "M",
+      "originating_pr_number": 332,
+      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
+      "governing_requirement": "PR #332: Sanitize disqualification reasons in shared presentation authority",
+      "sha256": "59da58644608bec9fec99f05ca7948e6f22e266811c4377d5fae129955a68895",
+      "size_bytes": 8847
+    },
+    "frontend/lib/evidenceDomains.ts": {
+      "operation": "M",
+      "originating_pr_number": 332,
+      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
+      "governing_requirement": "PR #332: SEC Form 4 disclosure copy and unverified domain precision",
+      "sha256": "4a0c3bfa2ecc06fec3a7b04ff18df25945e1417fb49a570d40b4c9f1c264ccc6",
+      "size_bytes": 29020
+    },
+    "frontend/lib/insightGenerator.ts": {
+      "operation": "M",
+      "originating_pr_number": 332,
+      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
+      "governing_requirement": "PR #332: Presentation layer sanitization of regulatory disclosures in headlineExplanation",
+      "sha256": "7aedc973aadc05749f1b41a41f9ac3a3cf72cb1bff7289ebb0a87d6cc8a22f6e",
+      "size_bytes": 43015
+    },
+    "frontend/lib/institutionalFeeds.ts": {
+      "operation": "M",
+      "originating_pr_number": 319,
+      "originating_commit": "3c7ef0c922fe5ea0c79d5258c6ddbc1ada1eb158",
+      "governing_requirement": "Issue #165 / Sprint P3 #231: Pass symbol, coverageStatus, certifiedWatermark, and isPipelineHeld in SecFilingsResponse",
+      "sha256": "a33cbb8d4fe05bc819b52edc3ec327dc15a0c53ec74d39553f6ba88df119fe8c",
+      "size_bytes": 26062
+    },
+    "frontend/lib/limitedHistoryPresentation.ts": {
+      "operation": "A",
+      "originating_pr_number": 323,
+      "originating_commit": "6419213f56695cbc0a5fa6dc08b10e0496f37afa",
+      "governing_requirement": "PR #323: decouple listing identity from sec filing coverage in limited history presentation",
+      "sha256": "44d03c420fb295ef8edb884fcb9e99355023f551cd60e5c97525e3703d08901f",
+      "size_bytes": 5630
+    },
+    "frontend/lib/preflightEvaluator.ts": {
+      "operation": "M",
+      "originating_pr_number": 337,
+      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "governing_requirement": "PR #337: Preflight evaluator handling of German assets without SEC filings",
+      "sha256": "1fe096697838e8100266a7f27d5464fba7bd1d1e70c2feaebb118c8aed122a59",
+      "size_bytes": 53255
+    },
+    "frontend/lib/radarPresentation.ts": {
+      "operation": "M",
+      "sha256": "1ce305a9cdb131af7ab99785563cba281547452c1898146d88327e1da5ae8d98",
+      "size_bytes": 25274,
+      "originating_pr_number": 327,
+      "originating_commit": "0d4e3461f1fcc372ba443c36d9343f6cb766a1d2",
+      "governing_requirement": "ARX-S4-RADAR-001 / PR #327: Radar operational truth, candidate isolation, served-row date bounds, and pending state remediation"
+    },
+    "frontend/lib/tradeMarkers.ts": {
+      "operation": "A",
+      "sha256": "5e2f242f61a7712c584c6277d45f306e917c2565a23c70d3dd380a95985595b0",
+      "size_bytes": 26437,
+      "originating_pr_number": 328,
+      "originating_commit": "1ae7eaa766e66debf691f38b7075b1fb7c63da73",
+      "governing_requirement": "PR #328: canonical Form 4 transaction classifier, open-market evidence guard, date provenance, and marker grouping"
+    },
+    "frontend/package.json": {
+      "operation": "M",
+      "originating_pr_number": 319,
+      "originating_commit": "3c7ef0c922fe5ea0c79d5258c6ddbc1ada1eb158",
+      "governing_requirement": "Issue #165 / Sprint P3 #231: Add integrity test script for CSP and telemetry console",
+      "sha256": "47d0fcec6339ffcee611e5e860f7cbd2c04bddd6b16d0076142693b281ab2ba1",
+      "size_bytes": 4006
+    },
+    "frontend/public/_headers": {
+      "operation": "M",
+      "originating_pr_number": 319,
+      "originating_commit": "3c7ef0c922fe5ea0c79d5258c6ddbc1ada1eb158",
+      "governing_requirement": "Issue #165 / Sprint P3 #231: Permit exact Sentry ingestion origin in Content-Security-Policy connect-src",
+      "sha256": "ccdd5fea22e4b1fc02da126e1412b4a51c04de6fce07bd3f19c5e1b3ab748684",
+      "size_bytes": 1981
+    },
+    "frontend/tests/cspAndTelemetryConsoleIntegrity.test.ts": {
+      "operation": "A",
+      "originating_pr_number": 319,
+      "originating_commit": "3c7ef0c922fe5ea0c79d5258c6ddbc1ada1eb158",
+      "governing_requirement": "Issue #165 / Sprint P3 #231: Automated invariant tests for CSP connect-src and Matomo preload elimination",
+      "sha256": "85decedf7074b8bc0d18bdfdbff8ee10795a0d987d5c7c59dc0133eb0b2656e2",
+      "size_bytes": 3493
+    },
     "frontend/tests/germanPilotFrontendCurrency.test.ts": {
       "operation": "A",
       "originating_pr_number": 337,
@@ -909,13 +765,181 @@
       "sha256": "cb20af31d5a76e616d8f39df7ff7ac2ad9cf4eb0c4167bb19ed8a5612ab5e611",
       "size_bytes": 4534
     },
+    "frontend/tests/preflightEarningsFailClosed.test.ts": {
+      "operation": "A",
+      "originating_pr_number": 333,
+      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
+      "governing_requirement": "DEF-POL-CHK4-001: Comprehensive test suite for Check #4 fail-closed behavior across confirmed, estimated, stale, and ETF events",
+      "sha256": "52ad787c17442f076730953e993d2792144c55a26ae507044ba44e5ccf4ab13f",
+      "size_bytes": 12004
+    },
+    "frontend/tests/preflightRadarCopyRemediation.test.ts": {
+      "operation": "M",
+      "sha256": "a88727ca09aa584ce3ff5271d57597c950eb062a9b1344c21cfb686d8620448d",
+      "size_bytes": 10730,
+      "originating_pr_number": 327,
+      "originating_commit": "0d4e3461f1fcc372ba443c36d9343f6cb766a1d2",
+      "governing_requirement": "ARX-S4-RADAR-001 / PR #327: Radar operational truth, candidate isolation, served-row date bounds, and pending state remediation"
+    },
+    "frontend/tests/radarCategoryIntegrity002.test.ts": {
+      "operation": "M",
+      "sha256": "5bdd39b0a3d277dd58ed31ef03b3271f54f3d082f407485ea5ee0f3550f0e80f",
+      "size_bytes": 11677,
+      "originating_pr_number": 327,
+      "originating_commit": "0d4e3461f1fcc372ba443c36d9343f6cb766a1d2",
+      "governing_requirement": "ARX-S4-RADAR-001 / PR #327: Radar operational truth, candidate isolation, served-row date bounds, and pending state remediation"
+    },
+    "frontend/tests/secDisclosureEvidenceView.test.ts": {
+      "operation": "M",
+      "originating_pr_number": 332,
+      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
+      "governing_requirement": "PR #332: Verify SEC Form 4 multi-transaction mapping, neutral labels, and presentation copy sanitization",
+      "sha256": "075441bff27dfec06e3ed3446616b6fac29754c0ea8f3916e32cdf361c1eae70",
+      "size_bytes": 25872
+    },
+    "frontend/tests/secInsiderFlowPresentation.test.ts": {
+      "operation": "A",
+      "originating_pr_number": 319,
+      "originating_commit": "3c7ef0c922fe5ea0c79d5258c6ddbc1ada1eb158",
+      "governing_requirement": "Issue #165/#231: presentation-only held scoring labels and separate historical coverage from issuer support",
+      "sha256": "951f9c7824931c7e983644d7d509554ec06565eeaec067e8db8b8a0d81344ae6",
+      "size_bytes": 18182
+    },
+    "frontend/types/insight.ts": {
+      "operation": "M",
+      "originating_pr_number": 329,
+      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
+      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
+      "sha256": "5092fa1eb9c08432d5e830d9b0302ae9916e746acc5876d6920faf820e0e139d",
+      "size_bytes": 7482
+    },
+    "requirements.txt": {
+      "operation": "M",
+      "originating_pr_number": 319,
+      "originating_commit": "ac2d3c8f46a6e69ca55a5f367f7e3bbfd08a9ff6",
+      "governing_requirement": "Issue #165 / Sprint P3 #231: Cap sentry-sdk below 3.0.0 to prevent breaking change in worker exception capture",
+      "sha256": "514e6161fb66b25a3b6d2c29cb973c30a3171634fc0da27b31b7b8b3cbb28d28",
+      "size_bytes": 472
+    },
+    "scripts/research/acquire_nvda_fundamentals.py": {
+      "operation": "A",
+      "originating_pr_number": 318,
+      "originating_commit": "0b3515b9bcf84d56461ec6688c420b79418ce369",
+      "governing_requirement": "Issue #165 / Sprint P3 #231: Bounded acquisition tooling and offline normalizer qualification for NVDA SEC EDGAR fundamentals",
+      "sha256": "80ee60f6acfb35a90563e0e3db91650987ea79770a21604180cabda22a667610",
+      "size_bytes": 14952
+    },
+    "tests/test_adversarial_phase16_verification.py": {
+      "operation": "M",
+      "originating_pr_number": 319,
+      "originating_commit": "3c7ef0c922fe5ea0c79d5258c6ddbc1ada1eb158",
+      "governing_requirement": "Issue #165 / Sprint P3 #231: Add regression tests for exact Sentry CSP connect-src and Matomo preload removal",
+      "sha256": "c8d375baef4836d92df55a84a8d5a92509b13c4a810b119b34c60383087c552b",
+      "size_bytes": 7350
+    },
+    "tests/test_api_key_auth_routing_security.py": {
+      "operation": "A",
+      "originating_pr_number": 334,
+      "originating_commit": "7e97debee0e0176daad4744c444a015a5bd945f3",
+      "governing_requirement": "PR #334: Framework-aware route matching security regression suite (ARX-TERMINAL-42 / #203)",
+      "sha256": "926a63da17d840ef0771d75384fd434ccb6a8c5b6f55f8da94e19b0c0dc70bda",
+      "size_bytes": 17322
+    },
+    "tests/test_arx_s4_radar_001_operational_truth.py": {
+      "operation": "A",
+      "sha256": "ec70e0c784b4fd2f4ed5685b2c288dfabd0b986df29408d07870c9961f871b4f",
+      "size_bytes": 25124,
+      "originating_pr_number": 327,
+      "originating_commit": "0d4e3461f1fcc372ba443c36d9343f6cb766a1d2",
+      "governing_requirement": "ARX-S4-RADAR-001 / PR #327: Radar operational truth, candidate isolation, served-row date bounds, and pending state remediation"
+    },
+    "tests/test_asset_directory_discovery.py": {
+      "operation": "A",
+      "originating_pr_number": 323,
+      "originating_commit": "47b6e1546867e9c9419b8b96be28cbbe1445a82c",
+      "governing_requirement": "PR #323: discover new US listings from existing authenticated reference directory without history or scoring prerequisites",
+      "sha256": "844aeb0a54e0594c5d8c1eea3a0c9dbbfb3d1c60117921c9db48fbcb3ff1ab85",
+      "size_bytes": 6529
+    },
+    "tests/test_category_b_analytics.py": {
+      "operation": "M",
+      "sha256": "7ade743cb33afa3a8e6659152ba8741dcf80ffa8c381dd17d0fb0e8bec7d4ec2",
+      "size_bytes": 2048,
+      "originating_pr_number": 324,
+      "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+    },
+    "tests/test_cornish_fisher_sufficiency_gate.py": {
+      "operation": "A",
+      "sha256": "1dc1208879abcf3d84aab566b85ea4a71d708fea57f480afe073d3be5bc41e9e",
+      "size_bytes": 22657,
+      "originating_pr_number": 324,
+      "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+    },
+    "tests/test_corporate_events_boundaries.py": {
+      "operation": "M",
+      "originating_pr_number": 333,
+      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
+      "governing_requirement": "DEF-POL-CHK4-001: Verify corporate events boundary handling and unconfirmed estimate fail-closed gating",
+      "sha256": "bf192000d425849b7331a04b2b758d51a9ac3a6fb231febae03f168fa9db932d",
+      "size_bytes": 9884
+    },
+    "tests/test_corporate_events_earnings_audit.py": {
+      "operation": "M",
+      "originating_pr_number": 333,
+      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
+      "governing_requirement": "DEF-POL-CHK4-001: Audit earnings runway evaluation and hazard warning persistence",
+      "sha256": "7fc95ed62b19d4224d28ffafb22d8caeac34a0ee5624d9c09ac40f4d3f6cabb8",
+      "size_bytes": 14479
+    },
+    "tests/test_fred_sec_presentation_integrity.py": {
+      "operation": "M",
+      "originating_pr_number": 318,
+      "originating_commit": "6401be2381aeb933f08f3f693564f11963ca2b6d",
+      "governing_requirement": "Issue #165 / Sprint P3 #231: make the macro freshness regression deterministic so qualification measures candidate behavior rather than wall-clock drift",
+      "sha256": "2c2d9d7db91487383e05c9d5c0ef3e8c0583b6d4b11d1f8663db940f7998b589",
+      "size_bytes": 21723
+    },
+    "tests/test_fundamental_evidence_diagnostics.py": {
+      "operation": "A",
+      "originating_pr_number": 318,
+      "originating_commit": "af4769b460500c3c4355239362bb8d2ef163c8d1",
+      "governing_requirement": "Issue #165 / Sprint P3 #231: Offline regressions for runtime estimates, metadata-only verification, missing/future/stale evidence and ETF exemption",
+      "sha256": "a98fbf1ba7cfc92193577157d60b5709c66d6470e0ff81c856926b1d628da7eb",
+      "size_bytes": 3028
+    },
     "tests/test_german_market_pilot.py": {
       "operation": "A",
       "originating_pr_number": 337,
-      "originating_commit": "4e5ec2fb11d4d38581e289ec0a0cf83ec0e36391",
+      "originating_commit": "59075def59d3a778e1d528f8f2b7f75d315f3cb5",
       "governing_requirement": "PR #337: German market research pilot comprehensive behavioral test suite",
-      "sha256": "0623afd82445b0ac3014170d2eeb04ed3c1c616ecc091ec1ee8c8b03c22e6e30",
-      "size_bytes": 55063
+      "sha256": "944aa4c49c627df5a438b1a2fb8621e20a52ad6a2313a6d04cf29a2c08f612e2",
+      "size_bytes": 63166
+    },
+    "tests/test_offline_fundamentals_reader.py": {
+      "operation": "A",
+      "originating_pr_number": 318,
+      "originating_commit": "74b39e7fe6112985c2208f08cd8ad75d0ee0d3ea",
+      "governing_requirement": "Issue #165 / Sprint P3 #231: Offline regressions for hash/issuer/accession verification, null preservation, and anti-masking protection",
+      "sha256": "b6548f08c11b82115cbb761ec428d71b8e5c43f035add1611f00e26a4425e6f6",
+      "size_bytes": 9463
+    },
+    "tests/test_sec_disclosure_view.py": {
+      "operation": "M",
+      "originating_pr_number": 332,
+      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
+      "governing_requirement": "PR #332: Backend SEC disclosure view tests for neutral transaction codes and filing attribution",
+      "sha256": "560631f62ca3286da966310fb5721a86d5577024d153ac0006ce35fd0d43394d",
+      "size_bytes": 22012
+    },
+    "tests/test_sec_insider_flow_presentation.py": {
+      "operation": "A",
+      "originating_pr_number": 319,
+      "originating_commit": "3c7ef0c922fe5ea0c79d5258c6ddbc1ada1eb158",
+      "governing_requirement": "Issue #165/#231: presentation-only held scoring labels and separate historical coverage from issuer support",
+      "sha256": "35deae6ceeae171d69822197517406f1c336bc2d5979559474e538d70514a304",
+      "size_bytes": 25864
     }
   },
   "qualification_framework_files": {
