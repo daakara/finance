@@ -41,6 +41,7 @@ interface OptimalEntryExitCardProps {
   corporateEvent?: any;
   preflightCleared?: boolean;
   activeBlocker?: string | null;
+  currency?: string;
 }
 
 export default function OptimalEntryExitCard({
@@ -66,12 +67,16 @@ export default function OptimalEntryExitCard({
   corporateEvent,
   preflightCleared,
   activeBlocker,
+  currency,
 }: OptimalEntryExitCardProps) {
   const reviewOnly = useUxReviewOnly();
   const [isSizerOpen, setIsSizerOpen] = useState<boolean>(false);
   const [isAlertOpen, setIsAlertOpen] = useState<boolean>(false);
   const [vernacularMode, setVernacularMode] = useState<"PLAIN_ENGLISH" | "PRO_QUANT">(userRole === "DAY_TRADER" ? "PRO_QUANT" : "PLAIN_ENGLISH");
   const [logStatus, setLogStatus] = useState<string | null>(null);
+
+  const resolvedCurrency = (currency || (symbol?.toUpperCase().endsWith(".DE") ? "EUR" : "USD")).toUpperCase();
+  const currencySymbol = resolvedCurrency === "EUR" ? "€" : "$";
 
   const handleOpenSizer = () => {
     if (onOpenSizer) {
@@ -174,11 +179,11 @@ export default function OptimalEntryExitCard({
   const userCostBasis = hasUserPosition ? (executionPlan as any).user_cost_basis : null;
 
   const costBasisDescriptionPlain = userCostBasis
-    ? `your executed purchase price ($${userCostBasis.toFixed(2)})`
+    ? `your executed purchase price (${currencySymbol}${userCostBasis.toFixed(2)})`
     : `breakeven based on your filled entry price`;
 
   const costBasisDescriptionQuant = userCostBasis
-    ? `actual cost basis ($${userCostBasis.toFixed(2)})`
+    ? `actual cost basis (${currencySymbol}${userCostBasis.toFixed(2)})`
     : `filled cost basis upon execution`;
 
   // Secondary dynamic live return percentages (optional secondary metrics)
@@ -703,7 +708,7 @@ export default function OptimalEntryExitCard({
           <p className="text-[var(--text-2)] text-xs leading-relaxed">
             <strong>Wait for confirmation.</strong> Corridor membership alone does not grant actionability. Entry, stop, invalidation and targets are shown together in the price ladder below.
           </p>
-          <p className="text-xs text-[var(--text-2)]"><span>1. Spatial Location (Price Corridor):</span> <span>${Math.min(optimal_entry_min, optimal_entry_max).toFixed(2)} – ${Math.max(optimal_entry_min, optimal_entry_max).toFixed(2)}</span>. <span>2. Market Event Trigger:</span> <span>Awaiting volume breakout / confirmation candle</span>.</p>
+          <p className="text-xs text-[var(--text-2)]"><span>1. Spatial Location (Price Corridor):</span> <span>{currencySymbol}{Math.min(optimal_entry_min, optimal_entry_max).toFixed(2)} – {currencySymbol}{Math.max(optimal_entry_min, optimal_entry_max).toFixed(2)}</span>. <span>2. Market Event Trigger:</span> <span>Awaiting volume breakout / confirmation candle</span>.</p>
         </div>
       )}
 
@@ -713,7 +718,7 @@ export default function OptimalEntryExitCard({
         <div className="text-[10px] text-[var(--text-muted)] uppercase font-bold tracking-wider flex items-center justify-between">
           <span>{isPlain ? "Recommended Price Ladder" : "Mathematical Execution Ladder"}</span>
           <span className="text-[var(--text-2)]">
-            {hasLiveSpot ? `Market observation (${resolvedLiveFreshness}): $${displayMarketPrice.toFixed(2)}` : `Reference Close: $${displayMarketPrice.toFixed(2)}`}
+            {hasLiveSpot ? `Market observation (${resolvedLiveFreshness}): ${currencySymbol}${displayMarketPrice.toFixed(2)}` : `Reference Close: ${currencySymbol}${displayMarketPrice.toFixed(2)}`}
           </span>
         </div>
 
@@ -725,7 +730,7 @@ export default function OptimalEntryExitCard({
           </div>
           <div className="text-right">
             <strong className="text-emerald-400 text-sm font-bold tabular-nums">
-              ${take_profit_2.toFixed(2)}
+              {currencySymbol}{take_profit_2.toFixed(2)}
             </strong>
             <div className="flex flex-col sm:flex-row sm:items-center sm:gap-1.5 justify-end">
               <span className="text-[10px] text-emerald-400 font-mono tabular-nums font-semibold" title="Return relative to setup reference baseline">
@@ -748,7 +753,7 @@ export default function OptimalEntryExitCard({
           </div>
           <div className="text-right">
             <strong className="text-emerald-400 text-sm font-bold tabular-nums">
-              ${take_profit_1.toFixed(2)}
+              {currencySymbol}{take_profit_1.toFixed(2)}
             </strong>
             <div className="flex flex-col sm:flex-row sm:items-center sm:gap-1.5 justify-end">
               <span className="text-[10px] text-emerald-400 font-mono tabular-nums font-semibold" title="Return relative to setup reference baseline">
@@ -784,7 +789,7 @@ export default function OptimalEntryExitCard({
             </span>
           </div>
           <strong className="text-[var(--text-1)] text-base font-bold tabular-nums">
-            ${displayMarketPrice.toFixed(2)}
+            {currencySymbol}{displayMarketPrice.toFixed(2)}
           </strong>
         </div>
 
@@ -797,7 +802,7 @@ export default function OptimalEntryExitCard({
             </div>
             <div className="text-right">
               <span className="text-[var(--text-1)] font-mono text-xs font-bold tabular-nums">
-                ${canonicalAnalysisRef.toFixed(2)}
+                {currencySymbol}{canonicalAnalysisRef.toFixed(2)}
               </span>
               <span className="text-[10px] text-[var(--text-muted)] ml-1.5 font-mono">
                 (Prior Close)

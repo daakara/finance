@@ -811,6 +811,7 @@ function TerminalContent() {
                     }
                     loading={loading}
                     technicals={data?.symbol?.toUpperCase() === selectedSymbol.toUpperCase() ? data?.technicals : undefined}
+                    currency={data?.currency || (selectedSymbol.toUpperCase().endsWith(".DE") ? "EUR" : "USD")}
                   />
                 </div>
               }
@@ -888,6 +889,7 @@ function TerminalContent() {
                     corporateEvent={data?.corporateEvent}
                     preflightCleared={preflightEvaluation.isCleared}
                     activeBlocker={preflightEvaluation.activeBlocker}
+                    currency={data?.currency || (selectedSymbol.toUpperCase().endsWith(".DE") ? "EUR" : "USD")}
                   />
                 ) : (
                   <div className="bg-[#111722] border border-[#243044] rounded-xl p-5 shadow-xl space-y-2 font-mono text-slate-300">

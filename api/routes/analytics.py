@@ -945,19 +945,24 @@ def get_tactical_setup_for_symbol(
         )
 
 
-_XNYS_CALENDAR = None
+_EXCHANGE_CALENDARS: Dict[str, Any] = {}
 
 
 def get_exchange_calendar(exchange: str = "XNYS"):
-    """Cached accessor for exchange calendar instance."""
-    global _XNYS_CALENDAR
-    if _XNYS_CALENDAR is None:
+    """Cached accessor for exchange calendar instance. Supports multi-exchange caching."""
+    clean_ex = (exchange or "XNYS").upper().strip()
+    if clean_ex in ("XETRA", "FRA", "GER"):
+        clean_ex = "XETR"
+    elif clean_ex in ("NYSE", "NASDAQ", "BATS", "ARCA"):
+        clean_ex = "XNYS"
+
+    if clean_ex not in _EXCHANGE_CALENDARS:
         try:
-            _XNYS_CALENDAR = xcals.get_calendar(exchange)
+            _EXCHANGE_CALENDARS[clean_ex] = xcals.get_calendar(clean_ex)
         except Exception as e:
-            logger.warning(f"Could not load exchange calendar {exchange}: {e}")
-            _XNYS_CALENDAR = None
-    return _XNYS_CALENDAR
+            logger.warning(f"Could not load exchange calendar {clean_ex}: {e}")
+            _EXCHANGE_CALENDARS[clean_ex] = None
+    return _EXCHANGE_CALENDARS.get(clean_ex)
 
 
 def is_valid_daily_bar(open_val: Any, high_val: Any = None, low_val: Any = None, close_val: Any = None, volume_val: Any = None) -> bool:
@@ -1052,10 +1057,17 @@ def get_daily_bar_session_state(bar_timestamp: Any, now_utc: Optional[datetime] 
                 return "INVALID_SESSION"
 
             session_close = cal.session_close(date_str)
-            # For Xetra (XETR/XETRA), official continuous trading concludes at 17:30 CET,
-            # but the closing auction (Schlussauktion) concludes at 17:35 CET.
-            # Enforce 17:35 CET daily-bar completion rule (Directive TASK-OPEN-03).
-            if exchange.upper() in ("XETR", "XETRA", "FRA", "GER"):
+            # Deutsche Börse Cash Market Trading Architecture (Xetra T7):
+            # - Continuous electronic trading concludes at 17:30:00 Europe/Berlin (CET/CEST).
+            # - Closing auction (Schlussauktion) begins at 17:30:00 with price determination at
+            #   17:35:00 plus random end (Zufallsendung) of up to 30 seconds (17:35:00–17:35:30).
+            # - Post-trading (Nachhandel) continues until 20:00:00 for order maintenance and trade reporting.
+            # Daily-bar finalization policy (ARX XETRA_AUCTION_BUFFER):
+            # Because daily OHLCV bars incorporate the official closing auction price, a daily bar
+            # cannot be finalized during continuous trading (<17:30) or during the closing auction (17:30-17:35).
+            # It is marked COMPLETED_EXCHANGE_SESSION once the closing auction window concludes (+5m buffer).
+            clean_ex = exchange.upper().strip()
+            if clean_ex in ("XETR", "XETRA", "FRA", "GER"):
                 session_close = session_close + pd.Timedelta(minutes=5)
 
             if now_utc >= session_close:

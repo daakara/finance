@@ -5,6 +5,8 @@ Fundamental Moats (ROIC / PEG), and Catalyst Risk Runways into a unified Conflue
 
 from typing import Dict, Any, Optional
 import math
+from datetime import datetime, timezone
+import pandas as pd
 
 
 class ConfluenceEngine:
@@ -516,30 +518,80 @@ class ConfluenceEngine:
         currency: str = "USD",
         account_currency: str = "USD",
         fx_conversion_rate: Optional[float] = None,
+        fx_rate_envelope: Optional[Dict[str, Any]] = None,
+        now_utc: Optional[datetime] = None,
     ) -> Dict[str, Any]:
         """Calculate exact share allocation based on dollar risk constraint, actionability gate, & Fractional Kelly."""
         clean_curr = (currency or "USD").upper().strip()
         clean_acct_curr = (account_currency or "USD").upper().strip()
-        if clean_curr != clean_acct_curr and (fx_conversion_rate is None or fx_conversion_rate <= 0):
-            return {
-                "error": "UNAVAILABLE (FX_CONVERSION_UNSUPPORTED)",
-                "status": "UNAVAILABLE",
-                "reason": "FX_CONVERSION_UNSUPPORTED",
-                "shares": 0,
-                "executableShares": 0,
-                "hypotheticalShares": 0,
-                "isExecutable": False,
-                "isHypotheticalOnly": True,
-                "positionValue": 0.0,
-                "actualDollarRisk": 0.0,
-                "portfolioAllocationPct": 0.0,
-                "currency": clean_curr,
-                "accountCurrency": clean_acct_curr,
-                "guidance": (
-                    f"Position sizing unavailable: Cross-currency FX conversion between {clean_curr} "
-                    f"and {clean_acct_curr} is unsupported without verified live FX rates."
-                ),
-            }
+
+        # Audit Cross-Currency FX Safety Gate
+        effective_fx_rate: Optional[float] = None
+        fx_rejection_reason: Optional[str] = None
+
+        if clean_curr != clean_acct_curr:
+            # Sizing across differing currencies requires verified FX rate envelope:
+            # 1. Currency pair direction (e.g. "EUR/USD" converts EUR asset prices into USD account risk)
+            # 2. Verified source provenance
+            # 3. Timestamp within 24 hours (86,400s) freshness SLA
+            # 4. Strictly positive, finite numeric rate
+            if fx_rate_envelope and isinstance(fx_rate_envelope, dict):
+                rate_val = fx_rate_envelope.get("rate")
+                pair = str(fx_rate_envelope.get("pair", "")).upper().strip()
+                expected_pair = f"{clean_curr}/{clean_acct_curr}"
+                provenance_source = fx_rate_envelope.get("source")
+                timestamp_str = fx_rate_envelope.get("timestamp")
+
+                if pair != expected_pair:
+                    fx_rejection_reason = f"INVALID_FX_PAIR_DIRECTION: expected {expected_pair}, got {pair}"
+                elif not provenance_source:
+                    fx_rejection_reason = "MISSING_FX_RATE_PROVENANCE"
+                elif not timestamp_str:
+                    fx_rejection_reason = "MISSING_FX_RATE_TIMESTAMP"
+                else:
+                    try:
+                        ts = pd.to_datetime(timestamp_str, utc=True)
+                        ref_now = now_utc or datetime.now(timezone.utc)
+                        age_sec = (ref_now - ts.to_pydatetime()).total_seconds()
+                        if age_sec > 86400:
+                            fx_rejection_reason = "STALE_FX_RATE (>24h)"
+                        elif age_sec < -300:
+                            fx_rejection_reason = "FUTURE_FX_RATE_TIMESTAMP"
+                        else:
+                            f_rate = float(rate_val) if rate_val is not None else 0.0
+                            if math.isfinite(f_rate) and f_rate > 0.0:
+                                effective_fx_rate = f_rate
+                            else:
+                                fx_rejection_reason = "NON_FINITE_OR_NON_POSITIVE_FX_RATE"
+                    except Exception:
+                        fx_rejection_reason = "INVALID_FX_RATE_TIMESTAMP_OR_VALUE"
+            elif fx_conversion_rate is not None:
+                # Bare unverified float without pair direction or provenance fails closed
+                fx_rejection_reason = "UNVERIFIED_BARE_FX_RATE_REJECTED"
+            else:
+                fx_rejection_reason = "FX_CONVERSION_UNSUPPORTED"
+
+            if effective_fx_rate is None:
+                reason_str = fx_rejection_reason or "FX_CONVERSION_UNSUPPORTED"
+                return {
+                    "error": f"UNAVAILABLE ({reason_str})",
+                    "status": "UNAVAILABLE",
+                    "reason": reason_str,
+                    "shares": 0,
+                    "executableShares": 0,
+                    "hypotheticalShares": 0,
+                    "isExecutable": False,
+                    "isHypotheticalOnly": True,
+                    "positionValue": 0.0,
+                    "actualDollarRisk": 0.0,
+                    "portfolioAllocationPct": 0.0,
+                    "currency": clean_curr,
+                    "accountCurrency": clean_acct_curr,
+                    "guidance": (
+                        f"Position sizing unavailable: Cross-currency FX conversion between {clean_curr} "
+                        f"and {clean_acct_curr} is unsupported or rejected ({reason_str})."
+                    ),
+                }
 
         if (
             entry_price <= 0
@@ -566,11 +618,13 @@ class ConfluenceEngine:
 
         risk_per_share = entry_price - stop_loss
         max_dollar_risk = (account_equity * (risk_pct / 100.0))
-        hypothetical_shares = max(0, math.floor(max_dollar_risk / risk_per_share))
+        risk_per_share_acct = (risk_per_share * effective_fx_rate) if effective_fx_rate else risk_per_share
+        hypothetical_shares = max(0, math.floor(max_dollar_risk / risk_per_share_acct))
 
         hypothetical_position_value = round(hypothetical_shares * entry_price, 2)
-        portfolio_allocation_pct = round((hypothetical_position_value / max(1.0, account_equity)) * 100, 2)
-        actual_dollar_risk = round(hypothetical_shares * risk_per_share, 2)
+        hypothetical_position_value_acct = round(hypothetical_shares * entry_price * (effective_fx_rate or 1.0), 2)
+        portfolio_allocation_pct = round((hypothetical_position_value_acct / max(1.0, account_equity)) * 100, 2)
+        actual_dollar_risk = round(hypothetical_shares * risk_per_share_acct, 2)
 
         # Reward projections
         reward_per_share_tp1 = max(0.01, take_profit_1 - entry_price) if take_profit_1 > entry_price else 0.01
@@ -586,13 +640,15 @@ class ConfluenceEngine:
         recommended_kelly_allocation = min(25.0, half_kelly_pct)  # Institutional 25% max cap per position
 
         # Canonical Actionability Gate & Execution Hazard Enforcement (INV-LIQ-004)
+        is_cross_currency = bool(effective_fx_rate and clean_curr != clean_acct_curr)
         is_hazard = (execution_hazard is True) or (isinstance(execution_hazard, str) and execution_hazard.upper() == "TRUE")
-        is_blocked = (is_actionable is False) or (can_size_trade is False) or is_hazard
+        is_blocked = (is_actionable is False) or (can_size_trade is False) or is_hazard or is_cross_currency
 
+        # Execution remains blocked (0 executable shares) when cross-currency under HOLD_EXEC_001
         executable_shares = 0 if is_blocked else hypothetical_shares
         is_executable = (not is_blocked) and (executable_shares > 0)
         final_position_value = round(executable_shares * entry_price, 2) if is_executable else 0.0
-        final_actual_dollar_risk = round(executable_shares * risk_per_share, 2) if is_executable else 0.0
+        final_actual_dollar_risk = round(executable_shares * risk_per_share_acct, 2) if is_executable else 0.0
         final_portfolio_allocation_pct = round((final_position_value / max(1.0, account_equity)) * 100, 2) if is_executable else 0.0
         final_projected_profit_tp1 = round(executable_shares * reward_per_share_tp1, 2) if is_executable else 0.0
 
@@ -602,7 +658,12 @@ class ConfluenceEngine:
             estimated_participation_rate = round(final_position_value / adv_20d, 6)
 
         actual_risk_pct = round((final_actual_dollar_risk / max(1.0, account_equity)) * 100, 2)
-        if is_blocked:
+        if is_cross_currency:
+            guidance = (
+                f"Hypothetical {hypothetical_shares} shares ({clean_curr}) calculated via verified FX rate "
+                f"({effective_fx_rate} {clean_curr}/{clean_acct_curr}). Live execution disabled under HOLD_EXEC_001."
+            )
+        elif is_blocked:
             guidance = f"Execution restricted ({disqualification_reason or 'Severe liquidity hazard / decision block'}). Allocation suppressed."
         elif executable_shares == 0:
             guidance = f"Position sizing suppressed (0 shares): Allowed risk budget (${max_dollar_risk:.2f}) is smaller than modeled risk for 1 share (${risk_per_share:.2f}). Risk per share exceeds approved {risk_pct}% risk allowance."
@@ -629,9 +690,13 @@ class ConfluenceEngine:
             "halfKellyOptimalPct": recommended_kelly_allocation if is_executable else 0.0,
             "estimatedParticipationRate": estimated_participation_rate,
             "executionBlockedReason": disqualification_reason or (
-                "Liquidity hazard or actionability restriction active; positive order sizing prohibited."
-                if is_blocked
-                else ("Risk budget is smaller than risk per share for 1 whole share." if executable_shares == 0 else None)
+                "Cross-currency live order execution is disabled under HOLD_EXEC_001."
+                if is_cross_currency
+                else (
+                    "Liquidity hazard or actionability restriction active; positive order sizing prohibited."
+                    if is_blocked
+                    else ("Risk budget is smaller than risk per share for 1 whole share." if executable_shares == 0 else None)
+                )
             ),
             "guidance": guidance,
             "currency": clean_curr,

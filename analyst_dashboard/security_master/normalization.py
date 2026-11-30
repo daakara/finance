@@ -147,10 +147,18 @@ class SecurityMasterNormalizationEngine:
                 security_type = pilot_meta["security_type"]
 
             listing_status = ListingStatus.ACTIVE
-            classification_status = ClassificationStatus.VERIFIED if (
-                (openfigi_evidence and openfigi_evidence.success and openfigi_evidence.classification_status == ClassificationStatus.VERIFIED)
-                or (openfigi_evidence is None or openfigi_evidence.success)
-            ) else ClassificationStatus.UNVERIFIED
+
+            # Classification status: requires independent provider verification.
+            # Seeded catalog metadata MUST NOT masquerade as independently verified provider evidence.
+            classification_status = (
+                ClassificationStatus.VERIFIED
+                if (
+                    openfigi_evidence
+                    and openfigi_evidence.success
+                    and openfigi_evidence.classification_status == ClassificationStatus.VERIFIED
+                )
+                else ClassificationStatus.UNVERIFIED
+            )
 
             # Execution remains fail-closed (INV-SECMASTER-10: Research capability preparation, no execution)
             eligibility = ExecutionEligibility.FAIL_CLOSED
@@ -183,7 +191,7 @@ class SecurityMasterNormalizationEngine:
             }
             if broad_class == AssetClass.ETF:
                 provenance["fund_structure"] = pilot_meta.get("fund_structure", "ETP_FUND_STRUCTURE")
-                provenance["ucits_certification"] = "VERIFIED_ISSUER_PROSPECTUS"
+                provenance["ucits_certification"] = "UNVERIFIED_REGISTRY_EVIDENCE"
 
             return CanonicalInstrument(
                 symbol=clean_symbol,
