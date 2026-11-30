@@ -1173,9 +1173,23 @@ def verify_daily_bar_provider_finalization(
     if b_date > today_eval:
         return False, "FUTURE_SESSION_UNFINALIZED"
 
-    # Prior sessions are finalized by downstream providers overnight
+    # Check whether the next scheduled trading session has commenced
+    cal = get_exchange_calendar(exchange)
+    if cal is not None:
+        try:
+            date_str = b_date.strftime("%Y-%m-%d")
+            if cal.is_session(date_str):
+                next_session_ts = cal.next_session(date_str)
+                next_session_open = cal.session_open(next_session_ts)
+                if now_utc >= next_session_open:
+                    return True, "NEXT_TRADING_SESSION_COMMENCED"
+        except Exception as e:
+            logger.warning(f"Error checking next trading session for {b_date}: {e}")
+
+    # Prior calendar day has elapsed, but next trading session has not yet commenced
+    # (e.g. overnight before open, weekend, or exchange holiday)
     if b_date < today_eval:
-        return True, "PRIOR_SESSION_SETTLED_AND_FINALIZED"
+        return True, "PRIOR_CALENDAR_DAY_ELAPSED"
 
     # Same-day session: inspect provider timestamp if supplied
     if provider_timestamp is not None:
