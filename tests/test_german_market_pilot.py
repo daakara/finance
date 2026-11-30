@@ -522,7 +522,7 @@ def test_xetr_daily_bar_provider_finalization_semantics():
     # 6. verify_daily_bar_provider_finalization helper audits
     is_fin, status = verify_daily_bar_provider_finalization("2026-11-27", now_utc=t_next_session, exchange="XETR")
     assert is_fin is True
-    assert status == "PRIOR_SESSION_SETTLED_AND_FINALIZED"
+    assert status == "NEXT_TRADING_SESSION_COMMENCED"
 
     is_fin_sameday, status_sameday = verify_daily_bar_provider_finalization("2026-11-27", now_utc=t_post_auction, exchange="XETR")
     assert is_fin_sameday is False
@@ -1107,7 +1107,7 @@ def test_exchange_local_session_handling_across_utc_midnight_and_weekends():
         bar_tz_aware, now_utc=t_across_utc_midnight, exchange="XETR"
     )
     assert is_fin is True
-    assert reason == "PRIOR_SESSION_SETTLED_AND_FINALIZED"
+    assert reason == "PRIOR_CALENDAR_DAY_ELAPSED"
 
     # Case 4: Weekend bar returns INVALID_SESSION
     sat_bar = pd.Timestamp("2026-11-28 00:00:00", tz="Europe/Berlin")
