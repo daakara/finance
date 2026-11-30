@@ -37,34 +37,34 @@ export const GLOSSARY_CATALOG: GlossaryTerm[] = [
   {
     slug: "minervini-vcp",
     name: "Mark Minervini Volatility Contraction Pattern (VCP)",
-    metaTitle: "Mark Minervini Volatility Contraction Pattern (VCP) | ARX Strategy Guide",
+    metaTitle: "Volatility Contraction Pattern (VCP) Definition & Formula",
     shortDefinition: "An institutional swing accumulation pattern where successive price pullbacks narrow within an advancing Stage 2 uptrend, signaling supply exhaustion prior to a pivot breakout.",
     category: "Algorithmic Setups & Execution",
     latexFormula: "\\Delta_k = \\frac{\\text{High}_k - \\text{Low}_k}{\\text{High}_k} \\quad \\text{where } \\Delta_1 > \\Delta_2 > \\dots > \\Delta_n \\text{ and } \\text{Vol}(\\Delta_n) < 0.50 \\times \\overline{\\text{Vol}}_{50}",
     detailedExplanation: [
       "Developed by U.S. Investing Champion Mark Minervini, the Volatility Contraction Pattern (VCP) reflects institutional supply absorption within an established Stage 2 uptrend. As a stock consolidates, motivated sellers liquidate their positions during early, wider corrections. With each subsequent wave, the magnitude of selling diminishes as shares migrate into institutional hands.",
       "A classic VCP base forms through two to four successive contraction waves. For example, an initial pullback of 18% ($T_1$) is followed by a recovery, then a shallower 9% pullback ($T_2$), and finally a tight 3.5% consolidation ($T_3$). Daily trading volume systematically dries up during the final contraction, confirming that overhead floating supply is exhausted.",
-      "The setup culminates at an actionable pivot point. Because volatility has contracted, a stop-loss order can be placed directly beneath the final pivot low (typically within 3% to 5%), providing favorable asymmetric reward-to-risk geometry."
+      "The setup culminates at an actionable pivot point. Because volatility has contracted, a stop-loss order can be placed directly beneath the final pivot low (typically within 3% to 5%), providing favorable asymmetric reward-to-risk geometry. For systematic candidate criteria, screening rules, and active universe filtering parameters, see the companion Minervini VCP Strategy Dossier."
     ],
-    arxApplication: "ARX Terminal continuously scans the equity universe for Stage 2 Trend Template alignment and identifies algorithmic VCP pivots, providing traders with calibrated Buy Zone corridors and Turtle ATR invalidation stops.",
+    arxApplication: "ARX Terminal models Stage 2 Trend Template criteria and VCP contraction geometry within its quantitative factor engine, establishing mathematical Buy Zone corridors and Turtle ATR invalidation stops. For specific screening rules, parameter thresholds, and candidate criteria, inspect the Strategy Screener Dossier.",
     keyTakeaway: "VCP setups define precise entry corridors by identifying the exact moment overhead selling dries up in an established uptrend.",
     relatedTerms: ["twenty-ema-pullback", "turtle-atr-trailing-stop", "piotroski-f-score"],
-    relatedRoute: { title: "View Active Minervini VCP Candidates", url: "/radar/" }
+    relatedRoute: { title: "Inspect Minervini VCP Strategy Screener Rules & Candidate Criteria", url: "/strategy/minervini-vcp/" }
   },
   {
     slug: "cornish-fisher-var",
     name: "Cornish-Fisher Modified Value-at-Risk (M-VaR)",
-    metaTitle: "Cornish-Fisher Modified Value-at-Risk (M-VaR) | Risk Analytics",
-    shortDefinition: "An econometric risk metric that calculates downside Value-at-Risk by adjusting standard Gaussian quantiles for empirical skewness and excess kurtosis.",
+    metaTitle: "Cornish-Fisher Modified VaR: Mathematical Expansion & Skewness Adjustment",
+    shortDefinition: "An econometric risk metric calculating downside Value-at-Risk (M-VaR) by adjusting standard normal quantiles for empirical return skewness and fat-tail kurtosis, bounded by a strict minimum sample size requirement.",
     category: "Econometric & Mathematical Modeling",
     latexFormula: "\\tilde{z}_\\alpha = z_\\alpha + \\frac{S}{6}(z_\\alpha^2 - 1) + \\frac{K}{24}(z_\\alpha^3 - 3z_\\alpha) - \\frac{S^2}{36}(2z_\\alpha^3 - 5z_\\alpha)",
     detailedExplanation: [
-      "Standard Gaussian Value-at-Risk (VaR) assumes that financial asset returns follow a symmetric normal distribution. In real-world capital markets, equity distributions exhibit severe negative skewness (crash hazard) and high excess kurtosis (fat tails). Standard VaR systematically underestimates potential downside losses during market distress.",
-      "The Cornish-Fisher expansion applies a polynomial adjustment to the standard normal critical value $z_\\alpha$ using sample skewness ($S$) and excess kurtosis ($K$). For example, in a portfolio with $S = -0.85$ and $K = 4.20$, the standard 99% Gaussian quantile ($z_{0.01} = -2.326$) adjusts to a modified quantile of $\\tilde{z} = -3.412$, expanding estimated 1-day potential losses from -$4,650 to -$6,825.",
-      "This modified critical value allows portfolio managers to price tail-risk exposure accurately without relying on computationally demanding Monte Carlo simulations. However, risk managers must note that the polynomial expansion can become non-monotonic under extreme skewness ($|S| > 1.5$), requiring bounded boundary validation."
+      "Standard Gaussian Value-at-Risk (VaR) assumes that financial asset returns follow a symmetric normal distribution. In real-world capital markets, equity distributions exhibit severe negative skewness (crash hazard) and high excess kurtosis (fat tails). Standard Gaussian VaR systematically underestimates potential downside losses during market distress.",
+      "The Cornish-Fisher expansion applies a polynomial adjustment to the standard normal critical value $z_\\alpha$ using sample skewness ($S$) and excess kurtosis ($K$). For example, in a return distribution with negative skewness and elevated kurtosis, the adjusted critical value $\\tilde{z}_\\alpha$ increases downside coverage, properly reflecting the empirical probability of extreme drawdown events.",
+      "Data-Sufficiency and Sample Limitation: Estimating reliable higher-order moments requires adequate statistical depth. ARX Terminal enforces a strict data-sufficiency gate requiring at least $N \\ge 30$ closed trading sessions before computing Cornish-Fisher adjustments. When historical observations are below 30, the metric returns an explicit UNAVAILABLE state rather than generating unverified tail-risk estimates. Furthermore, the expansion is mathematically bounded to monotonic regimes ($|S| \\le 1.5$) to prevent polynomial quantile inversion."
     ],
-    arxApplication: "ARX Terminal computes 95% and 99% Cornish-Fisher Modified VaR across individual assets and multi-asset portfolios, incorporating Kupiec POF backtest validation for historical verification.",
-    keyTakeaway: "Cornish-Fisher M-VaR prevents dangerous underestimation of downside losses by explicitly incorporating market crash skewness and fat-tailed kurtosis.",
+    arxApplication: "ARX Terminal applies Cornish-Fisher Modified VaR at 95% and 99% confidence horizons for single assets and multi-asset portfolios, subject to the $N \\ge 30$ session sufficiency gate and validated via Kupiec POF backtesting.",
+    keyTakeaway: "Cornish-Fisher M-VaR adjusts for asymmetry and fat tails, provided return history satisfies the $N \\ge 30$ data-sufficiency floor.",
     relatedTerms: ["arx-model", "kupiec-pof-test", "amihud-illiquidity"],
     relatedRoute: { title: "Analyze Portfolio Cornish-Fisher VaR", url: "/portfolio/" }
   },

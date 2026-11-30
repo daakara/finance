@@ -31,9 +31,17 @@ export function generateMetadata({ params }: PageProps): Metadata {
     };
   }
 
+  const pageTitle = strategy.slug === "minervini-vcp"
+    ? "Minervini VCP Screener: Strategy Rules & Invalidation Levels"
+    : `${strategy.name} Stock Screener & Invalidation Levels`;
+
+  const metaDesc = strategy.slug === "minervini-vcp"
+    ? "Review quantitative screening rules, contraction handles, ATR stop-loss corridors, and candidate evaluation criteria for Mark Minervini's VCP strategy."
+    : `Screen top ${strategy.name} equities: ${strategy.tagline} Review candidate entry ranges, ATR stop loss targets, and Piotroski F-Scores.`;
+
   return {
-    title: `🎯 ${strategy.name} Stock Screener & Quantitative Invalidation Levels`,
-    description: `Screen top ${strategy.name} equities: ${strategy.tagline} Review candidate entry ranges, ATR stop loss targets, and Piotroski F-Scores.`,
+    title: pageTitle,
+    description: metaDesc,
     openGraph: {
       title: `${strategy.name} Quantitative Screener Matrix`,
       description: strategy.description,
@@ -43,8 +51,8 @@ export function generateMetadata({ params }: PageProps): Metadata {
     },
     twitter: {
       card: "summary_large_image",
-      title: `🎯 ${strategy.name} Stock Screener & Quantitative Invalidation Levels`,
-      description: `Screen top ${strategy.name} equities: ${strategy.tagline} Review candidate entry ranges, ATR stop loss targets, and Piotroski F-Scores.`,
+      title: pageTitle,
+      description: metaDesc,
       images: ["/og-image.png"],
       creator: "@ARXTerminal",
     },
@@ -143,26 +151,46 @@ export default function StrategyDetailPage({ params }: PageProps) {
           </p>
         </header>
 
+        {/* Contextual Link to Theoretical / Mathematical Definition */}
+        {strategy.slug === "minervini-vcp" && (
+          <div className="p-4 rounded-xl bg-[#090f1d] border border-[#1b2b46] text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <span className="font-bold text-white flex items-center gap-1.5 font-mono">
+                <span>📖</span> Mathematical Definition & Contraction Geometry
+              </span>
+              <p className="text-slate-300 font-sans">
+                Review the formal Stage 2 accumulation formula, contraction waves (T1–T4), and volume dry-up mechanics in the Glossary.
+              </p>
+            </div>
+            <Link
+              href="/glossary/minervini-vcp/"
+              className="px-3.5 py-1.5 rounded-lg bg-cyan-950 hover:bg-cyan-900 text-cyan-300 border border-cyan-700 text-xs font-mono font-semibold shrink-0 transition-colors"
+            >
+              View VCP Definition →
+            </Link>
+          </div>
+        )}
+
         {/* 📊 QUANTITATIVE BACKTESTED EDGE & WIN-RATE SCORECARD */}
         <section aria-label="Quantitative Historical Edge Scorecard">
           <HistoricalEdgeScorecard strategySlug={params.type} />
         </section>
 
-        {/* 1-Click Interactive CTA */}
-        <section className="bg-gradient-to-r from-emerald-950/40 via-[#0b1019] to-cyan-950/40 p-5 rounded-2xl border border-emerald-800/60 flex flex-col sm:flex-row items-center justify-between gap-4">
+        {/* Screener Architecture & Research Navigation */}
+        <section className="bg-gradient-to-r from-cyan-950/40 via-[#0b1019] to-slate-900/60 p-5 rounded-2xl border border-cyan-800/60 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="space-y-1 text-center sm:text-left">
             <h2 className="text-sm sm:text-base font-bold text-white">
-              Launch Live Interactive Stock Screener
+              Explore Market Opportunity Radar
             </h2>
             <p className="text-xs text-slate-300 font-sans">
-              Filter real-time equities across Minervini VCP, Greenblatt Magic Formula, and Peter Lynch GARP models.
+              Inspect multi-factor screening criteria, technical filters, and research snapshots. Autonomous live scanning and capital commitment remain governed under operational holds (HOLD_SCAN_001, HOLD_EXEC_001).
             </p>
           </div>
           <Link
             href="/radar"
-            className="w-full sm:w-auto px-5 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-extrabold rounded-xl shadow-lg transition-transform active:scale-95 text-center whitespace-nowrap"
+            className="w-full sm:w-auto px-5 py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-extrabold rounded-xl shadow-lg transition-transform active:scale-95 text-center whitespace-nowrap"
           >
-            Launch Opportunity Radar →
+            Explore Opportunity Radar →
           </Link>
         </section>
 
@@ -184,7 +212,7 @@ export default function StrategyDetailPage({ params }: PageProps) {
             <h2 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
               <span>🎯 Current Matching Candidates</span>
             </h2>
-            <span className="text-[11px] text-slate-500 font-sans">Updated Daily Pre-Market</span>
+            <span className="text-[11px] text-slate-500 font-sans">Research Candidate Examples (Static Evaluation)</span>
           </div>
 
           <div className="space-y-3">
