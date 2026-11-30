@@ -1,20 +1,20 @@
 {
   "control_id": "RQ-10",
   "name": "Release Configuration Integrity",
-  "status": "FAIL",
-  "start_time": "2026-11-30T09:53:52.637379+00:00",
-  "end_time": "2026-11-30T09:53:52.672724+00:00",
-  "duration_sec": 0.018,
-  "candidate_sha": "3d8dbb64972433911c6fa74937e7e1f47a169218",
-  "source_sha": "3d8dbb64972433911c6fa74937e7e1f47a169218",
-  "execution_sha": "3d8dbb64972433911c6fa74937e7e1f47a169218",
+  "status": "PASS",
+  "start_time": "2026-11-30T10:28:32.009051+00:00",
+  "end_time": "2026-11-30T10:28:32.071979+00:00",
+  "duration_sec": 0.045,
+  "candidate_sha": "59a6622db6207ca30910562dc2d768460d1d27da",
+  "source_sha": "59a6622db6207ca30910562dc2d768460d1d27da",
+  "execution_sha": "59a6622db6207ca30910562dc2d768460d1d27da",
   "target_branch": "release/production",
   "execution_context": {
     "repository": "daakara/finance",
     "event_name": "local_execution",
     "pr_number": null,
-    "source_sha": "3d8dbb64972433911c6fa74937e7e1f47a169218",
-    "execution_sha": "3d8dbb64972433911c6fa74937e7e1f47a169218",
+    "source_sha": "59a6622db6207ca30910562dc2d768460d1d27da",
+    "execution_sha": "59a6622db6207ca30910562dc2d768460d1d27da",
     "base_sha": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
     "target_branch": "release/production",
     "workflow_run_id": "local_run",
@@ -24,8 +24,16 @@
   "assertions": [
     {
       "assertion": "Ratified v2.5.3 manifest and three engine hashes match production source",
-      "observed": "confluence_engine: engine hash mismatch",
-      "passed": false
+      "observed": {
+        "manifest_version": "2.5.3",
+        "ratified": true,
+        "engine_hashes": {
+          "confluence_engine": "544851fadf3e8c5e0ae3a4390cb7c94ef223c1d4aacf9e7c735ee1eda8404ce2",
+          "decision_hierarchy": "b0d41de56c34a46000496e2cf80afdfd76a3ff19ffc18fbdd80f430050c375b3",
+          "optimal_execution": "df2dc6050bf6fe91cae442e1872a3eccc40520b990f4efb4af63f79311a31dec"
+        }
+      },
+      "passed": true
     },
     {
       "assertion": "Required frontend environment contracts satisfied",
@@ -52,14 +60,12 @@
   ],
   "evidence_digests": {
     "CANDIDATE_ENGINE_MANIFEST_SPRINT_4.json": "c94f1889febbb568ead6997bd6ffe3cd15cc1be0485bbe7315d8c97e2caa3f9d",
-    "analyst_dashboard/analyzers/confluence_engine.py": "e37398bcc2de5ba5677ce43d2c8a555300009c000059691a36c656a7854a7622",
+    "analyst_dashboard/analyzers/confluence_engine.py": "544851fadf3e8c5e0ae3a4390cb7c94ef223c1d4aacf9e7c735ee1eda8404ce2",
     "frontend/.env.production": "943e3e13bd7afc3089758df335edcb451b42d0f67160de98e6b2aa20bbd280ea"
   },
-  "errors": [
-    "Engine manifest verification failed: confluence_engine: engine hash mismatch"
-  ],
+  "errors": [],
   "metadata": {
     "policy_version": "2.2.0-D074A4"
   },
-  "receipt_digest": "2b1530a7827c2efc67090459d7c67abc1c4c0947eeec02e72da447ee821ee52c"
+  "receipt_digest": "5fdd429bd72fcda2e4b63f0b8c7949343032acb0758ac20a7b3bb15e3f2ef416"
 }

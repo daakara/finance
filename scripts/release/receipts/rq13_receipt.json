@@ -2,19 +2,19 @@
   "control_id": "RQ-13",
   "name": "Financial Evidence & Decision Integrity",
   "status": "PASS",
-  "start_time": "2026-11-30T09:58:57.858249+00:00",
-  "end_time": "2026-11-30T09:58:57.883255+00:00",
-  "duration_sec": 0.004,
-  "candidate_sha": "3d8dbb64972433911c6fa74937e7e1f47a169218",
-  "source_sha": "3d8dbb64972433911c6fa74937e7e1f47a169218",
-  "execution_sha": "3d8dbb64972433911c6fa74937e7e1f47a169218",
+  "start_time": "2026-11-30T10:29:21.458543+00:00",
+  "end_time": "2026-11-30T10:29:21.481500+00:00",
+  "duration_sec": 0.002,
+  "candidate_sha": "59a6622db6207ca30910562dc2d768460d1d27da",
+  "source_sha": "59a6622db6207ca30910562dc2d768460d1d27da",
+  "execution_sha": "59a6622db6207ca30910562dc2d768460d1d27da",
   "target_branch": "release/production",
   "execution_context": {
     "repository": "daakara/finance",
     "event_name": "local_execution",
     "pr_number": null,
-    "source_sha": "3d8dbb64972433911c6fa74937e7e1f47a169218",
-    "execution_sha": "3d8dbb64972433911c6fa74937e7e1f47a169218",
+    "source_sha": "59a6622db6207ca30910562dc2d768460d1d27da",
+    "execution_sha": "59a6622db6207ca30910562dc2d768460d1d27da",
     "base_sha": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
     "target_branch": "release/production",
     "workflow_run_id": "local_run",
@@ -60,16 +60,16 @@
     "frontend/lib/insightGenerator.ts"
   ],
   "evidence_digests": {
-    "analyst_dashboard/analyzers/confluence_engine.py": "e37398bcc2de5ba5677ce43d2c8a555300009c000059691a36c656a7854a7622",
+    "analyst_dashboard/analyzers/confluence_engine.py": "544851fadf3e8c5e0ae3a4390cb7c94ef223c1d4aacf9e7c735ee1eda8404ce2",
     "analyst_dashboard/analyzers/decision_hierarchy.py": "b0d41de56c34a46000496e2cf80afdfd76a3ff19ffc18fbdd80f430050c375b3",
     "analyst_dashboard/smart_money/form4_parser.py": "68d95e24feaa72cefad219b95c421cbedb85fda06a94fc9772e8473564c07031",
     "analyst_dashboard/smart_money/form4_models.py": "c7111457655cfffb13c8614ad3f71ee5232c9a1a36a94814889c24b2f53b16e3",
-    "api/routes/screener.py": "0cce1c69b8b062e07c5ebf7a1f10a0b6561a693970c704728bb0846f3be137e3",
+    "api/routes/screener.py": "568cc307673048673e3a62a32600ee48b2c884f777131d6371fcd9f42aa8c742",
     "frontend/lib/insightGenerator.ts": "7aedc973aadc05749f1b41a41f9ac3a3cf72cb1bff7289ebb0a87d6cc8a22f6e"
   },
   "errors": [],
   "metadata": {
     "policy_version": "2.2.0-D074A4"
   },
-  "receipt_digest": "553763145ef79a728836e99174a77115f2c129de143b9c3717b46e64263867ca"
+  "receipt_digest": "44dcce2aa34a1f578590e4386cb8449b402fe27fbfd1e6601745eb0549d0a5a4"
 }
