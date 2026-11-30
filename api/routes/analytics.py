@@ -1036,27 +1036,38 @@ def get_daily_bar_session_state(
     else:
         now_utc = now_utc.astimezone(timezone.utc)
 
+    cal = get_exchange_calendar(exchange)
+    cal_tz = getattr(cal, "tz", None) if cal is not None else None
+
     try:
         ts = pd.Timestamp(bar_timestamp)
-        if ts.tz is not None:
-            ts_utc = ts.tz_convert("UTC")
-            bar_date = ts_utc.date()
+        if ts.tz is not None and cal_tz is not None:
+            # Convert timezone-aware bar timestamp to exchange-local timezone
+            # to preserve authoritative session date (e.g. 00:00:00 CET on Nov 30 is Nov 30, not Nov 29)
+            ts_local = ts.tz_convert(cal_tz)
+            bar_date = ts_local.date()
         else:
             bar_date = ts.date()
     except Exception:
         return "INVALID_SESSION"
 
-    today_utc = now_utc.date()
+    # Evaluate current date in exchange-local time if calendar is known, else UTC
+    if cal_tz is not None:
+        try:
+            today_eval = now_utc.astimezone(cal_tz).date()
+        except Exception:
+            today_eval = now_utc.date()
+    else:
+        today_eval = now_utc.date()
 
-    if bar_date > today_utc:
+    if bar_date > today_eval:
         return "FUTURE_SESSION"
 
     if is_crypto:
-        if bar_date < today_utc:
+        if bar_date < today_eval:
             return "COMPLETED_EXCHANGE_SESSION"
         return "CURRENT_OPEN_SESSION"
 
-    cal = get_exchange_calendar(exchange)
     if cal is not None:
         try:
             date_str = bar_date.strftime("%Y-%m-%d")
@@ -1084,7 +1095,7 @@ def get_daily_bar_session_state(
             #    The auction uncrossing at 17:35:30 Europe/Berlin establishes exchange matching conclusion,
             #    but does NOT establish that downstream market data providers (e.g. yfinance, EODHD)
             #    have finalized their daily OHLCV bars. Under conservative policy, when provider finalization
-            #    is required, same-day bars (bar_date == today_utc) remain unfinalized (CURRENT_OPEN_SESSION)
+            #    is required, same-day bars (bar_date == today_eval) remain unfinalized (CURRENT_OPEN_SESSION)
             #    until explicit provider settlement verification or until the next trading day commences.
             clean_ex = exchange.upper().strip()
             if clean_ex in ("XETR", "XETRA", "FRA", "GER"):
@@ -1098,7 +1109,7 @@ def get_daily_bar_session_state(
                         return "CURRENT_OPEN_SESSION"
                     else:
                         # Conservative default: without explicit provider confirmation, exclude same-day bar
-                        if bar_date >= today_utc:
+                        if bar_date >= today_eval:
                             return "CURRENT_OPEN_SESSION"
                 return "COMPLETED_EXCHANGE_SESSION"
 
@@ -1109,11 +1120,11 @@ def get_daily_bar_session_state(
             return "CURRENT_OPEN_SESSION"
         except Exception as e:
             logger.warning(f"Error evaluating exchange calendar session for {bar_date}: {e}")
-            if bar_date < today_utc:
+            if bar_date < today_eval:
                 return "COMPLETED_EXCHANGE_SESSION"
             return "CURRENT_OPEN_SESSION"
     else:
-        if bar_date < today_utc:
+        if bar_date < today_eval:
             return "COMPLETED_EXCHANGE_SESSION"
         return "CURRENT_OPEN_SESSION"
 
@@ -1139,18 +1150,31 @@ def verify_daily_bar_provider_finalization(
     elif now_utc.tzinfo is None:
         now_utc = now_utc.replace(tzinfo=timezone.utc)
 
+    cal = get_exchange_calendar(exchange)
+    cal_tz = getattr(cal, "tz", None) if cal is not None else None
+
     try:
         ts = pd.Timestamp(bar_date)
-        b_date = ts.date() if ts.tz is None else ts.tz_convert("UTC").date()
+        if ts.tz is not None and cal_tz is not None:
+            b_date = ts.tz_convert(cal_tz).date()
+        else:
+            b_date = ts.date()
     except Exception:
         return False, "INVALID_BAR_DATE"
 
-    today_utc = now_utc.date()
-    if b_date > today_utc:
+    if cal_tz is not None:
+        try:
+            today_eval = now_utc.astimezone(cal_tz).date()
+        except Exception:
+            today_eval = now_utc.date()
+    else:
+        today_eval = now_utc.date()
+
+    if b_date > today_eval:
         return False, "FUTURE_SESSION_UNFINALIZED"
 
     # Prior sessions are finalized by downstream providers overnight
-    if b_date < today_utc:
+    if b_date < today_eval:
         return True, "PRIOR_SESSION_SETTLED_AND_FINALIZED"
 
     # Same-day session: inspect provider timestamp if supplied

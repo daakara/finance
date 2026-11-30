@@ -1054,3 +1054,70 @@ def test_missing_sessions_do_not_bridge_and_30_return_floor_enforced():
     res_valid = analyzer.analyze_comprehensive_risk(valid_prices, exchange="XETR")
     assert res_valid["cornish_fisher"]["status"] == "AVAILABLE"
     assert res_valid["cornish_fisher"]["actual_observations"] == 30
+
+
+def test_exchange_local_session_handling_across_utc_midnight_and_weekends():
+    """
+    Verifies exchange-local session handling:
+    1. Localized daily-bar timestamp (e.g. 00:00:00 Europe/Berlin) preserves exchange session date
+       instead of shifting backwards across UTC midnight during live trading (preventing premature admission).
+    2. During live trading hours (e.g. 12:00 UTC = 13:00 CET), same-day bar is CURRENT_OPEN_SESSION.
+    3. Post-auction (18:30 CET = 17:30 UTC), same-day bar is CURRENT_OPEN_SESSION under conservative
+       require_provider_finalization=True, but COMPLETED_EXCHANGE_SESSION when require_provider_finalization=False.
+    4. Across UTC midnight (23:30 UTC = 00:30 CET next day), local calendar date rolls to next day,
+       correctly classifying yesterday's closed session as COMPLETED_EXCHANGE_SESSION.
+    5. Scheduled closures (weekend, public holiday) return INVALID_SESSION.
+    """
+    # 2026-11-30 is a Monday (trading day on Xetra)
+    # yfinance or provider may emit tz-aware bar timestamps localized to Europe/Berlin:
+    bar_tz_aware = pd.Timestamp("2026-11-30 00:00:00", tz="Europe/Berlin")
+
+    # Case 1: Open trading hours (12:00 UTC = 13:00 CET on Nov 30)
+    # MUST NOT be prematurely admitted as completed!
+    t_open = datetime(2026, 11, 30, 12, 0, 0, tzinfo=timezone.utc)
+    state_open_unfin = get_daily_bar_session_state(
+        bar_tz_aware, now_utc=t_open, exchange="XETR", require_provider_finalization=True
+    )
+    assert state_open_unfin == "CURRENT_OPEN_SESSION"
+
+    state_open_no_fin = get_daily_bar_session_state(
+        bar_tz_aware, now_utc=t_open, exchange="XETR", require_provider_finalization=False
+    )
+    assert state_open_no_fin == "CURRENT_OPEN_SESSION"
+
+    # Case 2: Post-auction evening on the same day (17:30 UTC = 18:30 CET on Nov 30)
+    t_evening = datetime(2026, 11, 30, 17, 30, 0, tzinfo=timezone.utc)
+    # Without provider finalization enforcement, session itself is closed (18:30 CET > 17:35:30 CET)
+    assert get_daily_bar_session_state(
+        bar_tz_aware, now_utc=t_evening, exchange="XETR", require_provider_finalization=False
+    ) == "COMPLETED_EXCHANGE_SESSION"
+    # With conservative provider finalization required, unverified same-day bar remains pruned
+    assert get_daily_bar_session_state(
+        bar_tz_aware, now_utc=t_evening, exchange="XETR", require_provider_finalization=True
+    ) == "CURRENT_OPEN_SESSION"
+
+    # Case 3: Across UTC midnight (23:30 UTC on Nov 30 = 00:30 CET on Dec 1)
+    # In Europe/Berlin, it is already Dec 1 (Tuesday). Nov 30 session is now a prior closed session.
+    t_across_utc_midnight = datetime(2026, 11, 30, 23, 30, 0, tzinfo=timezone.utc)
+    assert get_daily_bar_session_state(
+        bar_tz_aware, now_utc=t_across_utc_midnight, exchange="XETR", require_provider_finalization=True
+    ) == "COMPLETED_EXCHANGE_SESSION"
+
+    is_fin, reason = verify_daily_bar_provider_finalization(
+        bar_tz_aware, now_utc=t_across_utc_midnight, exchange="XETR"
+    )
+    assert is_fin is True
+    assert reason == "PRIOR_SESSION_SETTLED_AND_FINALIZED"
+
+    # Case 4: Weekend bar returns INVALID_SESSION
+    sat_bar = pd.Timestamp("2026-11-28 00:00:00", tz="Europe/Berlin")
+    assert get_daily_bar_session_state(
+        sat_bar, now_utc=t_open, exchange="XETR"
+    ) == "INVALID_SESSION"
+
+    # Case 5: Exchange holiday (Tag der Arbeit, 2026-05-01) returns INVALID_SESSION
+    hol_bar = pd.Timestamp("2026-05-01 00:00:00", tz="Europe/Berlin")
+    assert get_daily_bar_session_state(
+        hol_bar, now_utc=datetime(2026, 5, 1, 12, 0, 0, tzinfo=timezone.utc), exchange="XETR"
+    ) == "INVALID_SESSION"
+
