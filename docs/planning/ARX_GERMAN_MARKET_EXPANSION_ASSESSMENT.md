@@ -7,7 +7,7 @@
 **Parent Scoping Specification:** [docs/research/multi-asset-coverage/EXPANDED_COVERAGE_SCOPE.md](file:///Users/iDavid/Projects/finance-docs-german-expansion/docs/research/multi-asset-coverage/EXPANDED_COVERAGE_SCOPE.md) (`DEC-EXP-01`)  
 **Active Work Register:** [docs/planning/ARX_ACTIVE_WORK_REGISTER_2026_11_24.md](file:///Users/iDavid/Projects/finance-docs-german-expansion/docs/planning/ARX_ACTIVE_WORK_REGISTER_2026_11_24.md)  
 **Lifecycle Status:** `OFFLINE_TESTED — RELEASE_QUALIFIED`  
-**Implementation Source Revision:** [PR #337](https://github.com/daakara/finance/pull/337) at commit [`4e5ec2fb`](https://github.com/daakara/finance/commit/4e5ec2fb) (prior baseline [`fd0dedcb`](https://github.com/daakara/finance/commit/fd0dedcb); frozen engine baseline preserved at [`73fa5987`](https://github.com/daakara/finance/commit/73fa5987))  
+**Implementation Source Revision:** [PR #337](https://github.com/daakara/finance/pull/337) at commit [`59075def`](https://github.com/daakara/finance/commit/59075def59d3a778e1d528f8f2b7f75d315f3cb5) (prior baselines [`4e5ec2fb`](https://github.com/daakara/finance/commit/4e5ec2fb), [`fd0dedcb`](https://github.com/daakara/finance/commit/fd0dedcb); frozen engine baseline preserved at [`73fa5987`](https://github.com/daakara/finance/commit/73fa5987))  
 
 ### Canonical Release Identity & Deployment Verification Table
 
@@ -15,7 +15,8 @@
 | :--- | :--- | :--- | :--- | :--- |
 | **Combined Candidate (Hosted CI Baseline)** | Governed Full Cumulative Candidate (Run 46472994462 Baseline) | Source: [`ff751986`](https://github.com/daakara/finance/commit/ff751986470081d6d45e45a23075c3f83fdc0f16)<br>Manifest: [`f7049d05`](https://github.com/daakara/finance/commit/f7049d056ae38ba1b7e452a80693a61ec27b4097)<br>Execution: [`f1b3f3ed`](https://github.com/daakara/finance/commit/f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2)<br>Receipt: [`2cf60c8b`](https://github.com/daakara/finance/commit/2cf60c8b320d32152862c824c96570c6518a4a50) | GitHub Actions Hosted Run [`46472994462`](https://github.com/daakara/finance/actions/runs/46472994462) | **`PASS (RELEASE_QUALIFIED)`**<br>(12/12 Controls PASS: 390 backend / 31 German tests) |
 | **Combined Candidate (Updated Finality Fix)** | Governed Full Cumulative Candidate (Next Session Finality Fix) | Source: [`d2a85e22`](https://github.com/daakara/finance/commit/d2a85e22fc3d5a1712f04645c89017f67cf0dc8b)<br>Manifest: [`78780c89`](https://github.com/daakara/finance/commit/78780c897f26d6a2f7c2a71f00b95eb5d6480746)<br>Execution: [`0bba2862`](https://github.com/daakara/finance/commit/0bba28628b1df3ec8cdba9c6a5e589e556da5859)<br>Receipt: [`1eae07a4`](https://github.com/daakara/finance/commit/1eae07a4c0eb6e737c3761765103fa72bb3a7bcf) | GitHub Actions Hosted Run [`46503920848`](https://github.com/daakara/finance/actions/runs/46503920848) | **`PASS (RELEASE_QUALIFIED)`**<br>(12/12 Controls PASS: 390 backend / 32 German tests) |
-| **Feature Preview Deployment** | Feature Branch Ephemeral Build ([PR #337](https://github.com/daakara/finance/pull/337)) | [`4e5ec2fb`](https://github.com/daakara/finance/commit/4e5ec2fb11d4d38581e289ec0a0cf83ec0e36391) (prior preview [`fd0dedcb`](https://github.com/daakara/finance/commit/fd0dedcb1c1ebf651da1de0718a5ded8dc1c19f9)) | Cloudflare Pages Preview Build | [`feat-german-market-research.finance-xp8.pages.dev`](https://feat-german-market-research.finance-xp8.pages.dev)<br>*(DO NOT EQUATE WITH COMBINED QUALIFIED CANDIDATE)* |
+| **Combined Candidate (Publication Guard & Session Finality)** | Governed Full Cumulative Candidate (Backend Publication Guard & Next-Session Finality) | Source: [`db609128`](https://github.com/daakara/finance/commit/db6091288ada6833fbef3cc3d41303ce26f62dad)<br>Manifest: [`0dd86456`](https://github.com/daakara/finance/commit/0dd864562fa5342a39a67448d3db092f6946002f)<br>Execution: [`f650269f`](https://github.com/daakara/finance/commit/f650269f104d41a54fae0d16be954fb3c64c78fe) | GitHub Actions Hosted Run [`46513574519`](https://github.com/daakara/finance/actions/runs/46513574519) | **`PASS (RELEASE_QUALIFIED)`**<br>(12/12 Controls PASS: 390 backend / 34 German tests) |
+| **Feature Preview Deployment** | Feature Branch Ephemeral Build ([PR #337](https://github.com/daakara/finance/pull/337)) | [`59075def`](https://github.com/daakara/finance/commit/59075def59d3a778e1d528f8f2b7f75d315f3cb5) (prior previews [`4e5ec2fb`](https://github.com/daakara/finance/commit/4e5ec2fb11d4d38581e289ec0a0cf83ec0e36391), [`fd0dedcb`](https://github.com/daakara/finance/commit/fd0dedcb1c1ebf651da1de0718a5ded8dc1c19f9)) | Cloudflare Pages Preview Build | [`feat-german-market-research.finance-xp8.pages.dev`](https://feat-german-market-research.finance-xp8.pages.dev)<br>*(DO NOT EQUATE WITH COMBINED QUALIFIED CANDIDATE)* |
 | **Deployed Web API Backend** | Active Production Backend Service ([PR #334](https://github.com/daakara/finance/pull/334)) | [`b5065863`](https://github.com/daakara/finance/commit/b5065863365d19d1317ef900d5147d10783eeedb) | Railway `web` deployment `07caa13d-fb10-46f7-8e2b-61a794e7e207` | [`web-production-470560.up.railway.app`](https://web-production-470560.up.railway.app)<br>*Reconciliation:* `ab0c9845` was pre-PR #334 commit superseded on Nov 29 |
 | **Deployed Frontend Application** | Active Production Frontend UI ([PR #335](https://github.com/daakara/finance/pull/335)) | [`1e438b24`](https://github.com/daakara/finance/commit/1e438b247b46a4b31686abc88a591a4126cdbab7) | Cloudflare Pages Production | [`arx.itadakimasucapital.com`](https://arx.itadakimasucapital.com) / `finance-xp8.pages.dev` |  
 
@@ -253,42 +254,49 @@ The assessment challenged whether a German research release requires expanding e
    - EODHD configuration contract is unified via `resolve_eodhd_credential()`, giving precedence to `EODHD_API_KEY` and falling back to `EODHD_API_TOKEN` alias without leaking secrets. When unconfigured, fetchers cleanly return `None` without network activity or crashes.
    - **EODHD Environment & Entitlement Audit:** Auditing the local repository environment, Railway configuration variables, and production deployment contracts confirms that **EODHD is currently completely UNCONFIGURED and UNSUBSCRIBED (`is_configured() == False`)**. No active license, paid subscription tier, API key, or registered token exists in ARX runtime environments. EODHD is maintained strictly as an optional, dormant code adapter, not an active or compliant licensed data source.
    - `OpenFIGI` natively resolves structural subtypes, Composite FIGIs, and Share Class FIGIs for German assets when `exchCode="GY"` is passed or queries use `ID_ISIN`.
-2. **Primary-Source Market Data Rights Matrix & Publication Status: :**
+2. **Primary-Source Market Data Rights Matrix & Publication Status:**
    - **Active Data Provider Path:** Price data for German listings is currently retrieved via the `yfinance` open-source library querying Yahoo Finance web endpoints. `EODHDMarketFetcher` is implemented as an optional adapter but is unconfigured.
    - **Audited Primary Terms:** Yahoo Terms of Service (US & Global, updated November 30, 2026, accessible at `https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html`), specifically §7 ("Conduct") and §13 ("Commercial Use"), in conjunction with exchange-mandated data terms.
    - **Provider Entitlements & Permissions Matrix:**
 
 | Usage Dimension | Provider Policy / Governing Contract Clause | Permission Verdict | Operational Impact on ARX Terminal |
 | :--- | :--- | :---: | :--- |
-| **1. Programmatic Acquisition** | **Yahoo TOS §7 ("Conduct"):** Expressly prohibits any robot, spider, scraper, deep link, or automated tool, program, or methodology to access, acquire, copy, monitor, or retrieve content without Yahoo's express written permission. | **`PROHIBITED`** | Automated backend fetching via `yfinance` lacks contractual authorization from Yahoo. Operates strictly in offline non-production research environments. |
-| **2. Local Research & Retention** | **Yahoo TOS §7:** Prohibits systematic caching, compiling collections, databases, or directories of market data. Personal manual lookups permitted; programmatic batch persistence is restricted. | **`PROHIBITED`** | Local caching in SQLite is restricted to bounded developer workstations for offline model calibration. Mass data harvesting is strictly avoided. |
-| **3. Public Chart Display** | **Yahoo TOS §13 ("Commercial Use"):** Prohibits reproducing, duplicating, copying, selling, trading, reselling, or exploiting for any commercial purpose any portion of the Services or display of content. Exchange rules further prohibit redistribution of raw or visual pricing without a vendor/redistributor license. | **`PROHIBITED`** | **Public interactive chart rendering on live web applications (Cloudflare Pages / `*.pages.dev`) is STRICTLY PROHIBITED.** Publication remains **`BLOCKED`**. |
-| **4. Derived Analytics** | Proprietary mathematical transformations (e.g. Cornish-Fisher VaR, ATR volatility, Piotroski F-score, Stage Analysis). While calculated derived metrics are proprietary works of ARX, the input raw prices were ingested without contractual consent under TOS §7. | **`UNRESOLVED`** | Status of derived indicators computed from non-contractually acquired public feeds is legally unsettled without explicit vendor safe-harbor terms or license. |
+| **1. Programmatic Acquisition** | **Yahoo TOS §7 ("Conduct"):** Expressly prohibits any robot, spider, scraper, deep link, or automated tool, program, or methodology to access, acquire, copy, monitor, or retrieve content without Yahoo's express written permission. Internal development or research does not create an exception to provider terms. | **`PROHIBITED`** | Automated backend fetching via `yfinance` lacks contractual authorization from Yahoo. Operates strictly in offline non-production research environments. |
+| **2. Local Research & Retention** | **Yahoo TOS §7:** Prohibits systematic caching, compiling collections, databases, or directories of market data without express written permission. Personal manual lookups permitted; programmatic batch persistence is restricted. | **`PROHIBITED`** | Local caching in SQLite is restricted to bounded developer workstations for offline model calibration. Mass data harvesting is strictly avoided. |
+| **3. Public Chart Display** | **Yahoo TOS §13 ("Commercial Use"):** Prohibits reproducing, duplicating, copying, selling, trading, reselling, or exploiting for any commercial purpose any portion of the Services or display of content. Exchange rules further prohibit redistribution of raw or visual pricing without an appropriate commercial agreement. | **`PROHIBITED`** | **Public interactive chart rendering on live web applications (Cloudflare Pages / `*.pages.dev`) is STRICTLY PROHIBITED.** Publication remains **`BLOCKED`**. |
+| **4. Derived Analytics** | Proprietary mathematical transformations (e.g. Cornish-Fisher VaR, ATR volatility, Piotroski F-score, Stage Analysis). While calculated derived metrics are proprietary works of ARX, input market data lacks commercial redistribution terms. | **`UNRESOLVED`** | Status of derived indicators computed from non-contractually acquired public feeds is legally unsettled without explicit vendor safe-harbor terms, partner agreements, or commercial licenses. |
 | **5. Redistribution & Raw API** | **Yahoo TOS §7 & §13; Deutsche Börse Xetra Redistribution Policy:** Retransmitting raw OHLCV bars, JSON API endpoints, or CSV downloads to third parties or end-users without a market data distributor agreement is strictly prohibited. | **`PROHIBITED`** | External data relaying, public API proxies, and raw quote dissemination are strictly excluded from the codebase and architecture. |
 
    - **EODHD Configuration Status in Inspected Environments:**
      - Auditing local repository configurations, Railway production environment variables, and hosted CI environments confirms that **`EODHD_API_KEY` and `EODHD_API_TOKEN` are unconfigured (`is_configured() == False`)**.
      - *Governance Note:* Missing credentials establish that EODHD is **"unconfigured in inspected environments"**, not that no account, subscription, or corporate agreement exists.
-     - ARX does **not** make blanket legal conclusions or assume that an EODHD addendum or direct Deutsche Börse license is strictly required or impossible to establish. When credentials are provided, `resolve_eodhd_credential()` respects canonical precedence (`EODHD_API_KEY` over `EODHD_API_TOKEN`) and maps symbols to `*.XETRA`.
+     - *Licensing Resolution Alternatives:* ARX does **not** assume that a bespoke direct Deutsche Börse exchange license is the sole viable path. Commercial resolution options include vendor redistribution tiers (e.g. EODHD commercial/extended plan with exchange licensing addendum), partner API agreements, or scoping public features to exclude real-time/delayed raw exchange quotes. When credentials are provided, `resolve_eodhd_credential()` respects canonical precedence (`EODHD_API_KEY` over `EODHD_API_TOKEN`) and maps symbols to `*.XETRA`.
 
-3. **Public Preview Exposure Analysis & Enforcement Boundary (Gate 3 Trace):**
+3. **Public Preview Exposure Analysis & Authoritative Backend Publication Guard (Gate 3 Trace):**
+   - **Evidence Distinction — Traced vs. Observed:**
+     - *Source-Code Request Tracing:* Inspecting route definitions and authentication middleware established that unauthenticated requests to `/api/v1/analytics/{symbol}` would trace to `yf.Ticker(symbol).history(...)` on Railway.
+     - *Zero Live Exposure Observed:* No live HTTP 200 was recorded or observed live against production Railway. Code tracing demonstrated the open route path, establishing the necessity of fail-closed enforcement before deployment.
    - **User / Browser Access Path:**
      - Users navigating to the public feature-branch preview (`https://feat-german-market-research.finance-xp8.pages.dev`) or commit previews interact with a client-side Next.js static export.
      - Frontend networking (`frontend/lib/api.ts`, `getApiBaseUrl()`) detects Cloudflare Pages hosting via `isCloudflarePagesHost(window.location.hostname)` and routes all API requests through the same-origin edge proxy `/api/backend/*`.
    - **Edge Proxy Function (`frontend/functions/api/backend/[[path]].ts`):**
      - Cloudflare Pages transparently forwards all `/api/backend/*` requests directly to `https://web-production-e370b.up.railway.app/api/v1/*`.
      - Forwarded requests attach incoming browser query parameters and forward to the active Railway production backend.
-   - **Destination Backend Exposure:**
+   - **Destination Backend Exposure Without Guard:**
      - On the deployed Railway production backend (`b5065863`), `api/middleware/api_key_auth.py` categorizes `GET /api/v1/analytics/{symbol}` and `GET /api/v1/analytics/setups/{symbol}` under `PUBLIC_RESEARCH_SPECS` (intentionally public research operations; no API key required).
      - In `api/routes/analytics.py`, `SYMBOL_REGEX = re.compile(r"^[A-Z0-9.\-_]{1,16}$")` admits `.DE` tickers.
-     - If a user manually queries a German symbol (e.g. navigating to `/setups?ticker=SAP.DE` or executing `GET /api/backend/analytics/SAP.DE`), the request bypasses authentication and invokes `yf.Ticker("SAP.DE").history(...)` live on Railway, fetching live German market data.
+     - Prior to the backend publication guard, source-code request tracing showed that a direct query to Railway would bypass authentication and invoke `yf.Ticker("SAP.DE").history(...)`.
      - Responses emit `Cache-Control: public, s-maxage=60` and `Cloudflare-CDN-Cache-Control: max-age=60`, instructing Cloudflare edge CDN to cache and publicly serve the data.
    - **Access Control Fallacies Rejected:**
      - US calendar defaults, absence of German tickers in autocomplete search, missing bundled fixtures, `noindex` robots headers, and operational holds (`HOLD_EXEC_001`, `HOLD_SCAN_001`, `HOLD_SEC_001`) do **NOT** act as network access controls against direct or manually entered queries.
-   - **Enforcement Boundary & Smallest Corrective Patch:**
-     - *Enforcement Boundary:* Edge Proxy boundary in Cloudflare Pages Function (`frontend/functions/api/backend/[[path]].ts`).
-     - *Smallest Corrective Patch:* Intercept requests containing international listing suffixes (`.DE`, `.XETRA`, `.F`) or pilot symbols on public edge proxies, returning `HTTP 403 Forbidden` (`{"error": "PUBLICATION_BLOCKED", "detail": "Market data for international research listings is restricted to offline research environments while publication is BLOCKED."}`).
-     - *Operational Constraint:* Prepared and verified as a corrective patch without making unauthorized live production deployments.
+     - Edge proxy substring filters (e.g. Cloudflare Functions) leave the public Railway API directly reachable and can be bypassed by URL-encoding (`%2E`) or path variations.
+   - **Authoritative Shared Backend Publication Guard (`api/publication_guard.py`):**
+     - *Authoritative Boundary:* Implemented as a small, shared backend guard executed at the ingress of all protected routes before provider acquisition or cached-data return (`/api/v1/analytics/{symbol}`, `/api/v1/analytics/setups/{symbol}`, `/api/v1/analytics/setups?tickers=...`, `/api/v1/volatility/{symbol}`, `/api/v1/etf/profile/{symbol}`, `/api/v1/etf/sectors/{symbol}`, `/api/v1/regimes/{symbol}`).
+     - *Hostile-Input Safe Symbol Parsing:* Normalizes input using `analyst_dashboard/security_master/source_governance_policy.py:normalize_symbol_string` (strips whitespace/control characters, maps unicode lookalikes, normalizes delimiters `[/-]` to `.`, and handles URL-decoding). Arbitrary URL substring scanning is prohibited.
+     - *Rejection Contract:* Querying any German pilot listing (`SAP.DE`, `VOW3.DE`, `EUNL.DE`, `EXSA.DE`) or exchange alias (`.XETRA`, `.FRA`, `.F`, `.GER`) or unique standalone ticker (`VOW3`, `EUNL`, `EXSA`) immediately raises `HTTP 403 Forbidden` with response headers `Cache-Control: no-store, no-cache, must-revalidate`.
+     - *US Listing & ADR Invariance:* US ordinary listings (`AAPL`, `NVDA`, `SPY`, `BRK.B`) and US-listed ADRs (e.g. `SAP` on NYSE) are completely unaffected and pass without regression.
+     - *Isolated Offline Research Override:* An explicit environment flag `ARX_ENABLE_OFFLINE_GERMAN_RESEARCH=1` allows offline test harnesses and model qualification suites to execute without raising HTTP 403.
+     - *Edge Guards as Defense-in-Depth:* Edge proxy filtering in Cloudflare Pages is treated as an optional secondary layer, not the authoritative boundary.
 
 4. **Official Xetra Session Boundaries & Daily-Bar Finality Semantics (Gate 4 Verification):**
    - **Authoritative Session Boundaries:** In accordance with official Deutsche Börse documentation (*Cash Market Trading Architecture Xetra T7*, Release 12.0):
@@ -298,15 +306,16 @@ The assessment challenged whether a German research release requires expanding e
    - **Three-Tier Completion vs. Finalization Architecture:**
      1. *Calendar Close (17:30:00 Europe/Berlin):* Continuous electronic trading concludes.
      2. *Exchange Auction Completion (17:35:30 Europe/Berlin):* Randomized uncrossing window concludes (`ARX_XETRA_AUCTION_BUFFER = 5m 30s`). Daily bars evaluated prior to 17:35:30 remain `CURRENT_OPEN_SESSION`.
-     3. *Provider Finalization (Next Session vs Calendar Rollover):*
-        - Auction uncrossing at 17:35:30 CET confirms matching completion, but downstream market data providers (`yfinance`, `EODHD`) do not provide instantaneous finality guarantees.
-        - **Next Calendar Day vs. Next Trading Session:** When Europe/Berlin midnight passes (00:00 CET), the calendar date advances (`b_date < today_eval`), establishing that the prior calendar day has elapsed (`PRIOR_CALENDAR_DAY_ELAPSED`). This does **NOT** prove provider settlement.
-        - The next trading session commences only when `now_utc >= cal.session_open(cal.next_session(date_str))`, at which point the session is marked `NEXT_TRADING_SESSION_COMMENCED`.
-        - **Conservative Eligibility Policy:** Same-day daily bars evaluated without verified post-auction provider timestamps (`PROVIDER_TIMESTAMP_POST_AUCTION_VERIFIED`) are conservatively excluded (`CONSERVATIVELY_EXCLUDED_UNTIL_NEXT_TRADING_SESSION`) from daily decision analytics until the next trading session commences.
+     3. *Provider Finalization & Next-Session Invariant:*
+        - Auction uncrossing at 17:35:30 CET confirms matching completion, but downstream market data providers (`yfinance`, `EODHD`) do not provide instantaneous finality guarantees. Retrieval time, quote timestamps, and calendar rollover do not establish provider finality.
+        - **Next Trading Session Invariant:** Without documented provider finality evidence, a daily bar remains excluded until the next scheduled exchange trading session opens: `now_utc >= cal.session_open(cal.next_session(date_str))`.
+        - **Monday Session:** Monday's unverified bar remains excluded (`CURRENT_OPEN_SESSION`, `False, "CONSERVATIVELY_EXCLUDED_UNTIL_NEXT_TRADING_SESSION"`) overnight and across UTC midnight until Tuesday's session opens at 08:00 UTC (09:00 CET).
+        - **Friday Session:** Friday's unverified bar remains excluded through Friday night, Saturday, Sunday, and exchange holidays until Monday's session opens at 08:00 UTC (09:00 CET).
+        - **Verified Provider Timestamps:** When an authentic post-auction provider timestamp is verified (`p_ts >= session_close`), `PROVIDER_TIMESTAMP_POST_AUCTION_VERIFIED` is honored and the bar is completed immediately.
         - **Scheduled Non-Trading Closures:** Weekends (Saturdays/Sundays) and exchange holidays (e.g. Labour Day / Tag der Arbeit `2026-05-01`) return `INVALID_SESSION`, distinctly separated from missing expected sessions without synthetic interpolation.
-   - **Enforcement at Analytics Call Sites (`api/routes/analytics.py`):**
-     - In `validate_and_prune_daily_history`, `require_provider_finalization=True` is explicitly enforced across all daily bar evaluation paths.
-     - **Unverified current-session daily bars cannot enter technical indicators, moving averages, or Cornish-Fisher risk calculations.**
+   - **Downstream Pruning Across Indicators and Risk Engines (`api/routes/analytics.py`):**
+     - In `validate_and_prune_daily_history`, `require_provider_finalization=True` is enforced across all daily bar evaluation paths.
+     - **Unverified current-session daily bars are trimmed back to the last completed session and cannot enter technical indicators, moving averages, or Cornish-Fisher risk calculations.**
 
 5. **No Broad Directory Ingestion Required:**
    - Ingesting all 15,000+ instruments listed on Deutsche Börse would cause directory bloat and maintainability issues.
@@ -322,7 +331,7 @@ The assessment challenged whether a German research release requires expanding e
    - Deployed production backend incorporates PR #334 (`b5065863`).
    - PR #334 changes are strictly isolated to API key authentication and security routing (`api/middleware/api_key_auth.py`, `scripts/release/`, and `tests/test_api_key_auth_routing_security.py`).
    - PR #337 changes touch security master, analytics routes, confluence engine, asset discovery, EODHD fetcher, and frontend currency formatting.
-   - Fully combined candidate branch `candidate/pr334-pr337-combined` was verified: zero file collisions, clean integration with deployed PR #334 and PR #335, all 32 German pilot unit and behavioral tests passed, and all 390 core backend regression tests passed.
+   - Fully combined candidate branch `candidate/pr334-pr337-combined` was verified: zero file collisions, clean integration with deployed PR #334 and PR #335, all 34 German pilot unit and behavioral tests passed, and all 390 core backend regression tests passed.
 
 ---
 
@@ -382,7 +391,7 @@ flowchart TD
 - Return explicit `UNAVAILABLE` status for US SEC Form 4 and FINRA ATS transparency.
 
 #### Step 6: Bounded Qualification Suite, Release CI Runner & Frontend Verification (`PASSED`)
-- **German Pilot Unit Test Suite (`tests/test_german_market_pilot.py`):** Expanded to **31/31 tests passing** (duration: 10.4s). Covers:
+- **German Pilot Unit Test Suite (`tests/test_german_market_pilot.py`):** Expanded to **34/34 tests passing** (duration: 11.2s). Covers:
   1. Identity & collision prevention (`SAP.DE` vs US `SAP`, `VOW3.DE` vs `VOW`).
   2. Bounded discovery catalog queries.
   3. Calendar session state transitions (CET winter, CEST summer, Labour Day holiday, open US market hours, boundary seconds 17:35:00 vs 17:35:30).
@@ -394,16 +403,19 @@ flowchart TD
   9. 30-observation Cornish-Fisher sufficiency floor and unbridged session gaps.
   10. Corporate action integrity: 2:1 stock split (`SAP.DE`) raw vs adjusted return integrity, double-adjustment prevention, cash distribution vs accumulating NAV separation (`EXSA.DE`).
   11. SQLite persistence roundtrip.
+  12. Downstream trailing unverified bar pruning overnight and across weekends/holidays until next scheduled exchange trading session opens.
+  13. Authoritative backend publication guard across all protected routes (`analytics`, `tactical setups`, `volatility`, `ETF profile/sectors`, `regimes`) with hostile-input normalization, HTTP 403 Forbidden, and `Cache-Control: no-store` response headers.
 - **Combined Candidate Lineage & Verification (`candidate/pr334-pr337-combined`):**
-  - **Source Candidate Commit:** `f4296f49869306b0a39a9a61fbfc8cc67e0a9dfe` (incorporating provider finalization call-site enforcement `8b8b2bdf42b01daebda34aa73e3bf8e62247fb2d`)
-  - **Manifest-Binding Commit:** `05e1fc474a2fc5d3d4b65ddda05d761bc978500c`
-  - **Verified Execution SHA:** `d634c67a36f75db2f44c4fae99dc44cf0ae6d89b` (superseding run `46400532886` on `9eab4639d79024fd8eefd3489dee303da9dc33c8`)
-  - **Feature-Branch Preview:** Cloudflare Pages preview at commit `2810b8b8` (`https://ff8bd8f5.finance-xp8.pages.dev`)
-  - **Hosted CI Release Qualification Run [46423140789](https://github.com/daakara/finance/actions/runs/46423140789):** **`PASS (RELEASE QUALIFIED)`**.
+  - **Source Candidate Commit:** `db6091288ada6833fbef3cc3d41303ce26f62dad` (incorporating backend publication guard `api/publication_guard.py` and next-session finality enforcement `59075def59d3a778e1d528f8f2b7f75d315f3cb5`)
+  - **Manifest-Binding Commit:** `0dd864562fa5342a39a67448d3db092f6946002f` (117 manifest files bound)
+  - **Verified Execution SHA:** `f650269f104d41a54fae0d16be954fb3c64c78fe`
+  - **Receipt Commit:** `226e4f997db7fb1849a3734c0e6fc8a25c11f77e`
+  - **Feature-Branch Preview:** Cloudflare Pages preview at commit `59075def` (`https://feat-german-market-research.finance-xp8.pages.dev`) *(DO NOT EQUATE WITH COMBINED QUALIFIED CANDIDATE)*
+  - **Hosted CI Release Qualification Run [46513574519](https://github.com/daakara/finance/actions/runs/46513574519):** **`PASS (RELEASE QUALIFIED)`**.
   - Release Qualification Suite Controls Summary:
     - **RQ-01 (Candidate Identity & Lineage):** `PASS` (lineage to base anchor `2eccc64a` verified).
-    - **RQ-02 (Release Diff Integrity):** `PASS` (all 141 changed files match release manifest, 11/11 adversarial falsification controls passed, 12/12 Gate H attacks passed).
-    - **RQ-03 (Backend Regression Suite):** `PASS` (**390 passed**, 1 warning across 25 regression test modules).
+    - **RQ-02 (Release Diff Integrity):** `PASS` (all 144 changed files match release manifest, 11/11 adversarial falsification controls passed, 12/12 Gate H attacks passed).
+    - **RQ-03 (Backend Regression Suite):** `PASS` (**390 passed**, 1 warning across 25 regression test modules, including all 34 German pilot tests).
     - **RQ-SEC-EVIDENCE (SEC Evidence Integrity Suite):** `PASS` (**72 passed**).
     - **RQ-SEC-CANARY (NVDA Canary Executor Suite):** `PASS` (**150 passed**).
     - **RQ-04 (Frontend Regression & Parity):** `PASS` (Governor sizing engine: 17 passed; `tsc --noEmit` clean with 0 type errors; Spotlight: 6 passed; CDNS parity: 9 passed; SEC Form 4: 6 passed; Risk metrics: 8 passed; Radar operational truth & render: 10 passed; Radar category integrity: 5 passed; Pre-flight copy: 3 passed; Mobile chart truth: 8 passed).
@@ -425,7 +437,7 @@ In accordance with ARX Terminal governance, the five independent lifecycle state
 
 | Subsystem / Capability | Assessment | Implementation | Qualification | Deployment | Operational Activation |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **4-Listing Pilot Universe** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — RELEASE_QUALIFIED`** (31/31) | **`BLOCKED`** (Rights) | **`DISARMED / HELD`** (`HOLD_SCAN_001` ACTIVE) |
+| **4-Listing Pilot Universe** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — RELEASE_QUALIFIED`** (34/34) | **`BLOCKED`** (Rights) | **`DISARMED / HELD`** (`HOLD_SCAN_001` ACTIVE) |
 | **OpenFIGI & Subtype Mapping** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — RELEASE_QUALIFIED`** | **`BLOCKED`** (Rights) | **`DISARMED / HELD`** |
 | **XETR Calendar & Finalization** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — RELEASE_QUALIFIED`** | **`BLOCKED`** (Rights) | **`DISARMED / HELD`** |
 | **Cross-Currency FX Guard** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — RELEASE_QUALIFIED`** | **`BLOCKED`** (Rights) | **`DISARMED / HELD`** |
@@ -445,5 +457,5 @@ All work is governed under existing ownership in **Issue #230** (*Radar discover
 2. **AC-GER-02 (Calendar Accuracy & Session Close):** `get_daily_bar_session_state` uses `XETR` calendar with 17:35 CET close; completed bars are never pruned while US markets are open.
 3. **AC-GER-03 (FX Sizing Safety):** Position sizing for EUR assets on USD accounts fails closed to `UNAVAILABLE (FX_CONVERSION_UNSUPPORTED)` with 0 executable shares in absence of verified FX rate envelope.
 4. **AC-GER-04 (Epistemic Honesty):** Unsupported US-only metrics (SEC Form 4, FINRA short interest, US earnings dates) display explicit `UNAVAILABLE` state chips without breaking the UI.
-5. **AC-GER-05 (Zero Side Effects):** No changes to production databases, scheduler states, or SEC Form 4 pilot permissions. Production publication remains strictly `BLOCKED (DEUTSCHE_BOERSE_DATA_RIGHTS_UNRESOLVED)`.
+5. **AC-GER-05 (Zero Side Effects):** No changes to production databases, scheduler states, or SEC Form 4 pilot permissions. Production publication remains strictly `BLOCKED (MARKET_DATA_REDISTRIBUTION_RIGHTS_UNRESOLVED)`.
 6. **AC-GER-06 (Baseline Compatibility with PR #334):** Confirmed zero-conflict compatibility with deployed production backend revision `b5065863`.
