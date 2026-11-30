@@ -1,0 +1,9 @@
+{
+  "symbol": "GOOGL",
+  "targetUrl": "https://query1.finance.yahoo.com/v8/finance/chart/GOOGL?range=6mo&interval=1d&events=history&includeAdjustedClose=true",
+  "timestampUtc": "2026-11-30T21:27:42.618789+00:00",
+  "sha256": "4adf5a1604e794e9b6df9376b5b6f79005e050e08ed8af69822a8485dd92c910",
+  "byteLength": 14847,
+  "rawFilePath": "/Users/iDavid/Projects/finance-paper-trading-322/data/forward_pilot/staging_20261130/raw_responses/GOOGL_4adf5a1604e794e9.raw",
+  "receiptType": "SHA-256 integrity receipt"
+}

@@ -1,0 +1,140 @@
+{
+  "schemaVersion": "1.0",
+  "samplingMode": "SYSTEMATIC",
+  "sessionDate": "2026-11-30",
+  "engineSha": "05fb5a320501b7bdd32630bc3d18c3a719cef626",
+  "evaluations": {
+    "VOO": {
+      "decisionState": "VALID_SETUP",
+      "evaluationStatus": "RECORDED",
+      "sourceTimestampUtc": "2026-11-30T21:00:00+00:00",
+      "observedAtUtc": "2026-11-30T21:00:00+00:00",
+      "plan": {
+        "spot": 672.55,
+        "corridorMin": 668.7,
+        "corridorMax": 683.46,
+        "stopLoss": 635.57,
+        "takeProfit1": 755.41,
+        "confluenceScore": 30.0
+      },
+      "executionStatus": "IN_BUY_ZONE",
+      "setupPattern": "Stage 4 Correction / Base Building Required"
+    },
+    "QQQM": {
+      "decisionState": "VALID_SETUP",
+      "evaluationStatus": "RECORDED",
+      "sourceTimestampUtc": "2026-11-30T21:00:00+00:00",
+      "observedAtUtc": "2026-11-30T21:00:00+00:00",
+      "plan": {
+        "spot": 270.85,
+        "corridorMin": 268.73,
+        "corridorMax": 277.77,
+        "stopLoss": 251.26,
+        "takeProfit1": 313.3,
+        "confluenceScore": 7.5
+      },
+      "executionStatus": "IN_BUY_ZONE",
+      "setupPattern": "Stage 4 Correction / Base Building Required"
+    },
+    "IWM": {
+      "decisionState": "VALID_SETUP",
+      "evaluationStatus": "RECORDED",
+      "sourceTimestampUtc": "2026-11-30T21:00:00+00:00",
+      "observedAtUtc": "2026-11-30T21:00:00+00:00",
+      "plan": {
+        "spot": 273.4,
+        "corridorMin": 269.49,
+        "corridorMax": 275.27,
+        "stopLoss": 259.39,
+        "takeProfit1": 299.32,
+        "confluenceScore": 50.0
+      },
+      "executionStatus": "IN_BUY_ZONE",
+      "setupPattern": "Minervini VCP (Volatility Contraction Pattern)"
+    },
+    "XLE": {
+      "decisionState": "VALID_SETUP",
+      "evaluationStatus": "RECORDED",
+      "sourceTimestampUtc": "2026-11-30T21:00:00+00:00",
+      "observedAtUtc": "2026-11-30T21:00:00+00:00",
+      "plan": {
+        "spot": 62.22,
+        "corridorMin": 62.03,
+        "corridorMax": 63.39,
+        "stopLoss": 59.21,
+        "takeProfit1": 69.89,
+        "confluenceScore": 30.0
+      },
+      "executionStatus": "IN_BUY_ZONE",
+      "setupPattern": "Stage 4 Correction / Base Building Required"
+    },
+    "XLK": {
+      "decisionState": "INSUFFICIENT_DATA",
+      "evaluationStatus": "RECORDED",
+      "sourceTimestampUtc": "2026-11-30T21:00:00+00:00",
+      "observedAtUtc": "2026-11-30T21:00:00+00:00",
+      "plan": null,
+      "executionStatus": "WAITING_PULLBACK",
+      "reason": "Non-actionable execution status: WAITING_PULLBACK"
+    },
+    "AAPL": {
+      "decisionState": "VALID_SETUP",
+      "evaluationStatus": "RECORDED",
+      "sourceTimestampUtc": "2026-11-30T21:00:00+00:00",
+      "observedAtUtc": "2026-11-30T21:00:00+00:00",
+      "plan": {
+        "spot": 354.0,
+        "corridorMin": 343.83,
+        "corridorMax": 354.14,
+        "stopLoss": 333.52,
+        "takeProfit1": 391.89,
+        "confluenceScore": 21.2
+      },
+      "executionStatus": "IN_BUY_ZONE",
+      "setupPattern": "Minervini VCP (Volatility Contraction Pattern)"
+    },
+    "MSFT": {
+      "decisionState": "INSUFFICIENT_DATA",
+      "evaluationStatus": "RECORDED",
+      "sourceTimestampUtc": "2026-11-30T21:00:00+00:00",
+      "observedAtUtc": "2026-11-30T21:00:00+00:00",
+      "plan": null,
+      "executionStatus": "WAITING_PULLBACK",
+      "reason": "Non-actionable execution status: WAITING_PULLBACK"
+    },
+    "NVDA": {
+      "decisionState": "INSUFFICIENT_DATA",
+      "evaluationStatus": "RECORDED",
+      "sourceTimestampUtc": "2026-11-30T21:00:00+00:00",
+      "observedAtUtc": "2026-11-30T21:00:00+00:00",
+      "plan": null,
+      "executionStatus": "WAITING_PULLBACK",
+      "reason": "Non-actionable execution status: WAITING_PULLBACK"
+    },
+    "AMZN": {
+      "decisionState": "VALID_SETUP",
+      "evaluationStatus": "RECORDED",
+      "sourceTimestampUtc": "2026-11-30T21:00:00+00:00",
+      "observedAtUtc": "2026-11-30T21:00:00+00:00",
+      "plan": {
+        "spot": 258.74,
+        "corridorMin": 251.29,
+        "corridorMax": 261.48,
+        "stopLoss": 234.96,
+        "takeProfit1": 302.74,
+        "confluenceScore": 21.2
+      },
+      "executionStatus": "IN_BUY_ZONE",
+      "setupPattern": "Minervini VCP (Volatility Contraction Pattern)"
+    },
+    "GOOGL": {
+      "decisionState": "INSUFFICIENT_DATA",
+      "evaluationStatus": "RECORDED",
+      "sourceTimestampUtc": "2026-11-30T21:00:00+00:00",
+      "observedAtUtc": "2026-11-30T21:00:00+00:00",
+      "plan": null,
+      "executionStatus": "EXTENDED_ABOVE_BUY_ZONE",
+      "reason": "Non-actionable execution status: EXTENDED_ABOVE_BUY_ZONE"
+    }
+  }
+}

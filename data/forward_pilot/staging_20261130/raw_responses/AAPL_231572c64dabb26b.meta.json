@@ -1,0 +1,9 @@
+{
+  "symbol": "AAPL",
+  "targetUrl": "https://query1.finance.yahoo.com/v8/finance/chart/AAPL?range=6mo&interval=1d&events=history&includeAdjustedClose=true",
+  "timestampUtc": "2026-11-30T21:27:40.478964+00:00",
+  "sha256": "231572c64dabb26bba567f9d52c261d9c9683e04804b01f4fad999ac3766b50a",
+  "byteLength": 14789,
+  "rawFilePath": "/Users/iDavid/Projects/finance-paper-trading-322/data/forward_pilot/staging_20261130/raw_responses/AAPL_231572c64dabb26b.raw",
+  "receiptType": "SHA-256 integrity receipt"
+}

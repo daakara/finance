@@ -249,11 +249,25 @@ To ensure granular analytical visibility without silently mutating the cohort's 
   - `waiting_pullback_count`: Setups waiting for price to test pivot support (`WAITING_PULLBACK`).
   - `insufficient_data_count`: Total non-actionable decisions.
 
-### 4. Next Eligible Session Configuration (November 30, 2026)
-- **Session Date:** `2026-11-30` (Monday, regular XNYS trading session).
+### 4. November 30, 2026 Session Capture Note (Session Ordinal 2)
+For `COHORT_FORWARD_PILOT_005`'s second session (`2026-11-30`), the runner executed bounded acquisition and atomic forward capture within the authorized post-close window:
+1. **Source Cutoff Time (`sourceTimestampUtc` / `observedAtUtc`):** `2026-11-30T21:00:00+00:00` (16:00 EST NYSE regular close).
+2. **Invocation Time (`invocationTimeUtc`):** `2026-11-30T21:27:37.254957+00:00` (16:27 EST / 22:27 CET).
+3. **Completed Capture Time (`completedCaptureTimeUtc`):** `2026-11-30T21:27:42.968278+00:00` (16:27 EST / 22:27 CET).
+4. **Acquisition & Attempt Accounting:** Exactly 10 pre-transmission reserved requests consumed out of 12 budget (0 failures, 0 retries). All 10 raw response payloads retained with SHA-256 receipts in `data/forward_pilot/staging_20261130/raw_responses/`.
+5. **Decisions Committed (N=10):**
+   - 6 `VALID_SETUP` (`VOO`, `QQQM`, `IWM`, `XLE`, `AAPL`, `AMZN`)
+   - 4 `INSUFFICIENT_DATA` (`XLK` [outside corridor], `MSFT` [waiting pullback], `NVDA` [waiting pullback], `GOOGL` [waiting pullback])
+6. **Integrity Hashes:**
+   - Evaluation batch digest: `562d6c2a75d378970376b19ae32472f5a3cd36703564152054f65edb4bbb4862`
+   - Evaluator input digest: `86971f6d5f5b98c0ed92f7ef8184ac9910b9485dcb0d340b1f6fdb0370158c8e`
+   - Total stream records: 20 (Sessions 1 and 2 intact).
+
+### 5. Next Eligible Session Configuration (December 1, 2026)
+- **Session Date:** `2026-12-01` (Tuesday, regular XNYS trading session).
 - **Cohort Namespace:** `COHORT_FORWARD_PILOT_005`.
-- **Start Session:** `2026-11-27` (Session Ordinal 2 of 20).
-- **Earliest Window Open:** `2026-11-30T21:15:00+00:00` (16:15 EST / 22:15 CET).
-- **Latest Window Close:** `2026-12-01T02:30:00+00:00` (21:30 EST / 03:30 CET Dec 1).
+- **Start Session:** `2026-11-27` (Session Ordinal 3 of 20).
+- **Earliest Window Open:** `2026-12-01T21:15:00+00:00` (16:15 EST / 22:15 CET).
+- **Latest Window Close:** `2026-12-02T02:30:00+00:00` (21:30 EST / 03:30 CET Dec 2).
 - **Backfill Rule:** Backfilling missed sessions is strictly prohibited. Capture is valid only during the actual post-close window.
 

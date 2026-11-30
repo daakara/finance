@@ -1,0 +1,9 @@
+{
+  "symbol": "QQQM",
+  "targetUrl": "https://query1.finance.yahoo.com/v8/finance/chart/QQQM?range=6mo&interval=1d&events=history&includeAdjustedClose=true",
+  "timestampUtc": "2026-11-30T21:27:38.187951+00:00",
+  "sha256": "717599826fa41f4c2b0583cc61669854ee956e29ffaeb7f4d4e8ac7d6e930137",
+  "byteLength": 14884,
+  "rawFilePath": "/Users/iDavid/Projects/finance-paper-trading-322/data/forward_pilot/staging_20261130/raw_responses/QQQM_717599826fa41f4c.raw",
+  "receiptType": "SHA-256 integrity receipt"
+}
