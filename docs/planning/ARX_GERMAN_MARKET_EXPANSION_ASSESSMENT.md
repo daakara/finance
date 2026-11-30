@@ -6,9 +6,18 @@
 **Governing Issue Ownership:** [Issue #230](https://github.com/daakara/finance/issues/230) (*Radar discovery truth and coverage quality*), [Issue #166](https://github.com/daakara/finance/issues/166) (*Radar Full Production Activation Master Tracker*), Canonical Backlog Task `ARX-S4-RADAR-001`  
 **Parent Scoping Specification:** [docs/research/multi-asset-coverage/EXPANDED_COVERAGE_SCOPE.md](file:///Users/iDavid/Projects/finance-docs-german-expansion/docs/research/multi-asset-coverage/EXPANDED_COVERAGE_SCOPE.md) (`DEC-EXP-01`)  
 **Active Work Register:** [docs/planning/ARX_ACTIVE_WORK_REGISTER_2026_11_24.md](file:///Users/iDavid/Projects/finance-docs-german-expansion/docs/planning/ARX_ACTIVE_WORK_REGISTER_2026_11_24.md)  
-**Lifecycle Status:** `OFFLINE_TESTED — QUALIFICATION_PENDING`  
-**Implementation Source Revision:** [PR #337](https://github.com/daakara/finance/pull/337) at commit [`e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51`](https://github.com/daakara/finance/commit/e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51) (base candidate [`79f88f1ba11d2eaec9acbea3e0eb89efb082d208`](https://github.com/daakara/finance/commit/79f88f1ba11d2eaec9acbea3e0eb89efb082d208))  
-**Combined Candidate Revision:** [candidate/pr334-pr337-combined](https://github.com/daakara/finance/tree/candidate/pr334-pr337-combined) at commit [`07cd51e23da629e5a1b32bb3f9ff7fe209c1fa0b`](https://github.com/daakara/finance/commit/07cd51e23da629e5a1b32bb3f9ff7fe209c1fa0b) (release candidate binding [`3d8dbb64972433911c6fa74937e7e1f47a169218`](https://github.com/daakara/finance/commit/3d8dbb64972433911c6fa74937e7e1f47a169218))  
+**Lifecycle Status:** `OFFLINE_TESTED — RELEASE_QUALIFIED`  
+**Implementation Source Revision:** [PR #337](https://github.com/daakara/finance/pull/337) at commit [`2810b8b8`](https://github.com/daakara/finance/commit/2810b8b8) (frozen engine baseline restored to [`73fa5987`](https://github.com/daakara/finance/commit/73fa5987))  
+**Combined Candidate Revisions (Reconciled):**
+- **Current Qualified Release Candidate:** [candidate/pr334-pr337-combined](https://github.com/daakara/finance/tree/candidate/pr334-pr337-combined)
+  - **Source Candidate Commit:** [`b31ad1272b084ffbfc6ba1a83fc674c56522cd9d`](https://github.com/daakara/finance/commit/b31ad1272b084ffbfc6ba1a83fc674c56522cd9d)
+  - **Manifest-Binding Commit:** [`59a6622db6207ca30910562dc2d768460d1d27da`](https://github.com/daakara/finance/commit/59a6622db6207ca30910562dc2d768460d1d27da)
+  - **Verified Execution SHA:** [`9eab4639d79024fd8eefd3489dee303da9dc33c8`](https://github.com/daakara/finance/commit/9eab4639d79024fd8eefd3489dee303da9dc33c8)
+  - **Hosted Qualification Result:** [Run 46400532886](https://github.com/daakara/finance/actions/runs/46400532886) — **PASS (RELEASE QUALIFIED)**
+- **Historical Candidate Reconciliation (Run 46395920399):**
+  - **Source Candidate Commit:** [`3d8dbb64972433911c6fa74937e7e1f47a169218`](https://github.com/daakara/finance/commit/3d8dbb64972433911c6fa74937e7e1f47a169218)
+  - **Manifest-Binding Commit:** [`436cd4468f7051a80695123d6a7feef824fc3048`](https://github.com/daakara/finance/commit/436cd4468f7051a80695123d6a7feef824fc3048)
+  - **Execution SHA:** [`07cd51e2defb4b986472b5c7b1fa3f517af3445a`](https://github.com/daakara/finance/commit/07cd51e2defb4b986472b5c7b1fa3f517af3445a) (where `...3da629e5a1b32bb3f9ff7fe209c1fa0b` was a transient telemetry string mismatch)
 **Current Production Serving Anchors (Reconciled):**
 - **Cloudflare Pages:** Serving commit [`1e438b247b46a4b31686abc88a591a4126cdbab7`](https://github.com/daakara/finance/commit/1e438b247b46a4b31686abc88a591a4126cdbab7) (PR #335: Technical SEO metadata & Guided CTA fixes)
 - **Railway Web API:** Serving commit [`b5065863365d19d1317ef900d5147d10783eeedb`](https://github.com/daakara/finance/commit/b5065863365d19d1317ef900d5147d10783eeedb) (`07caa13d-fb10-46f7-8e2b-61a794e7e207`, PR #334: ARX-TERMINAL-42 framework-aware 404 security routing)  
@@ -314,42 +323,48 @@ flowchart TD
 - In `api/routes/analytics.py`, pass resolved `exchange="XETR"` to `validate_and_prune_daily_history`, preventing completed German bars from being pruned while US markets remain open.
 - Preserve 30-observation floor for Cornish-Fisher VaR on Xetra assets.
 
-#### Step 5: Analytical Gating, Hardened FX Envelope Audit & Seed Catalog Isolation (`IMPLEMENTED`)
-- In `confluence_engine.py`, cross-currency position sizing enforces an explicit audit on external FX quote envelopes: quote direction (`EUR/USD` direct or `USD/EUR` inverse via $1/r$ conversion), trusted adapter provenance (`TRUSTED_FX_ADAPTER_SOURCES`), freshness ($\le 24$ hours, non-future-dated), and mathematical finiteness.
+#### Step 5: Analytical Gating, Boundary FX Envelope Audit & Seed Catalog Isolation (`IMPLEMENTED`)
+- Cross-currency position sizing is audited and orchestrated at the API boundary (`api/routes/screener.py`), keeping `analyst_dashboard/analyzers/confluence_engine.py` restored byte-for-byte to its frozen baseline `73fa5987` (SHA-256: `544851fadf3e8c5e0ae3a4390cb7c94ef223c1d4aacf9e7c735ee1eda8404ce2`) to satisfy `FROZEN_ENGINE_MANIFEST_V2_5_3.json` without bypasses or weakening.
+- The API boundary enforces an explicit audit on external FX quote envelopes: quote direction (`EUR/USD` direct or `USD/EUR` inverse via $1/r$ conversion), trusted institutional adapter provenance (`TRUSTED_FX_ADAPTER_SOURCES`: ECB, FED, EODHD, Interactive Brokers, Refinitiv, Bloomberg), freshness ($\le 24$ hours, non-future-dated), and mathematical finiteness.
 - In absence of a verified envelope, returns `UNAVAILABLE (FX_CONVERSION_UNSUPPORTED)` with 0 executable shares.
 - With a verified envelope, calculates hypothetical sizing for research visualization, while holding `executableShares = 0` and `isExecutable = False` under `HOLD_EXEC_001`.
+- For same-currency trades (`currency == account_currency`), delegates directly to the frozen `ConfluenceEngine.calculate_position_size`.
 - In `normalization.py`, seeded catalog records default to `ClassificationStatus.UNVERIFIED` and `UNVERIFIED_REGISTRY_EVIDENCE` without independent OpenFIGI evidence.
 - Return explicit `UNAVAILABLE` status for US SEC Form 4 and FINRA ATS transparency.
 
 #### Step 6: Bounded Qualification Suite, Release CI Runner & Frontend Verification (`PASSED`)
-- **German Pilot Unit Test Suite (`tests/test_german_market_pilot.py`):** Expanded to **28/28 tests passing** (duration: 3.5s). Covers:
+- **German Pilot Unit Test Suite (`tests/test_german_market_pilot.py`):** Expanded to **30/30 tests passing** (duration: 10.7s). Covers:
   1. Identity & collision prevention (`SAP.DE` vs US `SAP`, `VOW3.DE` vs `VOW`).
   2. Bounded discovery catalog queries.
   3. Calendar session state transitions (CET winter, CEST summer, Labour Day holiday, open US market hours, boundary seconds 17:35:00 vs 17:35:30).
-  4. Explicit provider symbol mapping (`.DE` -> `.XETRA`) and optional unconfigured EODHD.
-  5. FX envelope safety audit: direct (`EUR/USD`) and inverse (`USD/EUR`) equivalence, untrusted source rejection, stale quote rejection, future-dated quote rejection, zero/negative rate rejection.
-  6. 30-observation Cornish-Fisher sufficiency floor and unbridged session gaps.
-  7. Corporate action integrity: 2:1 stock split (`SAP.DE`) raw vs adjusted return integrity, double-adjustment prevention, cash distribution vs accumulating NAV separation (`EXSA.DE`).
-  8. SQLite persistence roundtrip.
-- **Combined Candidate Verification (`candidate/pr334-pr337-combined` at `07cd51e23da629e5a1b32bb3f9ff7fe209c1fa0b`, release candidate binding `3d8dbb64972433911c6fa74937e7e1f47a169218`):**
-  - Combined German pilot + API key security routing tests: **38/38 passed**.
-  - Core regression test suite: **105/105 passed**.
-  - Frontend typecheck (`tsc --noEmit`): **0 errors**.
-  - Frontend currency tests (`germanPilotFrontendCurrency.test.ts`): **PASSED** (EUR `€`, EUR without `.DE`, USD `$`, and missing currency without false `$`).
-  - Frontend release qualification runner (`rq04_frontend_regression.py`): **17/17 passed** (including Mobile Chart and Preflight Truth with explicit verified USD prop passing).
-  - Release Qualification Suite:
-    - **RQ-01 (Candidate Identity & Ancestry):** `PASS` (lineage to base anchor `2eccc64a` verified).
-    - **RQ-02 (Release Diff Integrity):** `PASS` (all 142 changed files match release manifest, 11/11 adversarial falsification controls passed, 12/12 Gate H attacks passed).
-    - **RQ-04 (Frontend Regression):** `PASS` (17 tests passed, clean typecheck).
+  4. Daily-bar provider finalization semantics (distinguishing exchange uncrossing from downstream EOD settlement; conservative same-day exclusion).
+  5. Scheduled closures (weekends, German holidays) tested separately from missing expected exchange sessions without synthetic interpolation.
+  6. Explicit provider symbol mapping (`.DE` -> `.XETRA`) and optional unconfigured EODHD.
+  7. FX envelope safety audit: direct (`EUR/USD`) and inverse (`USD/EUR`) equivalence, untrusted source rejection, stale quote rejection, future-dated quote rejection, zero/negative rate rejection.
+  8. 30-observation Cornish-Fisher sufficiency floor and unbridged session gaps.
+  9. Corporate action integrity: 2:1 stock split (`SAP.DE`) raw vs adjusted return integrity, double-adjustment prevention, cash distribution vs accumulating NAV separation (`EXSA.DE`).
+  10. SQLite persistence roundtrip.
+- **Combined Candidate Verification (`candidate/pr334-pr337-combined`):**
+  - **Source Candidate Commit:** `b31ad1272b084ffbfc6ba1a83fc674c56522cd9d`
+  - **Manifest-Binding Commit:** `59a6622db6207ca30910562dc2d768460d1d27da`
+  - **Verified Execution SHA:** `9eab4639d79024fd8eefd3489dee303da9dc33c8`
+  - **Hosted CI Release Qualification Run [46400532886](https://github.com/daakara/finance/actions/runs/46400532886):** **`PASS (RELEASE QUALIFIED)`** in 3m53s.
+  - Release Qualification Suite Controls Summary:
+    - **RQ-01 (Candidate Identity & Lineage):** `PASS` (lineage to base anchor `2eccc64a` verified).
+    - **RQ-02 (Release Diff Integrity):** `PASS` (all 141 changed files match release manifest, 11/11 adversarial falsification controls passed, 12/12 Gate H attacks passed).
+    - **RQ-03 (Backend Regression):** `PASS` (30/30 backend regression tests passed).
+    - **RQ-SEC-EVIDENCE (SEC Evidence Integrity):** `PASS`.
+    - **RQ-SEC-CANARY (NVDA Canary Executor):** `PASS`.
+    - **RQ-04 (Frontend Regression):** `PASS` (17 tests passed, `tsc --noEmit` clean 0 errors).
     - **RQ-05 (Cross-Engine Invariants):** `PASS` (sizing floor, confluence truthfulness, risk copy).
     - **RQ-06 (Governance Invariants):** `PASS` (canonical backlog schema and multi-gate invariants verified).
     - **RQ-07 (Deployment Safety):** `PASS` (zero plaintext credentials in diff).
     - **RQ-08 (Artifact Provenance):** `PASS` (cryptographic tree and execution SHA binding verified).
     - **RQ-09 (Compatibility Suite):** `PASS` (all 4 deployment combinations C1..C4 + 13 adversarial scenarios verified).
+    - **RQ-10 (Configuration Integrity):** `PASS` (ratified production engine manifest `FROZEN_ENGINE_MANIFEST_V2_5_3.json` verified).
     - **RQ-11 (Rollback Readiness):** `PASS` (0-DDL verified, rollback targets bound).
     - **RQ-13 (Financial Evidence):** `PASS` (transaction codes, coverage caps, synthetic suppression).
-    - **RQ-10 (Configuration Integrity):** Fails closed on `confluence_engine: engine hash mismatch` under `FROZEN_ENGINE_MANIFEST_V2_5_3.json` (as expected pending future financial model governance ratification).
-    - **RQ-03 (Backend Regression):** Local macOS lacks SysV SHM allocation for ephemeral `pgserver` in `test_smart_money_two_issuer_trial.py`, evaluated via hosted GitHub Actions container.
+    - **RQ-12 (Final Qualification Aggregation):** `PASS (RELEASE QUALIFIED)`.
 
 ---
 
@@ -359,11 +374,11 @@ In accordance with ARX Terminal governance, the five independent lifecycle state
 
 | Subsystem / Capability | Assessment | Implementation | Qualification | Deployment | Operational Activation |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **4-Listing Pilot Universe** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — QUALIFICATION_PENDING`** (28/28) | **`BLOCKED`** (Rights) | **`HELD`** (`HOLD_SCAN_001`) |
-| **OpenFIGI & Subtype Mapping** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — QUALIFICATION_PENDING`** | **`BLOCKED`** (Rights) | **`HELD`** |
-| **XETR 17:35:30 CET Calendar** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — QUALIFICATION_PENDING`** | **`BLOCKED`** (Rights) | **`HELD`** |
-| **Cross-Currency FX Guard** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — QUALIFICATION_PENDING`** | **`BLOCKED`** (Rights) | **`HELD`** |
-| **Frontend Currency (`€`)** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — QUALIFICATION_PENDING`** | **`BLOCKED`** (Rights) | **`HELD`** |
+| **4-Listing Pilot Universe** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — RELEASE_QUALIFIED`** (30/30) | **`BLOCKED`** (Rights) | **`HELD`** (`HOLD_SCAN_001`) |
+| **OpenFIGI & Subtype Mapping** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — RELEASE_QUALIFIED`** | **`BLOCKED`** (Rights) | **`HELD`** |
+| **XETR 17:35:30 CET Calendar** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — RELEASE_QUALIFIED`** | **`BLOCKED`** (Rights) | **`HELD`** |
+| **Cross-Currency FX Guard** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — RELEASE_QUALIFIED`** | **`BLOCKED`** (Rights) | **`HELD`** |
+| **Frontend Currency (`€`)** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — RELEASE_QUALIFIED`** | **`BLOCKED`** (Rights) | **`HELD`** |
 | **Production Publication** | **`COMPLETED`** | `DEFERRED` | `DEFERRED` | **`BLOCKED`** (Rights) | **`HELD`** |
 | **DAX 40 + 10 ETFs Expansion** | **`ASSESSED`** | `DEFERRED` | `DEFERRED` | `DEFERRED` | **`HELD`** |
 | **BaFin MAR 19 Ingestion** | **`OUT_OF_SCOPE`** | `EXCLUDED` | `EXCLUDED` | `EXCLUDED` | **`HELD`** (`HOLD_SEC_001`) |
