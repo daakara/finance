@@ -1,0 +1,9 @@
+{
+  "symbol": "AMZN",
+  "targetUrl": "https://query1.finance.yahoo.com/v8/finance/chart/AMZN?range=6mo&interval=1d&events=history&includeAdjustedClose=true",
+  "timestampUtc": "2026-11-30T21:27:42.086735+00:00",
+  "sha256": "678770e7484cc484dfd9a231cc870ee79dca6c41a85a0d5fdb516129841637c6",
+  "byteLength": 14919,
+  "rawFilePath": "/Users/iDavid/Projects/finance-paper-trading-322/data/forward_pilot/staging_20261130/raw_responses/AMZN_678770e7484cc484.raw",
+  "receiptType": "SHA-256 integrity receipt"
+}

@@ -1,0 +1,9 @@
+{
+  "symbol": "XLE",
+  "targetUrl": "https://query1.finance.yahoo.com/v8/finance/chart/XLE?range=6mo&interval=1d&events=history&includeAdjustedClose=true",
+  "timestampUtc": "2026-11-30T21:27:39.344768+00:00",
+  "sha256": "0b045956c36ad73212c9aadff0d4ca32a92ee276d491f55b9c42f49819e7c7eb",
+  "byteLength": 14852,
+  "rawFilePath": "/Users/iDavid/Projects/finance-paper-trading-322/data/forward_pilot/staging_20261130/raw_responses/XLE_0b045956c36ad732.raw",
+  "receiptType": "SHA-256 integrity receipt"
+}

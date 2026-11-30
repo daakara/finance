@@ -1,0 +1,9 @@
+{
+  "symbol": "NVDA",
+  "targetUrl": "https://query1.finance.yahoo.com/v8/finance/chart/NVDA?range=6mo&interval=1d&events=history&includeAdjustedClose=true",
+  "timestampUtc": "2026-11-30T21:27:41.565830+00:00",
+  "sha256": "30520a60c206061cd497e120f45170e7e48eb212345c2ff72c0260d25dff6107",
+  "byteLength": 15221,
+  "rawFilePath": "/Users/iDavid/Projects/finance-paper-trading-322/data/forward_pilot/staging_20261130/raw_responses/NVDA_30520a60c206061c.raw",
+  "receiptType": "SHA-256 integrity receipt"
+}

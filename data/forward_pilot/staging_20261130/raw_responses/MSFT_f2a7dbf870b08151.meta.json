@@ -1,0 +1,9 @@
+{
+  "symbol": "MSFT",
+  "targetUrl": "https://query1.finance.yahoo.com/v8/finance/chart/MSFT?range=6mo&interval=1d&events=history&includeAdjustedClose=true",
+  "timestampUtc": "2026-11-30T21:27:41.038384+00:00",
+  "sha256": "f2a7dbf870b0815133d502c38e8b5ec49e890c80e640a288b3e1e96440c8916e",
+  "byteLength": 14785,
+  "rawFilePath": "/Users/iDavid/Projects/finance-paper-trading-322/data/forward_pilot/staging_20261130/raw_responses/MSFT_f2a7dbf870b08151.raw",
+  "receiptType": "SHA-256 integrity receipt"
+}
