@@ -329,12 +329,26 @@ class SecurityMasterNormalizationEngine:
             classification_status=classification_status,
         )
 
-        # 9. Stable Identifiers
+        # 9. Resolved Currency & Stable Identifiers
+        # Derive currency strictly from authoritative evidence:
+        # 1. Alpaca asset directory provides US equities -> USD
+        # 2. OpenFIGI provides currency attribute if available
+        # 3. Known US operating venue MICs -> USD
+        # 4. Otherwise None (do not silently default unknown currency to USD)
+        resolved_currency = None
+        if alpaca_evidence and alpaca_evidence.success:
+            resolved_currency = "USD"
+        elif openfigi_evidence and getattr(openfigi_evidence, "currency", None):
+            resolved_currency = str(openfigi_evidence.currency).upper().strip()
+        elif primary_exchange in ("XNYS", "XNAS", "BATS", "ARCA", "IEXG"):
+            resolved_currency = "USD"
+
         stable_ids = {
-            "currency": "USD",
             "exchange_timezone": "UTC" if broad_class == AssetClass.CRYPTO else "America/New_York",
             "country_of_listing": "US" if broad_class != AssetClass.CRYPTO else None,
         }
+        if resolved_currency:
+            stable_ids["currency"] = resolved_currency
         if primary_exchange and primary_exchange != "UNKNOWN":
             stable_ids["mic"] = primary_exchange
         if alpaca_evidence and alpaca_evidence.provider_asset_id:
@@ -372,7 +386,7 @@ class SecurityMasterNormalizationEngine:
             classification_timestamp=now_iso,
             stable_identifiers=stable_ids,
             mic=primary_exchange if primary_exchange != "UNKNOWN" else None,
-            currency="USD",
+            currency=resolved_currency,
             exchange_timezone="UTC" if broad_class == AssetClass.CRYPTO else "America/New_York",
             country_of_listing="US" if broad_class != AssetClass.CRYPTO else None,
         )

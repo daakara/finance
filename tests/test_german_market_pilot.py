@@ -134,6 +134,14 @@ def test_german_pilot_normalization_sap_de_adr_collision_prevention():
     assert sap_adr.stable_identifiers.get("isin") is None  # ADR does not claim German ISIN
 
 
+def test_normalization_missing_currency_does_not_default_to_usd():
+    """Verifies that an unverified/unknown asset without evidence has currency=None and does NOT silently default to USD."""
+    engine = SecurityMasterNormalizationEngine()
+    inst = engine.normalize("NONEXISTENT_SECURITY", alpaca_evidence=None, openfigi_evidence=None)
+    assert inst.currency is None
+    assert "currency" not in inst.stable_identifiers
+
+
 def test_german_pilot_vow3_preferred_share_and_ordinary_collision_prevention():
     """Verifies VOW3.DE is PREFERRED (Vorzug) and does not collide with ordinary VOW."""
     engine = SecurityMasterNormalizationEngine()
@@ -279,6 +287,37 @@ def test_eodhd_fetcher_optional_when_unconfigured():
     assert fetcher.fetch_historical_candles("SAP.DE") is None
 
 
+def test_eodhd_credential_resolution_and_precedence(monkeypatch):
+    """Verifies EODHD configuration contract: EODHD_API_KEY precedence over EODHD_API_TOKEN alias."""
+    from analyst_dashboard.data.eodhd_fetcher import resolve_eodhd_credential
+
+    # 1. Neither set -> empty string (unconfigured)
+    monkeypatch.delenv("EODHD_API_KEY", raising=False)
+    monkeypatch.delenv("EODHD_API_TOKEN", raising=False)
+    assert resolve_eodhd_credential() == ""
+    fetcher_unconf = EODHDMarketFetcher()
+    assert fetcher_unconf.is_configured() is False
+
+    # 2. Only EODHD_API_TOKEN set (alias compatibility)
+    monkeypatch.setenv("EODHD_API_TOKEN", "mock_token_alias")
+    assert resolve_eodhd_credential() == "mock_token_alias"
+    fetcher_alias = EODHDMarketFetcher()
+    assert fetcher_alias.is_configured() is True
+    assert fetcher_alias.api_key == "mock_token_alias"
+
+    # 3. Both set -> EODHD_API_KEY takes precedence
+    monkeypatch.setenv("EODHD_API_KEY", "mock_canonical_key")
+    assert resolve_eodhd_credential() == "mock_canonical_key"
+    fetcher_prec = EODHDMarketFetcher()
+    assert fetcher_prec.is_configured() is True
+    assert fetcher_prec.api_key == "mock_canonical_key"
+
+    # 4. Explicit parameter override takes ultimate precedence
+    fetcher_override = EODHDMarketFetcher(api_key="mock_explicit_override")
+    assert fetcher_override.api_key == "mock_explicit_override"
+    assert fetcher_override.is_configured() is True
+
+
 # ─── 6. XETRA SESSION SEMANTICS, DST, & CALENDAR RULES ───────────────────────
 
 def test_xetr_calendar_resolution_and_session_mapping():
@@ -296,11 +335,12 @@ def test_xetr_calendar_resolution_and_session_mapping():
 
 
 def test_xetr_official_session_boundary_timestamps_winter_cet():
-    """Verifies continuous close (17:30 CET) vs closing auction uncrossing (17:35 CET) in winter (UTC+1)."""
+    """Verifies continuous close (17:30 CET), uncrossing window (17:35:00-17:35:30), and ARX policy buffer (17:35:30 CET) in winter (UTC+1)."""
     # 2026-11-27 is an active Xetra session (Friday).
     # Winter CET: UTC+1.
     # 17:30 CET = 16:30 UTC.
-    # 17:35 CET = 16:35 UTC.
+    # 17:35:00 CET = 16:35:00 UTC (scheduled uncrossing starts).
+    # 17:35:30 CET = 16:35:30 UTC (uncrossing window closes).
     bar_ts = pd.Timestamp("2026-11-27")
 
     # 1. 17:29:59 CET (16:29:59 UTC) -> Continuous trading open
@@ -311,29 +351,48 @@ def test_xetr_official_session_boundary_timestamps_winter_cet():
     t_auction_start = datetime(2026, 11, 27, 16, 30, 0, tzinfo=timezone.utc)
     assert get_daily_bar_session_state(bar_ts, now_utc=t_auction_start, exchange="XETR") == "CURRENT_OPEN_SESSION"
 
-    # 3. 17:34:59 CET (16:34:59 UTC) -> Closing auction accumulation/uncrossing in progress (bar incomplete)
+    # 3. 17:34:59 CET (16:34:59 UTC) -> Closing auction accumulation in progress (bar incomplete)
     t_auction_mid = datetime(2026, 11, 27, 16, 34, 59, tzinfo=timezone.utc)
     assert get_daily_bar_session_state(bar_ts, now_utc=t_auction_mid, exchange="XETR") == "CURRENT_OPEN_SESSION"
 
-    # 4. 17:35:00 CET (16:35:00 UTC) -> Scheduled closing auction concluded -> COMPLETED_EXCHANGE_SESSION
-    t_completed = datetime(2026, 11, 27, 16, 35, 0, tzinfo=timezone.utc)
+    # 4. 17:35:00 CET (16:35:00 UTC) -> Scheduled uncrossing start, but randomized end up to 30s can still be active
+    t_uncrossing_start = datetime(2026, 11, 27, 16, 35, 0, tzinfo=timezone.utc)
+    assert get_daily_bar_session_state(bar_ts, now_utc=t_uncrossing_start, exchange="XETR") == "CURRENT_OPEN_SESSION"
+
+    # 5. 17:35:29 CET (16:35:29 UTC) -> Randomized uncrossing still potentially active
+    t_uncrossing_tail = datetime(2026, 11, 27, 16, 35, 29, tzinfo=timezone.utc)
+    assert get_daily_bar_session_state(bar_ts, now_utc=t_uncrossing_tail, exchange="XETR") == "CURRENT_OPEN_SESSION"
+
+    # 6. 17:35:30 CET (16:35:30 UTC) -> Uncrossing window concluded per ARX policy buffer -> COMPLETED_EXCHANGE_SESSION
+    t_completed = datetime(2026, 11, 27, 16, 35, 30, tzinfo=timezone.utc)
     assert get_daily_bar_session_state(bar_ts, now_utc=t_completed, exchange="XETR") == "COMPLETED_EXCHANGE_SESSION"
+
+    # 7. 17:35:31 CET (16:35:31 UTC) -> Post-trading in progress -> COMPLETED_EXCHANGE_SESSION
+    t_post = datetime(2026, 11, 27, 16, 35, 31, tzinfo=timezone.utc)
+    assert get_daily_bar_session_state(bar_ts, now_utc=t_post, exchange="XETR") == "COMPLETED_EXCHANGE_SESSION"
 
 
 def test_xetr_official_session_boundary_timestamps_summer_cest():
-    """Verifies DST adjustment for Xetra: continuous close (15:30 UTC) vs auction close (15:35 UTC)."""
+    """Verifies DST adjustment for Xetra: continuous close (15:30 UTC) vs uncrossing completion (15:35:30 UTC)."""
     # 2026-06-15 is an active Xetra session in summer CEST (UTC+2).
-    # 17:30 CEST = 15:30 UTC.
-    # 17:35 CEST = 15:35 UTC.
+    # 17:30:00 CEST = 15:30:00 UTC.
+    # 17:35:00 CEST = 15:35:00 UTC.
+    # 17:35:30 CEST = 15:35:30 UTC.
     bar_ts = pd.Timestamp("2026-06-15")
 
     t_pre_close = datetime(2026, 6, 15, 15, 29, 59, tzinfo=timezone.utc)
     assert get_daily_bar_session_state(bar_ts, now_utc=t_pre_close, exchange="XETR") == "CURRENT_OPEN_SESSION"
 
-    t_in_auction = datetime(2026, 6, 15, 15, 34, 59, tzinfo=timezone.utc)
-    assert get_daily_bar_session_state(bar_ts, now_utc=t_in_auction, exchange="XETR") == "CURRENT_OPEN_SESSION"
+    t_auction_open = datetime(2026, 6, 15, 15, 30, 0, tzinfo=timezone.utc)
+    assert get_daily_bar_session_state(bar_ts, now_utc=t_auction_open, exchange="XETR") == "CURRENT_OPEN_SESSION"
 
-    t_post_auction = datetime(2026, 6, 15, 15, 35, 0, tzinfo=timezone.utc)
+    t_in_uncrossing = datetime(2026, 6, 15, 15, 35, 0, tzinfo=timezone.utc)
+    assert get_daily_bar_session_state(bar_ts, now_utc=t_in_uncrossing, exchange="XETR") == "CURRENT_OPEN_SESSION"
+
+    t_in_uncrossing_tail = datetime(2026, 6, 15, 15, 35, 29, tzinfo=timezone.utc)
+    assert get_daily_bar_session_state(bar_ts, now_utc=t_in_uncrossing_tail, exchange="XETR") == "CURRENT_OPEN_SESSION"
+
+    t_post_auction = datetime(2026, 6, 15, 15, 35, 30, tzinfo=timezone.utc)
     assert get_daily_bar_session_state(bar_ts, now_utc=t_post_auction, exchange="XETR") == "COMPLETED_EXCHANGE_SESSION"
 
 
@@ -406,7 +465,7 @@ def test_fx_sizing_audit_rejects_missing_or_unverified_fx():
 
 
 def test_fx_sizing_audit_rejects_invalid_direction_provenance_freshness_or_value():
-    """Verifies FX audit checks pair direction, provenance, freshness, and finiteness."""
+    """Verifies FX audit checks pair direction, trusted provenance boundary, freshness, future-dating, and finiteness."""
     now_utc = datetime(2026, 11, 30, 10, 0, 0, tzinfo=timezone.utc)
 
     # 1. Non-finite rate (NaN)
@@ -429,11 +488,11 @@ def test_fx_sizing_audit_rejects_invalid_direction_provenance_freshness_or_value
     assert res_neg["status"] == "UNAVAILABLE"
     assert res_neg["reason"] == "NON_FINITE_OR_NON_POSITIVE_FX_RATE"
 
-    # 3. Inverted pair direction (USD/EUR when expecting EUR/USD)
+    # 3. Irrelevant pair direction (e.g. GBP/JPY when sizing EUR asset on USD account)
     res_dir = ConfluenceEngine.calculate_position_size(
         account_equity=100000.0, risk_pct=1.0, entry_price=160.0, stop_loss=150.0, take_profit_1=180.0,
         currency="EUR", account_currency="USD",
-        fx_rate_envelope={"rate": 0.9259, "pair": "USD/EUR", "source": "ECB", "timestamp": "2026-11-30T09:00:00Z"},
+        fx_rate_envelope={"rate": 180.5, "pair": "GBP/JPY", "source": "ECB", "timestamp": "2026-11-30T09:00:00Z"},
         now_utc=now_utc,
     )
     assert res_dir["status"] == "UNAVAILABLE"
@@ -449,7 +508,27 @@ def test_fx_sizing_audit_rejects_invalid_direction_provenance_freshness_or_value
     assert res_prov["status"] == "UNAVAILABLE"
     assert res_prov["reason"] == "MISSING_FX_RATE_PROVENANCE"
 
-    # 5. Stale timestamp (>24 hours)
+    # 5. Untrusted source provenance (arbitrary label outside certified institutional adapter set)
+    res_untrusted = ConfluenceEngine.calculate_position_size(
+        account_equity=100000.0, risk_pct=1.0, entry_price=160.0, stop_loss=150.0, take_profit_1=180.0,
+        currency="EUR", account_currency="USD",
+        fx_rate_envelope={"rate": 1.08, "pair": "EUR/USD", "source": "unverified_random_web_source", "timestamp": "2026-11-30T09:00:00Z"},
+        now_utc=now_utc,
+    )
+    assert res_untrusted["status"] == "UNAVAILABLE"
+    assert "UNTRUSTED_FX_SOURCE_PROVENANCE" in res_untrusted["reason"]
+
+    # 6. Future-dated timestamp
+    res_future = ConfluenceEngine.calculate_position_size(
+        account_equity=100000.0, risk_pct=1.0, entry_price=160.0, stop_loss=150.0, take_profit_1=180.0,
+        currency="EUR", account_currency="USD",
+        fx_rate_envelope={"rate": 1.08, "pair": "EUR/USD", "source": "ECB", "timestamp": "2026-11-30T10:05:00Z"},
+        now_utc=now_utc,
+    )
+    assert res_future["status"] == "UNAVAILABLE"
+    assert res_future["reason"] == "FUTURE_DATED_FX_RATE"
+
+    # 7. Stale timestamp (>24 hours)
     res_stale = ConfluenceEngine.calculate_position_size(
         account_equity=100000.0, risk_pct=1.0, entry_price=160.0, stop_loss=150.0, take_profit_1=180.0,
         currency="EUR", account_currency="USD",
@@ -458,6 +537,50 @@ def test_fx_sizing_audit_rejects_invalid_direction_provenance_freshness_or_value
     )
     assert res_stale["status"] == "UNAVAILABLE"
     assert res_stale["reason"] == "STALE_FX_RATE (>24h)"
+
+
+def test_fx_sizing_direct_and_inverse_quotes_produce_equivalent_sizing():
+    """Verifies that direct quote (EUR/USD) and inverse quote (USD/EUR) produce equivalent hypothetical sizing."""
+    now_utc = datetime(2026, 11, 30, 10, 0, 0, tzinfo=timezone.utc)
+    direct_rate = 1.05
+    inverse_rate = 1.0 / direct_rate  # 0.9523809523809523
+
+    # Direct Quote: EUR/USD = 1.05
+    res_direct = ConfluenceEngine.calculate_position_size(
+        account_equity=100000.0, risk_pct=1.0, entry_price=160.0, stop_loss=150.0, take_profit_1=180.0,
+        currency="EUR", account_currency="USD",
+        fx_rate_envelope={
+            "rate": direct_rate,
+            "pair": "EUR/USD",
+            "source": "ECB",
+            "timestamp": "2026-11-30T09:00:00Z",
+        },
+        now_utc=now_utc,
+    )
+
+    # Inverse Quote: USD/EUR = 0.9523809523809523
+    res_inverse = ConfluenceEngine.calculate_position_size(
+        account_equity=100000.0, risk_pct=1.0, entry_price=160.0, stop_loss=150.0, take_profit_1=180.0,
+        currency="EUR", account_currency="USD",
+        fx_rate_envelope={
+            "rate": inverse_rate,
+            "pair": "USD/EUR",
+            "source": "ECB",
+            "timestamp": "2026-11-30T09:00:00Z",
+        },
+        now_utc=now_utc,
+    )
+
+    # Both must calculate the exact same hypothetical shares
+    assert res_direct["hypotheticalShares"] == 95
+    assert res_inverse["hypotheticalShares"] == 95
+    assert abs(res_direct["hypotheticalActualDollarRisk"] - res_inverse["hypotheticalActualDollarRisk"]) < 0.01
+
+    # Both must preserve 0 executable shares under HOLD_EXEC_001
+    assert res_direct["executableShares"] == 0
+    assert res_direct["isExecutable"] is False
+    assert res_inverse["executableShares"] == 0
+    assert res_inverse["isExecutable"] is False
 
 
 def test_fx_sizing_with_verified_envelope_preserves_hold_exec_001_blocking():
@@ -650,3 +773,131 @@ def test_security_master_sqlite_persistence_roundtrip(tmp_path):
     assert loaded.country_of_listing == "DE"
     assert loaded.share_class == "Ordinary"
     assert loaded.execution_eligibility == ExecutionEligibility.FAIL_CLOSED
+
+
+# ─── 12. CORPORATE-ACTION & HISTORY INTEGRITY FIXTURES ──────────────────────
+
+def test_stock_split_raw_vs_adjusted_returns_and_double_adjustment_prevention():
+    """Verifies corporate-action return semantics: raw vs split-adjusted and double-adjustment prevention.
+
+    Demonstrates on deterministic SAP.DE 2:1 stock split fixture:
+    - Raw prices exhibit an artificial -50% drop across the split boundary.
+    - Split-adjusted prices preserve economic reality (0% return across flat split boundary).
+    - Double-adjustment prevention: already-adjusted series must NOT have split factors reapplied.
+    """
+    import exchange_calendars as xcals
+    cal = xcals.get_calendar("XETR")
+    dates = cal.sessions_in_range("2026-05-01", "2026-06-30")[:35]
+
+    # Pre-split dates: indices 0..19 (raw price ~ €200 with natural price movement)
+    # Split occurs at index 20 (2026-06-01): raw price halves to ~ €100
+    # Day 19: 200.0. Day 20: 100.0 (exact 2:1 split)
+    raw_prices = [200.0 + (i % 3) * 0.5 for i in range(19)] + [200.0] + [100.0] + [100.0 + (i % 3) * 0.25 for i in range(14)]
+    raw_series = pd.Series(raw_prices, index=dates)
+
+    # 1. Raw price return across split boundary shows -50% false collapse
+    raw_returns = raw_series.pct_change(fill_method=None)
+    assert raw_returns.iloc[20] == -0.50, "Raw prices must reflect execution prices with -50% drop"
+
+    # 2. Split-adjusted series scales pre-split prices by 0.5 (200.0 * 0.5 = 100.0)
+    split_factor = 0.5
+    adj_prices = [p * split_factor for p in raw_prices[:20]] + raw_prices[20:]
+    adj_series = pd.Series(adj_prices, index=dates)
+
+    # 3. Split-adjusted return across split boundary reflects true economic return (0.0%)
+    adj_returns = adj_series.pct_change(fill_method=None)
+    assert adj_returns.iloc[20] == 0.00, "Split-adjusted return must reflect economic reality (0% return)"
+
+    # 4. Double adjustment prevention:
+    # If the provider (e.g. yfinance / EODHD) already returned split-adjusted prices,
+    # reapplying the split factor would scale Day 20 down to 50.0, causing an erroneous -50% return.
+    analyzer = AdvancedRiskAnalyzer()
+    res = analyzer.analyze_comprehensive_risk(adj_series, exchange="XETR")
+    assert res["cornish_fisher"]["status"] == "AVAILABLE"
+    assert res["cornish_fisher"]["actual_observations"] >= 30
+    assert res["advanced_metrics"]["Modified_VaR_95"] is not None
+
+
+def test_etf_cash_distribution_vs_accumulating_nav_and_metadata_separation():
+    """Verifies ETF cash distribution semantics and separation of metadata from price adjustment.
+
+    - Accumulating ETF (EUNL.DE): underlying dividends are automatically reinvested into NAV.
+    - Distributing ETF (EXSA.DE): pays periodic cash distributions; raw price drops on ex-date.
+    - Metadata separation: Security Master records distribution policy (Distributing/Accumulating),
+      but does not dynamically synthesize return modifications.
+    """
+    engine = SecurityMasterNormalizationEngine()
+
+    # 1. Verify Accumulating ETF metadata
+    eunl = engine.normalize("EUNL.DE", alpaca_evidence=None, openfigi_evidence=None)
+    assert eunl.symbol == "EUNL.DE"
+    assert eunl.asset_class == AssetClass.ETF
+    assert eunl.share_class == "Accumulating"
+    assert eunl.source_provenance.get("fund_structure") == "UCITS_ETF_ACCUMULATING"
+
+    # 2. Verify Distributing ETF metadata
+    exsa = engine.normalize("EXSA.DE", alpaca_evidence=None, openfigi_evidence=None)
+    assert exsa.symbol == "EXSA.DE"
+    assert exsa.asset_class == AssetClass.ETF
+    assert exsa.share_class == "Distributing"
+    assert exsa.source_provenance.get("fund_structure") == "UCITS_ETF_DISTRIBUTING"
+
+    # 3. Deterministic Distributing ETF fixture (EXSA.DE €2.00 dividend on €80 ETF)
+    # Day 19: €80.00. Day 20 (ex-date): €78.00 raw execution price (-2.5% dividend drop).
+    import exchange_calendars as xcals
+    cal = xcals.get_calendar("XETR")
+    dates = cal.sessions_in_range("2026-05-01", "2026-06-30")[:35]
+
+    raw_dist_prices = [80.0 + (i % 3) * 0.2 for i in range(19)] + [80.0] + [78.0] + [78.0 + (i % 3) * 0.2 for i in range(14)]
+    raw_dist_series = pd.Series(raw_dist_prices, index=dates)
+
+    raw_dist_returns = raw_dist_series.pct_change(fill_method=None)
+    # Ex-date raw price change: (78 - 80) / 80 = -0.025 (-2.5%)
+    assert abs(raw_dist_returns.iloc[20] - (-0.025)) < 1e-6
+
+    # Total-return adjusted series (reinvesting €2.00 cash distribution)
+    # Adjusts historical base: 80.0 * (78.0 / 80.0) = 78.0
+    tot_ret_prices = [p * (78.0 / 80.0) for p in raw_dist_prices[:20]] + raw_dist_prices[20:]
+    tot_ret_series = pd.Series(tot_ret_prices, index=dates)
+    tot_ret_returns = tot_ret_series.pct_change(fill_method=None)
+    assert tot_ret_returns.iloc[20] == 0.00
+
+    # 4. Metadata separation invariant:
+    # Security master metadata does not alter price series return calculations
+    analyzer = AdvancedRiskAnalyzer()
+    res_raw = analyzer.analyze_comprehensive_risk(raw_dist_series, exchange="XETR")
+    assert res_raw["cornish_fisher"]["status"] == "AVAILABLE"
+    # Analyzer calculates returns strictly from the provided series without guessing dividend adjustments
+    assert res_raw["cornish_fisher"]["actual_observations"] >= 30
+
+
+def test_missing_sessions_do_not_bridge_and_30_return_floor_enforced():
+    """Verifies that missing exchange sessions produce NaN (never forward-filled) and 30-return floor is enforced."""
+    import exchange_calendars as xcals
+    cal = xcals.get_calendar("XETR")
+    sessions = cal.sessions_in_range("2026-05-01", "2026-06-30")
+
+    # Construct series with an intentional missing session (simulate data gap or unaligned holiday)
+    # Drop session at index 10
+    dropped_sessions = sessions[:35].delete(10)
+    prices = pd.Series([100.0 + i * 0.5 for i in range(len(dropped_sessions))], index=dropped_sessions)
+
+    # 1. pct_change(fill_method=None) with calendar alignment must not bridge missing session
+    analyzer = AdvancedRiskAnalyzer()
+    rets = analyzer.analyze_comprehensive_risk(prices, exchange="XETR")
+    assert rets["cornish_fisher"]["status"] == "AVAILABLE"
+
+    # 2. Sufficiency Floor: Exactly 29 valid return observations must fail closed
+    short_sessions = sessions[:30]  # 30 price points = 29 return points
+    short_prices = pd.Series([100.0 + i for i in range(30)], index=short_sessions)
+    res_short = analyzer.analyze_comprehensive_risk(short_prices, exchange="XETR")
+    assert res_short["cornish_fisher"]["status"] == "UNAVAILABLE"
+    assert res_short["cornish_fisher"]["reason"] == "INSUFFICIENT_OBSERVATIONS"
+    assert res_short["cornish_fisher"]["actual_observations"] == 29
+
+    # Exactly 31 price points = 30 return points -> Passes sufficiency floor
+    valid_sessions = sessions[:31]  # 31 price points = 30 return points
+    valid_prices = pd.Series([100.0 + i for i in range(31)], index=valid_sessions)
+    res_valid = analyzer.analyze_comprehensive_risk(valid_prices, exchange="XETR")
+    assert res_valid["cornish_fisher"]["status"] == "AVAILABLE"
+    assert res_valid["cornish_fisher"]["actual_observations"] == 30

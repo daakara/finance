@@ -8,7 +8,25 @@ from typing import Optional, Dict, Any
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_EODHD_KEY = os.getenv("EODHD_API_KEY", "")
+def resolve_eodhd_credential() -> str:
+    """Resolves EODHD API credential from the environment using documented precedence.
+
+    Documented Configuration Contract:
+    1. EODHD_API_KEY (canonical repository configuration, per .env.example and render.yaml)
+    2. EODHD_API_TOKEN (supported alias matching official EODHD API query parameter nomenclature)
+
+    If both are set, EODHD_API_KEY takes precedence.
+    """
+    key = os.getenv("EODHD_API_KEY")
+    if key and key.strip():
+        return key.strip()
+    token = os.getenv("EODHD_API_TOKEN")
+    if token and token.strip():
+        return token.strip()
+    return ""
+
+
+DEFAULT_EODHD_KEY = resolve_eodhd_credential()
 
 
 # Authoritative per-provider symbol mapping for German research pilot listings
@@ -68,7 +86,7 @@ class EODHDMarketFetcher:
     BASE_URL = "https://eodhd.com/api"
 
     def __init__(self, api_key: Optional[str] = None):
-        self.api_key = api_key or DEFAULT_EODHD_KEY
+        self.api_key = (api_key if api_key is not None else resolve_eodhd_credential()).strip()
 
     def is_configured(self) -> bool:
         """Returns True only when an API key is present."""

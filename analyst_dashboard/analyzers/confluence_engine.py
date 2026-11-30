@@ -8,6 +8,20 @@ import math
 from datetime import datetime, timezone
 import pandas as pd
 
+# Certified institutional FX source adapters permitted under ARX FX provenance policy
+TRUSTED_FX_ADAPTER_SOURCES = {
+    "EUROPEAN_CENTRAL_BANK",
+    "ECB",
+    "ECB_REFERENCE_RATE",
+    "FEDERAL_RESERVE",
+    "FED",
+    "EODHD_FX_FEED",
+    "EODHD",
+    "INTERACTIVE_BROKERS",
+    "REFINITIV",
+    "BLOOMBERG",
+}
+
 
 class ConfluenceEngine:
     """Calculates multi-factor trade conviction scores and institutional Kelly risk allocations."""
@@ -531,23 +545,26 @@ class ConfluenceEngine:
 
         if clean_curr != clean_acct_curr:
             # Sizing across differing currencies requires verified FX rate envelope:
-            # 1. Currency pair direction (e.g. "EUR/USD" converts EUR asset prices into USD account risk)
-            # 2. Verified source provenance
-            # 3. Timestamp within 24 hours (86,400s) freshness SLA
+            # 1. Currency pair direction (direct "EUR/USD" or inverse "USD/EUR" producing equivalent sizing)
+            # 2. Verified source provenance through a trusted institutional adapter boundary
+            # 3. Timestamp within 24 hours (86,400s) freshness SLA, strictly rejecting future-dated rates
             # 4. Strictly positive, finite numeric rate
             if fx_rate_envelope and isinstance(fx_rate_envelope, dict):
                 rate_val = fx_rate_envelope.get("rate")
                 pair = str(fx_rate_envelope.get("pair", "")).upper().strip()
-                expected_pair = f"{clean_curr}/{clean_acct_curr}"
+                direct_pair = f"{clean_curr}/{clean_acct_curr}"
+                inverse_pair = f"{clean_acct_curr}/{clean_curr}"
                 provenance_source = fx_rate_envelope.get("source")
                 timestamp_str = fx_rate_envelope.get("timestamp")
 
-                if pair != expected_pair:
-                    fx_rejection_reason = f"INVALID_FX_PAIR_DIRECTION: expected {expected_pair}, got {pair}"
-                elif not provenance_source:
+                if not provenance_source:
                     fx_rejection_reason = "MISSING_FX_RATE_PROVENANCE"
+                elif str(provenance_source).upper().strip() not in TRUSTED_FX_ADAPTER_SOURCES:
+                    fx_rejection_reason = f"UNTRUSTED_FX_SOURCE_PROVENANCE: '{provenance_source}' is not a certified institutional FX source"
                 elif not timestamp_str:
                     fx_rejection_reason = "MISSING_FX_RATE_TIMESTAMP"
+                elif pair not in (direct_pair, inverse_pair):
+                    fx_rejection_reason = f"INVALID_FX_PAIR_DIRECTION: expected {direct_pair} or {inverse_pair}, got {pair}"
                 else:
                     try:
                         ts = pd.to_datetime(timestamp_str, utc=True)
@@ -555,14 +572,17 @@ class ConfluenceEngine:
                         age_sec = (ref_now - ts.to_pydatetime()).total_seconds()
                         if age_sec > 86400:
                             fx_rejection_reason = "STALE_FX_RATE (>24h)"
-                        elif age_sec < -300:
-                            fx_rejection_reason = "FUTURE_FX_RATE_TIMESTAMP"
+                        elif age_sec < 0:
+                            fx_rejection_reason = "FUTURE_DATED_FX_RATE"
                         else:
                             f_rate = float(rate_val) if rate_val is not None else 0.0
-                            if math.isfinite(f_rate) and f_rate > 0.0:
-                                effective_fx_rate = f_rate
-                            else:
+                            if not math.isfinite(f_rate) or f_rate <= 0.0:
                                 fx_rejection_reason = "NON_FINITE_OR_NON_POSITIVE_FX_RATE"
+                            else:
+                                if pair == direct_pair:
+                                    effective_fx_rate = f_rate
+                                else:
+                                    effective_fx_rate = 1.0 / f_rate
                     except Exception:
                         fx_rejection_reason = "INVALID_FX_RATE_TIMESTAMP_OR_VALUE"
             elif fx_conversion_rate is not None:

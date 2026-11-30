@@ -78,6 +78,7 @@ export interface PreFlightChecklistInputs {
   canSizeTrade?: boolean | null;
   decisionState?: string;
   evidenceStatus?: string;
+  currency?: string | null;
   // Provenance & Authority Inputs (Gate 2 Invariants)
   dataSource?: "live" | "historical" | "synthetic" | "curated" | "fallback" | "unavailable" | string | null;
   isSynthetic?: boolean | null;
@@ -1156,7 +1157,8 @@ export function evaluatePreFlightChecks(
     : "bg-amber-950/80 text-amber-300 border-amber-700/80";
 
   // Formatted Trade Plan Elements
-  const currSym = (symbol?.toUpperCase().endsWith(".DE") ? "€" : "$");
+  const resolvedCurr = inputs.currency ? inputs.currency.toUpperCase().trim() : null;
+  const currSym = resolvedCurr === "EUR" ? "€" : (resolvedCurr === "USD" ? "$" : (resolvedCurr ? `${resolvedCurr} ` : ""));
   const entryZoneStr = (safeEntryMin !== null && safeEntryMax !== null) ? `${currSym}${safeEntryMin.toFixed(2)} – ${currSym}${safeEntryMax.toFixed(2)}` : "Unavailable (Awaiting Technical Structure)";
   const stopLossStr = safeStop !== null ? `${currSym}${safeStop.toFixed(2)} (${stopLossPct}%)` : "Unavailable (Trader Defined Stop Required)";
   const target1Str = safeTarget !== null ? `${currSym}${safeTarget.toFixed(2)} (+${target1Pct}%)` : "Unavailable (Trader Defined Target Required)";

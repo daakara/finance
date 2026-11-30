@@ -111,8 +111,8 @@ class CanonicalInstrument(BaseModel):
         default=None,
         description="Share class designation (e.g. Preferred, Ordinary)"
     )
-    currency: str = Field(
-        default="USD",
+    currency: Optional[str] = Field(
+        default=None,
         description="Trading and quotation currency (e.g. USD, EUR)"
     )
     exchange_timezone: str = Field(

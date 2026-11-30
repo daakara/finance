@@ -1058,17 +1058,21 @@ def get_daily_bar_session_state(bar_timestamp: Any, now_utc: Optional[datetime] 
 
             session_close = cal.session_close(date_str)
             # Deutsche Börse Cash Market Trading Architecture (Xetra T7):
-            # - Continuous electronic trading concludes at 17:30:00 Europe/Berlin (CET/CEST).
-            # - Closing auction (Schlussauktion) begins at 17:30:00 with price determination at
-            #   17:35:00 plus random end (Zufallsendung) of up to 30 seconds (17:35:00–17:35:30).
-            # - Post-trading (Nachhandel) continues until 20:00:00 for order maintenance and trade reporting.
-            # Daily-bar finalization policy (ARX XETRA_AUCTION_BUFFER):
-            # Because daily OHLCV bars incorporate the official closing auction price, a daily bar
-            # cannot be finalized during continuous trading (<17:30) or during the closing auction (17:30-17:35).
-            # It is marked COMPLETED_EXCHANGE_SESSION once the closing auction window concludes (+5m buffer).
+            # 1. Calendar Close (Continuous Trading): concludes at 17:30:00 Europe/Berlin (CET/CEST).
+            # 2. Closing Auction (Schlussauktion): begins at 17:30:00 with scheduled price determination
+            #    at 17:35:00 plus randomized uncrossing end (Zufallsendung) of up to 30 seconds
+            #    (17:35:00–17:35:30 Europe/Berlin).
+            # 3. Post-Trading (Nachhandel): runs 17:35:30 to 20:00:00 Europe/Berlin for order maintenance
+            #    and trade reporting, but continuous order matching is closed.
+            # 4. ARX Daily-Bar Completion Policy (ARX_XETRA_AUCTION_BUFFER):
+            #    Daily OHLCV bars incorporate the official closing auction price. Because randomized
+            #    uncrossing can continue until 17:35:30 Europe/Berlin, marking bars complete at 17:35:00
+            #    is premature. Under ARX conservative policy (not an official exchange guarantee),
+            #    daily bars are marked COMPLETED_EXCHANGE_SESSION only after the 30-second uncrossing
+            #    window concludes (17:30:00 + 5 minutes 30 seconds = 17:35:30 Europe/Berlin).
             clean_ex = exchange.upper().strip()
             if clean_ex in ("XETR", "XETRA", "FRA", "GER"):
-                session_close = session_close + pd.Timedelta(minutes=5)
+                session_close = session_close + pd.Timedelta(minutes=5, seconds=30)
 
             if now_utc >= session_close:
                 return "COMPLETED_EXCHANGE_SESSION"
@@ -1423,6 +1427,18 @@ def get_asset_analytics(
             instrument_obj = sec_master_service.get_or_resolve_instrument(upper_sym)
             sec_type_val = instrument_obj.security_type
             asset_class_val = instrument_obj.asset_class
+            resolved_inst_currency = getattr(instrument_obj, "currency", None)
+            if not resolved_inst_currency and ticker_obj is not None:
+                fast_info = getattr(ticker_obj, "fast_info", None)
+                if fast_info and hasattr(fast_info, "currency") and fast_info.currency:
+                    resolved_inst_currency = str(fast_info.currency).upper().strip()
+                elif hasattr(ticker_obj, "history_metadata") and isinstance(ticker_obj.history_metadata, dict):
+                    meta_curr = ticker_obj.history_metadata.get("currency")
+                    if meta_curr:
+                        resolved_inst_currency = str(meta_curr).upper().strip()
+            if resolved_inst_currency:
+                resolved_inst_currency = str(resolved_inst_currency).upper().strip()
+
             instrument_envelope = {
                 "symbol": instrument_obj.symbol,
                 "provider_symbol": instrument_obj.provider_symbol,
@@ -1436,9 +1452,9 @@ def get_asset_analytics(
                 "isin": getattr(instrument_obj, "isin", None),
                 "mic": getattr(instrument_obj, "mic", None),
                 "share_class": getattr(instrument_obj, "share_class", None),
-                "currency": getattr(instrument_obj, "currency", "EUR" if is_german_sym else "USD"),
-                "exchange_timezone": getattr(instrument_obj, "exchange_timezone", "Europe/Berlin" if is_german_sym else "America/New_York"),
-                "country_of_listing": getattr(instrument_obj, "country_of_listing", "DE" if is_german_sym else "US"),
+                "currency": resolved_inst_currency,
+                "exchange_timezone": getattr(instrument_obj, "exchange_timezone", None),
+                "country_of_listing": getattr(instrument_obj, "country_of_listing", None),
                 "stable_identifiers": instrument_obj.stable_identifiers,
             }
         except Exception as e:
@@ -1450,14 +1466,14 @@ def get_asset_analytics(
                 "provider_symbol": upper_sym,
                 "asset_class": "UNKNOWN",
                 "security_type": "UNKNOWN",
-                "primary_exchange": "XETRA" if is_german_sym else "UNKNOWN",
+                "primary_exchange": "UNKNOWN",
                 "listing_status": "UNKNOWN",
                 "classification_status": "UNVERIFIED",
                 "execution_eligibility": "FAIL_CLOSED",
                 "classification_authority": "ARX_SERVER_SECURITY_MASTER",
-                "currency": "EUR" if is_german_sym else "USD",
-                "exchange_timezone": "Europe/Berlin" if is_german_sym else "America/New_York",
-                "country_of_listing": "DE" if is_german_sym else None,
+                "currency": None,
+                "exchange_timezone": None,
+                "country_of_listing": None,
                 "stable_identifiers": {},
             }
 
@@ -1975,7 +1991,7 @@ def get_asset_analytics(
             "interval": clean_interval,
             "userRole": clean_role,
             "currentPrice": effective_display_price,
-            "currency": instrument_envelope.get("currency", "EUR" if is_german_sym else "USD"),
+            "currency": instrument_envelope.get("currency"),
             "liveSpotPrice": live_spot_price,
             "liveObservedAt": market_price_state.live_observed_at,
             "liveSource": market_price_state.live_source,

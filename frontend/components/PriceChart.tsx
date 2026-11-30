@@ -252,8 +252,8 @@ export default function PriceChart({
   const prevDatasetKeyRef = useRef<string>("");
   const userHasInteractedRef = useRef<boolean>(false);
 
-  const resolvedCurrency = (currency || (symbol?.toUpperCase().endsWith(".DE") ? "EUR" : "USD")).toUpperCase();
-  const currencySymbol = resolvedCurrency === "EUR" ? "€" : "$";
+  const resolvedCurrency = (currency || "").toUpperCase().trim();
+  const currencySymbol = resolvedCurrency === "EUR" ? "€" : (resolvedCurrency === "USD" ? "$" : (resolvedCurrency ? `${resolvedCurrency} ` : ""));
 
   const [initEpoch, setInitEpoch] = useState<number>(0);
   const [renderError, setRenderError] = useState<string | null>(null);

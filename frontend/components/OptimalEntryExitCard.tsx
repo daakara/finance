@@ -75,8 +75,8 @@ export default function OptimalEntryExitCard({
   const [vernacularMode, setVernacularMode] = useState<"PLAIN_ENGLISH" | "PRO_QUANT">(userRole === "DAY_TRADER" ? "PRO_QUANT" : "PLAIN_ENGLISH");
   const [logStatus, setLogStatus] = useState<string | null>(null);
 
-  const resolvedCurrency = (currency || (symbol?.toUpperCase().endsWith(".DE") ? "EUR" : "USD")).toUpperCase();
-  const currencySymbol = resolvedCurrency === "EUR" ? "€" : "$";
+  const resolvedCurrency = (currency || "").toUpperCase().trim();
+  const currencySymbol = resolvedCurrency === "EUR" ? "€" : (resolvedCurrency === "USD" ? "$" : (resolvedCurrency ? `${resolvedCurrency} ` : ""));
 
   const handleOpenSizer = () => {
     if (onOpenSizer) {

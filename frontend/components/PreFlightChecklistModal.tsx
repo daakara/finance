@@ -48,6 +48,7 @@ export default function PreFlightChecklistModal({
   assetClass,
   securityType,
   verdict,
+  currency,
 }: PreFlightChecklistModalProps) {
   const [copied, setCopied] = useState<boolean>(false);
   const [vernacularMode, setVernacularMode] = useState<"PLAIN_ENGLISH" | "PRO_QUANT">(isDayTrader ? "PRO_QUANT" : "PLAIN_ENGLISH");
@@ -179,8 +180,8 @@ export default function PreFlightChecklistModal({
   const isCleared = isActionableGranted && evalResult.isCleared;
   const isCatalystConfirmed = catalystEvidence?.confirmationStatus === "CONFIRMED";
 
-  const resolvedCurrency = (symbol?.toUpperCase().endsWith(".DE") ? "EUR" : "USD").toUpperCase();
-  const currencySymbol = resolvedCurrency === "EUR" ? "€" : "$";
+  const resolvedCurrency = (currency || "").toUpperCase().trim();
+  const currencySymbol = resolvedCurrency === "EUR" ? "€" : (resolvedCurrency === "USD" ? "$" : (resolvedCurrency ? `${resolvedCurrency} ` : ""));
 
   const cleanSym = (symbol || "ASSET").toUpperCase().replace("-USD", "");
   const catalogItem = MASTER_ASSET_CATALOG[cleanSym];
