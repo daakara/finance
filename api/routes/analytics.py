@@ -1010,7 +1010,14 @@ def is_valid_daily_bar(open_val: Any, high_val: Any = None, low_val: Any = None,
     return True
 
 
-def get_daily_bar_session_state(bar_timestamp: Any, now_utc: Optional[datetime] = None, exchange: str = "XNYS", is_crypto: bool = False) -> str:
+def get_daily_bar_session_state(
+    bar_timestamp: Any,
+    now_utc: Optional[datetime] = None,
+    exchange: str = "XNYS",
+    is_crypto: bool = False,
+    require_provider_finalization: bool = False,
+    provider_finalized: Optional[bool] = None,
+) -> str:
     """Evaluates the market session state of a daily bar timestamp.
 
     Returns:
@@ -1053,6 +1060,9 @@ def get_daily_bar_session_state(bar_timestamp: Any, now_utc: Optional[datetime] 
     if cal is not None:
         try:
             date_str = bar_date.strftime("%Y-%m-%d")
+            # Scheduled Closure Check (Weekends & Exchange Holidays):
+            # If the exchange calendar designates the date as a non-session day,
+            # any daily bar asserting this date is INVALID_SESSION.
             if not cal.is_session(date_str):
                 return "INVALID_SESSION"
 
@@ -1070,11 +1080,26 @@ def get_daily_bar_session_state(bar_timestamp: Any, now_utc: Optional[datetime] 
             #    is premature. Under ARX conservative policy (not an official exchange guarantee),
             #    daily bars are marked COMPLETED_EXCHANGE_SESSION only after the 30-second uncrossing
             #    window concludes (17:30:00 + 5 minutes 30 seconds = 17:35:30 Europe/Berlin).
+            # 5. Downstream Provider Finalization vs Exchange Auction Completion:
+            #    The auction uncrossing at 17:35:30 Europe/Berlin establishes exchange matching conclusion,
+            #    but does NOT establish that downstream market data providers (e.g. yfinance, EODHD)
+            #    have finalized their daily OHLCV bars. Under conservative policy, when provider finalization
+            #    is required, same-day bars (bar_date == today_utc) remain unfinalized (CURRENT_OPEN_SESSION)
+            #    until explicit provider settlement verification or until the next trading day commences.
             clean_ex = exchange.upper().strip()
             if clean_ex in ("XETR", "XETRA", "FRA", "GER"):
                 session_close = session_close + pd.Timedelta(minutes=5, seconds=30)
 
             if now_utc >= session_close:
+                if require_provider_finalization:
+                    if provider_finalized is True:
+                        return "COMPLETED_EXCHANGE_SESSION"
+                    elif provider_finalized is False:
+                        return "CURRENT_OPEN_SESSION"
+                    else:
+                        # Conservative default: without explicit provider confirmation, exclude same-day bar
+                        if bar_date >= today_utc:
+                            return "CURRENT_OPEN_SESSION"
                 return "COMPLETED_EXCHANGE_SESSION"
 
             session_open = cal.session_open(date_str)
@@ -1091,6 +1116,63 @@ def get_daily_bar_session_state(bar_timestamp: Any, now_utc: Optional[datetime] 
         if bar_date < today_utc:
             return "COMPLETED_EXCHANGE_SESSION"
         return "CURRENT_OPEN_SESSION"
+
+
+def verify_daily_bar_provider_finalization(
+    bar_date: Any,
+    now_utc: Optional[datetime] = None,
+    exchange: str = "XETR",
+    provider_timestamp: Optional[datetime] = None,
+) -> Tuple[bool, str]:
+    """Audits daily bar provider finalization against exchange session close and EOD settlement SLA.
+
+    Distinguishes:
+    1. Calendar close (17:30:00 Europe/Berlin on Xetra)
+    2. Auction buffer completion (17:35:30 Europe/Berlin)
+    3. Provider finalization (EOD settlement / overnight freeze / next trading day)
+
+    Returns:
+    (is_finalized, reason_or_status)
+    """
+    if now_utc is None:
+        now_utc = datetime.now(timezone.utc)
+    elif now_utc.tzinfo is None:
+        now_utc = now_utc.replace(tzinfo=timezone.utc)
+
+    try:
+        ts = pd.Timestamp(bar_date)
+        b_date = ts.date() if ts.tz is None else ts.tz_convert("UTC").date()
+    except Exception:
+        return False, "INVALID_BAR_DATE"
+
+    today_utc = now_utc.date()
+    if b_date > today_utc:
+        return False, "FUTURE_SESSION_UNFINALIZED"
+
+    # Prior sessions are finalized by downstream providers overnight
+    if b_date < today_utc:
+        return True, "PRIOR_SESSION_SETTLED_AND_FINALIZED"
+
+    # Same-day session: inspect provider timestamp if supplied
+    if provider_timestamp is not None:
+        p_ts = provider_timestamp if provider_timestamp.tzinfo else provider_timestamp.replace(tzinfo=timezone.utc)
+        cal = get_exchange_calendar(exchange)
+        if cal is not None:
+            date_str = b_date.strftime("%Y-%m-%d")
+            if cal.is_session(date_str):
+                s_close = cal.session_close(date_str)
+                if exchange.upper().strip() in ("XETR", "XETRA", "FRA", "GER"):
+                    s_close = s_close + pd.Timedelta(minutes=5, seconds=30)
+                if p_ts >= s_close:
+                    return True, "PROVIDER_TIMESTAMP_POST_AUCTION_VERIFIED"
+                return False, "PROVIDER_TIMESTAMP_PRE_AUCTION_INCOMPLETE"
+        if p_ts > now_utc:
+            return False, "FUTURE_DATED_PROVIDER_TIMESTAMP"
+
+    # Conservative default policy under ARX German expansion:
+    # Same-day daily bars without explicit verified post-auction provider timestamp
+    # remain excluded until the next trading day begins.
+    return False, "CONSERVATIVELY_EXCLUDED_UNTIL_NEXT_TRADING_SESSION"
 
 
 def validate_and_prune_daily_history(
