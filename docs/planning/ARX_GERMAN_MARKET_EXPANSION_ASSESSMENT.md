@@ -6,7 +6,9 @@
 **Governing Issue Ownership:** [Issue #230](https://github.com/daakara/finance/issues/230) (*Radar discovery truth and coverage quality*), [Issue #166](https://github.com/daakara/finance/issues/166) (*Radar Full Production Activation Master Tracker*), Canonical Backlog Task `ARX-S4-RADAR-001`  
 **Parent Scoping Specification:** [docs/research/multi-asset-coverage/EXPANDED_COVERAGE_SCOPE.md](file:///Users/iDavid/Projects/finance-docs-german-expansion/docs/research/multi-asset-coverage/EXPANDED_COVERAGE_SCOPE.md) (`DEC-EXP-01`)  
 **Active Work Register:** [docs/planning/ARX_ACTIVE_WORK_REGISTER_2026_11_24.md](file:///Users/iDavid/Projects/finance-docs-german-expansion/docs/planning/ARX_ACTIVE_WORK_REGISTER_2026_11_24.md)  
-**Lifecycle Status:** `ASSESSMENT_COMPLETED_AND_DELIVERY_PLAN_PROPOSED`  
+**Lifecycle Status:** `OFFLINE_TESTED — QUALIFICATION_PENDING`  
+**Implementation Source Revision:** [PR #337](https://github.com/daakara/finance/pull/337) at commit [`79f88f1ba11d2eaec9acbea3e0eb89efb082d208`](https://github.com/daakara/finance/commit/79f88f1ba11d2eaec9acbea3e0eb89efb082d208) (base candidate [`e9da63a73c1d9f82d2f1f31f90b9649280b2a336`](https://github.com/daakara/finance/commit/e9da63a73c1d9f82d2f1f31f90b9649280b2a336))  
+**Combined Candidate Revision:** [candidate/pr334-pr337-combined](https://github.com/daakara/finance/tree/candidate/pr334-pr337-combined) at commit [`00a19c0c8ec5298bcb4cbbbf383da894be4c9c81`](https://github.com/daakara/finance/commit/00a19c0c8ec5298bcb4cbbbf383da894be4c9c81)  
 
 ---
 
@@ -239,28 +241,29 @@ The assessment challenged whether a German research release requires expanding e
 1. **No New Market Data Provider Required:**
    - Empirical testing demonstrated that `yfinance` natively retrieves complete, high-integrity daily OHLCV series for Xetra instruments using the `.DE` suffix.
    - `EODHDMarketFetcher` already exists in ARX; explicit per-provider mapping (`GERMAN_PILOT_PROVIDER_SYMBOL_MAP`) maps `.DE` to `.XETRA` for EODHD. `.DE` is strictly forbidden from being sent as raw `.DE` to EODHD.
-   - EODHD is optional: `is_configured()` checks for `EODHD_API_TOKEN`. When absent, fetchers cleanly return `None` without network activity or crashes.
+   - EODHD configuration contract is unified via `resolve_eodhd_credential()`, giving precedence to `EODHD_API_KEY` and falling back to `EODHD_API_TOKEN` alias without leaking secrets. When unconfigured, fetchers cleanly return `None` without network activity or crashes.
    - `OpenFIGI` natively resolves structural subtypes, Composite FIGIs, and Share Class FIGIs for German assets when `exchCode="GY"` is passed or queries use `ID_ISIN`.
 2. **Market Data Rights: `BLOCKED (DEUTSCHE_BOERSE_DATA_RIGHTS_UNRESOLVED)`:**
    - While technical retrieval of daily OHLCV bars for Xetra symbols via `yfinance` is functional for offline research, commercial redistribution and public display rights from Deutsche Börse AG have **not been established**.
    - Public production publication on live Web/Cloudflare is therefore strictly **`BLOCKED (DEUTSCHE_BOERSE_DATA_RIGHTS_UNRESOLVED)`** until contractual licensing or explicit safe-harbor terms are established. Research implementation remains isolated offline.
 3. **Official Xetra Session Boundaries & Daily-Bar Completion Rule:**
    - Official Xetra continuous electronic trading operates from 09:00:00 to 17:30:00 Europe/Berlin (CET = UTC+1 in winter, CEST = UTC+2 in summer daylight saving).
-   - The closing auction (`Schlussauktion`) begins at 17:30:00 and concludes with a randomized end between 17:35:00 and 17:35:30 Europe/Berlin (*Cash Market Trading Architecture Xetra T7*, Release 12.0).
+   - The closing auction (`Schlussauktion`) begins at 17:30:00 with price determination starting at 17:35:00 and concluding with a randomized uncrossing end (*Zufallsendung*) of up to 30 seconds (*Cash Market Trading Architecture Xetra T7*, Release 12.0).
    - Post-trading (`Nachhandel`) runs 17:35:30 to 20:00:00 Europe/Berlin (order maintenance and trade inquiry; no continuous execution).
-   - Daily-bar completion is governed by the closing auction completion boundary (+5 minute buffer from continuous trading close, i.e., **17:35:00 Europe/Berlin**). Daily bars must not be evaluated as complete prior to 17:35:00, and must not be pruned while US markets remain open after 17:35 CET.
+   - Daily-bar completion is governed by an explicit ARX policy buffer (+5 minutes 30 seconds from continuous trading close, i.e., **17:35:30 Europe/Berlin**; 16:35:30 UTC winter, 15:35:30 UTC summer). Bars evaluated before 17:35:30 (e.g. at 17:35:00 or 17:35:29) remain classified as `CURRENT_OPEN_SESSION`, and completed bars are never pruned while US markets remain open after German close.
 4. **No Broad Directory Ingestion Required:**
    - Ingesting all 15,000+ instruments listed on Deutsche Börse would cause directory bloat and maintainability issues.
    - The bounded 4-listing research pilot (`SAP.DE`, `VOW3.DE`, `EUNL.DE`, `EXSA.DE`) satisfies institutional capability proof with zero directory bloat. Broader DAX 40 + 10 ETFs coverage is deferred to future phases.
    - Seeded catalog metadata provides configuration defaults but defaults to `ClassificationStatus.UNVERIFIED` and `UNVERIFIED_REGISTRY_EVIDENCE` until verified against live OpenFIGI or official registry evidence.
 5. **No Multi-Currency Portfolio Engine Required:**
    - Research workstation charting, technical analysis, and volatility scoring operate on relative price movements (%) and native currency units (`EUR`).
-   - Sizing on USD accounts fails closed to `UNAVAILABLE (FX_CONVERSION_UNSUPPORTED)` with 0 executable shares in absence of verified FX rate envelope, avoiding unverified FX parity assumptions.
+   - Sizing on USD accounts verifies direct (`EUR/USD`) and inverse (`USD/EUR`) quotes via trusted adapter provenance, enforcing timestamp freshness ($\le 24$h, non-future-dated) and mathematical finiteness.
+   - In absence of a verified FX rate envelope, sizing fails closed to `UNAVAILABLE (FX_CONVERSION_UNSUPPORTED)` with 0 executable shares. Under `HOLD_EXEC_001`, executable shares remain strictly 0 even with valid research sizing.
 6. **Baseline Compatibility with Deployed Production Backend (PR #334, `b5065863`):**
    - Deployed production backend incorporates PR #334 (`b5065863`).
    - PR #334 changes are strictly isolated to API key authentication and security routing (`api/middleware/api_key_auth.py`, `scripts/release/`, and `tests/test_api_key_auth_routing_security.py`).
    - PR #337 changes touch security master, analytics routes, confluence engine, asset discovery, EODHD fetcher, and frontend currency formatting.
-   - Compatibility was verified via dry-run merge against `b5065863`: zero file collisions, clean automatic merge, and all 10 security routing tests passed.
+   - Fully combined candidate branch `candidate/pr334-pr337-combined` at commit [`00a19c0c8ec5298bcb4cbbbf383da894be4c9c81`](https://github.com/daakara/finance/commit/00a19c0c8ec5298bcb4cbbbf383da894be4c9c81) was verified: zero file collisions, clean automatic merge, all 38 combined unit and security tests passed, and all 105 core regression tests passed.
 
 ---
 
@@ -282,11 +285,11 @@ The smallest useful delivery is the **"Four-Listing Xetra Research Pilot"**:
 
 ```mermaid
 flowchart TD
-    Step1["Step 1: Security Master & OpenFIGI Adapter<br/>Parameterize venue context, add 'preference' mapping, prevent ADR/ordinary collisions"] --> Step2["Step 2: Exchange Calendar Binding & Caching<br/>Map XETR to Europe/Berlin; enforce 17:35 CET bar completion; isolate calendar cache"]
-    Step2 --> Step3["Step 3: Price Fetcher Suffix Routing<br/>Explicit per-provider mapping (.DE vs .XETRA); optional EODHD guard"]
+    Step1["Step 1: Security Master & OpenFIGI Adapter<br/>Parameterize venue context, add 'preference' mapping, prevent ADR/ordinary collisions"] --> Step2["Step 2: Exchange Calendar Binding & Caching<br/>Map XETR to Europe/Berlin; enforce 17:35:30 CET bar completion; isolate calendar cache"]
+    Step2 --> Step3["Step 3: Price Fetcher Suffix Routing<br/>Explicit per-provider mapping (.DE vs .XETRA); optional EODHD guard & unified key contract"]
     Step3 --> Step4["Step 4: Pruning Guard Calendar Alignment<br/>Pass XETR exchange to validate_and_prune_daily_history; preserve 30-obs VaR floor"]
-    Step4 --> Step5["Step 5: Analytical & FX Safety Gating<br/>Hardened FX envelope audit; seed catalog isolation; zero-shares fail-closed"]
-    Step5 --> Step6["Step 6: Frontend & Backend Qualification<br/>Execute tests/test_german_market_pilot.py (22/22 PASSED); tsc & Jest PASSED"]
+    Step4 --> Step5["Step 5: Analytical & FX Safety Gating<br/>Hardened FX envelope audit (direct & inverse); seed catalog isolation; zero-shares fail-closed"]
+    Step5 --> Step6["Step 6: Frontend & Backend Qualification<br/>Execute tests/test_german_market_pilot.py (28/28 PASSED); candidate release CI suite verified"]
 ```
 
 #### Step 1: Security Master & OpenFIGI Adapter Normalization (`IMPLEMENTED`)
@@ -294,14 +297,14 @@ flowchart TD
 - Add `"preference": SecurityType.PREFERRED` to `MAPPING_TABLE` in `analyst_dashboard/security_master/openfigi_adapter.py`.
 - In `normalization.py`, retain `isin`, `mic`, `share_class`, `currency`, `exchange_timezone`, `country_of_listing`. Prevent `SAP.DE` from colliding with US ADR `SAP` and `VOW3.DE` from colliding with ordinary `VOW`.
 
-#### Step 2: Exchange Calendar Routing, Caching & 17:35 CET Session Completion (`IMPLEMENTED`)
+#### Step 2: Exchange Calendar Routing, Caching & 17:35:30 CET Session Completion (`IMPLEMENTED`)
 - Add `XETR` and `XETRA` to `SUPPORTED_EXCHANGE_MAP` in `analyst_dashboard/analyzers/advanced_risk_analyzer.py` mapping to `("XETR", "Europe/Berlin")`.
-- Enforce the 17:35 CET closing auction completion rule in `get_daily_bar_session_state`.
+- Enforce the 17:35:30 CET closing auction finalization rule in `get_daily_bar_session_state` (`ARX_XETRA_AUCTION_BUFFER = pd.Timedelta(minutes=5, seconds=30)`). In accordance with official *Deutsche Börse Cash Market Trading Architecture (Xetra T7 Release 12.0)*, price determination begins at 17:35:00 with up to 30 seconds randomized end (*Zufallsendung*). Bars evaluated before 17:35:30 (e.g. at 17:35:00 or 17:35:29) remain `CURRENT_OPEN_SESSION`.
 - Fix multi-exchange calendar caching bug in `get_exchange_calendar` (`api/routes/analytics.py`) by replacing single `_XNYS_CALENDAR` with dictionary cache `_EXCHANGE_CALENDARS: Dict[str, Any] = {}`, preventing cache pollution between NYSE and Xetra.
 
 #### Step 3: Market Data Fetcher Suffix Routing & Optional EODHD (`IMPLEMENTED`)
 - In `analyst_dashboard/data/eodhd_fetcher.py`, establish explicit `GERMAN_PILOT_PROVIDER_SYMBOL_MAP` routing `.DE` to `.XETRA` for EODHD. Raw `.DE` is strictly forbidden from being sent to EODHD.
-- Add `is_configured()` guard to `EODHDMarketFetcher` ensuring EODHD is treated as optional: returns `None` without network activity or crashes when unconfigured.
+- Add `resolve_eodhd_credential()` giving precedence to `EODHD_API_KEY` and falling back to `EODHD_API_TOKEN` alias without leaking secrets. Add `is_configured()` guard ensuring EODHD is treated as optional: returns `None` without network activity or crashes when unconfigured.
 - In `analyst_dashboard/data/asset_discovery.py`, add bounded `GERMAN_PILOT_CATALOG` searchable by ticker, ISIN, WKN, or company name.
 
 #### Step 4: Daily History Pruning Calendar Alignment (`IMPLEMENTED`)
@@ -309,15 +312,29 @@ flowchart TD
 - Preserve 30-observation floor for Cornish-Fisher VaR on Xetra assets.
 
 #### Step 5: Analytical Gating, Hardened FX Envelope Audit & Seed Catalog Isolation (`IMPLEMENTED`)
-- In `confluence_engine.py`, cross-currency position sizing enforces an explicit four-part audit on any external FX quote envelope: direction (`EUR/USD`), provenance, freshness ($\le 24$ hours), and mathematical finiteness.
+- In `confluence_engine.py`, cross-currency position sizing enforces an explicit audit on external FX quote envelopes: quote direction (`EUR/USD` direct or `USD/EUR` inverse via $1/r$ conversion), trusted adapter provenance (`TRUSTED_FX_ADAPTER_SOURCES`), freshness ($\le 24$ hours, non-future-dated), and mathematical finiteness.
 - In absence of a verified envelope, returns `UNAVAILABLE (FX_CONVERSION_UNSUPPORTED)` with 0 executable shares.
 - With a verified envelope, calculates hypothetical sizing for research visualization, while holding `executableShares = 0` and `isExecutable = False` under `HOLD_EXEC_001`.
 - In `normalization.py`, seeded catalog records default to `ClassificationStatus.UNVERIFIED` and `UNVERIFIED_REGISTRY_EVIDENCE` without independent OpenFIGI evidence.
 - Return explicit `UNAVAILABLE` status for US SEC Form 4 and FINRA ATS transparency.
 
-#### Step 6: Bounded Qualification Suite & Frontend Verification (`PASSED`)
-- Automated test suite `tests/test_german_market_pilot.py` (22/22 tests passing) covers identity, collision prevention, discovery, calendar session timing (winter CET, summer CEST, holiday May 1st), provider symbol mapping, optional EODHD handling, FX safety audit, 30-observation Cornish-Fisher sufficiency gate, and SQLite persistence.
-- Frontend qualification clean: `tsc --noEmit` passed with 0 errors; Jest unit test `frontend/tests/germanPilotFrontendCurrency.test.ts` passed, verifying dynamic `€` formatting for German `.DE` assets and `$` for US assets across chart, entry/exit cards, and pre-flight checklist.
+#### Step 6: Bounded Qualification Suite, Release CI Runner & Frontend Verification (`PASSED`)
+- **German Pilot Unit Test Suite (`tests/test_german_market_pilot.py`):** Expanded to **28/28 tests passing** (duration: 3.5s). Covers:
+  1. Identity & collision prevention (`SAP.DE` vs US `SAP`, `VOW3.DE` vs `VOW`).
+  2. Bounded discovery catalog queries.
+  3. Calendar session state transitions (CET winter, CEST summer, Labour Day holiday, open US market hours, boundary seconds 17:35:00 vs 17:35:30).
+  4. Explicit provider symbol mapping (`.DE` -> `.XETRA`) and optional unconfigured EODHD.
+  5. FX envelope safety audit: direct (`EUR/USD`) and inverse (`USD/EUR`) equivalence, untrusted source rejection, stale quote rejection, future-dated quote rejection, zero/negative rate rejection.
+  6. 30-observation Cornish-Fisher sufficiency floor and unbridged session gaps.
+  7. Corporate action integrity: 2:1 stock split (`SAP.DE`) raw vs adjusted return integrity, double-adjustment prevention, cash distribution vs accumulating NAV separation (`EXSA.DE`).
+  8. SQLite persistence roundtrip.
+- **Combined Candidate Verification (`candidate/pr334-pr337-combined` at `00a19c0c8ec5298bcb4cbbbf383da894be4c9c81`):**
+  - Combined German pilot + API key security routing tests: **38/38 passed**.
+  - Core regression test suite: **105/105 passed**.
+  - Frontend typecheck (`tsc --noEmit`): **0 errors**.
+  - Frontend currency tests (`germanPilotFrontendCurrency.test.ts`): **PASSED** (EUR `€`, EUR without `.DE`, USD `$`, and missing currency without false `$`).
+  - Frontend release qualification runner (`rq04_frontend_regression.py`): **17/17 passed** (including Mobile Chart and Preflight Truth with default USD prop preservation).
+  - Release Master Runner (`run_release_ci_suite.py`): Passed RQ-01, RQ-04, RQ-05, RQ-06, RQ-07, RQ-08, RQ-09, RQ-11, and RQ-13. Correctly failed closed on RQ-02 and RQ-10 (manifest pinned to legacy candidate `7e97debe`) and RQ-03 (local live Postgres requirement in two-issuer trial).
 
 ---
 
@@ -327,11 +344,11 @@ In accordance with ARX Terminal governance, the five independent lifecycle state
 
 | Subsystem / Capability | Assessment | Implementation | Qualification | Deployment | Operational Activation |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **4-Listing Pilot Universe** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`QUALIFIED`** (22/22) | **`BLOCKED`** (Rights) | **`HELD`** (`HOLD_SCAN_001`) |
-| **OpenFIGI & Subtype Mapping** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`QUALIFIED`** | **`BLOCKED`** (Rights) | **`HELD`** |
-| **XETR 17:35 CET Calendar** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`QUALIFIED`** | **`BLOCKED`** (Rights) | **`HELD`** |
-| **Cross-Currency FX Guard** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`QUALIFIED`** | **`BLOCKED`** (Rights) | **`HELD`** |
-| **Frontend Currency (`€`)** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`QUALIFIED`** | **`BLOCKED`** (Rights) | **`HELD`** |
+| **4-Listing Pilot Universe** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — QUALIFICATION_PENDING`** (28/28) | **`BLOCKED`** (Rights) | **`HELD`** (`HOLD_SCAN_001`) |
+| **OpenFIGI & Subtype Mapping** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — QUALIFICATION_PENDING`** | **`BLOCKED`** (Rights) | **`HELD`** |
+| **XETR 17:35:30 CET Calendar** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — QUALIFICATION_PENDING`** | **`BLOCKED`** (Rights) | **`HELD`** |
+| **Cross-Currency FX Guard** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — QUALIFICATION_PENDING`** | **`BLOCKED`** (Rights) | **`HELD`** |
+| **Frontend Currency (`€`)** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`OFFLINE_TESTED — QUALIFICATION_PENDING`** | **`BLOCKED`** (Rights) | **`HELD`** |
 | **Production Publication** | **`COMPLETED`** | `DEFERRED` | `DEFERRED` | **`BLOCKED`** (Rights) | **`HELD`** |
 | **DAX 40 + 10 ETFs Expansion** | **`ASSESSED`** | `DEFERRED` | `DEFERRED` | `DEFERRED` | **`HELD`** |
 | **BaFin MAR 19 Ingestion** | **`OUT_OF_SCOPE`** | `EXCLUDED` | `EXCLUDED` | `EXCLUDED` | **`HELD`** (`HOLD_SEC_001`) |
