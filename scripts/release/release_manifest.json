@@ -1,7 +1,7 @@
 {
-  "release_candidate_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
+  "release_candidate_commit": "a48d0a43d9880a684ac0eb835187207fd17eb981",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 97,
+  "total_files": 104,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -519,11 +519,11 @@
     },
     "frontend/app/radar/page.tsx": {
       "operation": "M",
-      "sha256": "74a1d4eef520e2531ac7ea7344889c3b22ed106bdd68cc025a61968d2599d9fb",
-      "size_bytes": 139614,
-      "originating_pr_number": 327,
-      "originating_commit": "0d4e3461f1fcc372ba443c36d9343f6cb766a1d2",
-      "governing_requirement": "ARX-S4-RADAR-001 / PR #327: Radar operational truth, candidate isolation, served-row date bounds, and pending state remediation"
+      "sha256": "7c6b94da6e3c4ef5dffdfa673430d898c188f59ba96b9c2841cab1095ea6580b",
+      "size_bytes": 140544,
+      "originating_pr_number": 335,
+      "originating_commit": "a48d0a43d9880a684ac0eb835187207fd17eb981",
+      "governing_requirement": "PR #335: Technical SEO prerendered H1 outside Suspense boundary"
     },
     "frontend/components/__tests__/RadarPageRenderTruth.test.tsx": {
       "operation": "A",
@@ -780,6 +780,62 @@
       "governing_requirement": "PR #332: Backend SEC disclosure view tests for neutral transaction codes and filing attribution",
       "sha256": "560631f62ca3286da966310fb5721a86d5577024d153ac0006ce35fd0d43394d",
       "size_bytes": 22012
+    },
+    "frontend/app/guide/page.tsx": {
+      "operation": "M",
+      "sha256": "3fdc31ed606662acef2d0243d0c8937f0e61e1ced2b61390d0e8fceeabc8787b",
+      "size_bytes": 5588,
+      "originating_pr_number": 335,
+      "originating_commit": "a48d0a43d9880a684ac0eb835187207fd17eb981",
+      "governing_requirement": "PR #335: Technical SEO metadata title deduplication and description trimming"
+    },
+    "frontend/app/screener/layout.tsx": {
+      "operation": "M",
+      "sha256": "7ff4cffc685317bdaaf0dde42f4331b5604497be7d33b2db6746d31786d247fb",
+      "size_bytes": 2170,
+      "originating_pr_number": 335,
+      "originating_commit": "a48d0a43d9880a684ac0eb835187207fd17eb981",
+      "governing_requirement": "PR #335: Technical SEO metadata title deduplication and canonical preservation"
+    },
+    "frontend/app/setups/page.tsx": {
+      "operation": "M",
+      "sha256": "ff2a608803798a745d759493aca625632b4ba035cfe85ac5eba82ffacb699efb",
+      "size_bytes": 62673,
+      "originating_pr_number": 335,
+      "originating_commit": "a48d0a43d9880a684ac0eb835187207fd17eb981",
+      "governing_requirement": "PR #335: Technical SEO prerendered H1 outside Suspense boundary and WAI-ARIA tablist"
+    },
+    "frontend/components/terminal/GuidedTerminalView.tsx": {
+      "operation": "M",
+      "sha256": "12f9f6bf77d30c7b50344036a75302c0aa9537a0f299f1dda18e946c9f5e2bc2",
+      "size_bytes": 17666,
+      "originating_pr_number": 335,
+      "originating_commit": "075660defc9f797757deba9903bf7b4d5a5f1b8d",
+      "governing_requirement": "PR #335 / DEF-UX-GUIDED-001: Align non-actionable Guided view CTA with inspect trigger criteria"
+    },
+    "frontend/components/__tests__/Wave1DeclutterPreservation.test.tsx": {
+      "operation": "M",
+      "sha256": "c380d696a45e1a07f3561014d4402754c722357ac0c77407e273dd1d25aadd37",
+      "size_bytes": 13295,
+      "originating_pr_number": 335,
+      "originating_commit": "779ce71f3c51bcc16a3fd08e2a4f689c3d4a0036",
+      "governing_requirement": "PR #335: Frontend test fixture update for header declutter preservation"
+    },
+    "frontend/lib/__tests__/authorityPrecisionAndConfirmation.test.ts": {
+      "operation": "M",
+      "sha256": "45b70b6bf7e1d5ee1f1560f30dfa56c643c16d97cf7201553618be2eb39088d8",
+      "size_bytes": 16439,
+      "originating_pr_number": 335,
+      "originating_commit": "779ce71f3c51bcc16a3fd08e2a4f689c3d4a0036",
+      "governing_requirement": "PR #335: Frontend test fixture update for unverified earnings estimate authority (DEF-POL-CHK4-001)"
+    },
+    "frontend/lib/__tests__/integratedAuthorityMatrix.test.ts": {
+      "operation": "M",
+      "sha256": "da443d6bc4f25d125a5feaacf2a78a38f2434f7ad84c2427515040f40a193b1f",
+      "size_bytes": 6986,
+      "originating_pr_number": 335,
+      "originating_commit": "779ce71f3c51bcc16a3fd08e2a4f689c3d4a0036",
+      "governing_requirement": "PR #335: Frontend test fixture update for integrated authority matrix (DEF-POL-CHK4-001)"
     }
   },
   "qualification_framework_files": {
@@ -789,9 +845,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR list including PR #332 and PR #333",
-      "sha256": "28fc310c5d915a3eda95cda868324a1659af4ba08c2990d25da67808b5aa50a8",
-      "size_bytes": 58271
+      "description": "Hardened diff integrity validation with approved PR list including PR #332, PR #333, and PR #335",
+      "sha256": "d40e1138535203e08441157aed8d91c72a92f86cd5e1c12b7f50158690fc9a45",
+      "size_bytes": 58276
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher and Radar behavioral test suites (ccxt-dependent contract test run on hosted CI only)",
