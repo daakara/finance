@@ -15,12 +15,18 @@
 This document establishes the technical feasibility, architectural gap analysis, and smallest evidence-supported delivery plan for expanding ARX Terminal into German-listed equities and exchange-traded funds (ETFs) on Deutsche Börse Xetra (`XETR`).
 
 ### 1.1 Scope & Purpose
-- **Objective:** Evaluate the existing ARX software stack (Asset Discovery, Security Master, Market Data, Session Guard, Risk Engine, and Pre-Flight Cockpit) to determine what works today, identify first demonstrated blockers, and formulate a surgical delivery plan for German research workstation capability.
-- **Scope:** German-listed common equities, preferred equities (Vorzugsaktien), and UCITS ETFs trading on Deutsche Börse Xetra (`XETR`).
+- **Objective:** Evaluate the existing ARX software stack (Asset Discovery, Security Master, Market Data, Session Guard, Risk Engine, and Pre-Flight Cockpit) to determine what works today, identify first demonstrated blockers, and execute a surgical four-listing research pilot.
+- **Active Research Pilot Scope (Strictly Bounded):** Four contrasting Xetra listings only:
+  1. `SAP.DE` — ISIN `DE0007164600` (Ordinary Share)
+  2. `VOW3.DE` — ISIN `DE0007664039` (Preferred Share / Dual-class)
+  3. `EUNL.DE` — ISIN `IE00B4L5Y983` (Accumulating UCITS ETF)
+  4. `EXSA.DE` — ISIN `DE0002635307` (Distributing UCITS ETF)
+  *(Expansion to DAX 40 plus 10 ETFs is explicitly deferred until licensing clearance).*
 - **Research Preparation Only:** This work prepares interactive research capabilities. It does **not** activate automated scanning, production data acquisition, quantitative scoring publication, live execution routing, or Smart Money continuous ingestion.
 
 ### 1.2 Non-Authorization & Governance Invariants
-- **Non-Authorization Notice:** Recording this assessment and delivery plan does **NOT** authorize production data acquisition, automated background scanning, quantitative scoring publication, live order execution, or the lifting of any of ARX's six active operational holds (`HOLD_SEC_001`, `HOLD_SCAN_001`, `HOLD_EXEC_001`, `PHASE_3_HOLD`, `ARX_CONFLUENCE_INTEGRITY_HOLD`, `PHASE_A3_UX_HOLD`).
+- **Non-Authorization Notice:** Recording this assessment and pilot implementation does **NOT** authorize production data acquisition, automated background scanning, quantitative scoring publication, live order execution, or the lifting of any of ARX's six active operational holds (`HOLD_SEC_001`, `HOLD_SCAN_001`, `HOLD_EXEC_001`, `PHASE_3_HOLD`, `ARX_CONFLUENCE_INTEGRITY_HOLD`, `PHASE_A3_UX_HOLD`).
+- **Market Data Rights Precondition:** Technical access via yfinance daily bars is confirmed for offline research. However, contractual redistribution and display rights from Deutsche Börse AG are unresolved. Production publication on live Web/Cloudflare is strictly **`BLOCKED (DEUTSCHE_BOERSE_DATA_RIGHTS_UNRESOLVED)`**.
 - **SEC Form 4 Independence:** SEC Form 4 insider ingestion (`ARX-TRIAL-10-ISSUER-001` / Issue #165) applies strictly to US 1934 Act Section 16 reporting companies. German domestic insider transactions are governed separately under MAR Article 19 (BaFin Managers' Transactions). German insider and fundamental coverage is classified as a distinct future research track and is **not an extension of the SEC Form 4 grant**.
 - **Immutable Evidence Protection:** All existing production databases, historical lookback receipts, and paper-trading cohort fixtures remain completely untouched.
 
@@ -225,24 +231,33 @@ The assessment challenged whether a German research release requires expanding e
    - Empirical testing demonstrated that `yfinance` natively retrieves complete, high-integrity daily OHLCV series for Xetra instruments using the `.DE` suffix.
    - `EODHDMarketFetcher` already exists in ARX; removing its hardcoded `.US` suffix enables EODHD Xetra coverage (`.XETRA`).
    - `OpenFIGI` natively resolves structural subtypes, Composite FIGIs, and Share Class FIGIs for German assets when `exchCode="GY"` is passed or queries use `ID_ISIN`.
-2. **Technical Access vs. Contractual Entitlement (`NOT_CHECKED`):**
-   - While technical retrieval of Xetra data is functional through existing public/research APIs, contractual licensing for commercial redistribution of Deutsche Börse AG market data has **not been verified** and is recorded as `NOT_CHECKED`.
-3. **No Broad Directory Ingestion Required:**
+2. **Market Data Rights: `BLOCKED (DEUTSCHE_BOERSE_DATA_RIGHTS_UNRESOLVED)`:**
+   - While technical retrieval of daily OHLCV bars for Xetra symbols via `yfinance` is functional for offline research, commercial redistribution and public display rights from Deutsche Börse AG have **not been established**.
+   - Public production publication on live Web/Cloudflare is therefore strictly **`BLOCKED (DEUTSCHE_BOERSE_DATA_RIGHTS_UNRESOLVED)`** until contractual licensing or explicit safe-harbor terms are established. Research implementation remains isolated offline.
+3. **Official Xetra Session Boundaries & Daily-Bar Completion Rule:**
+   - Official Xetra continuous electronic trading operates from 09:00:00 to 17:30:00 CET.
+   - The closing auction (`Schlussauktion`) begins at 17:30:00 CET and concludes with a randomized end between 17:35:00 and 17:35:30 CET.
+   - Authoritative daily-bar completion is explicitly governed by **17:35:00 Europe/Berlin** (17:30 + 5-minute auction buffer). Daily bars must not be considered complete at raw 17:30:00, and must not be pruned while US markets remain open after 17:35 CET.
+4. **No Broad Directory Ingestion Required:**
    - Ingesting all 15,000+ instruments listed on Deutsche Börse would cause directory bloat and maintainability issues.
-   - A curated cohort of DAX 40 equities and top 10 core UCITS ETFs (`UB-DE-XETRA-PILOT-001`) satisfies institutional research needs with zero directory bloat.
-4. **No Multi-Currency Portfolio Engine Required:**
-   - Research workstation charting, technical analysis, and volatility scoring operate on relative price movements (%) and native currency units.
-   - By decoupling research visualization from live execution order sizing, the existing architecture supports German research without building a real-time FX conversion engine.
+   - The bounded 4-listing research pilot (`SAP.DE`, `VOW3.DE`, `EUNL.DE`, `EXSA.DE`) satisfies institutional capability proof with zero directory bloat. Broader DAX 40 + 10 ETFs coverage is deferred to future phases.
+5. **No Multi-Currency Portfolio Engine Required:**
+   - Research workstation charting, technical analysis, and volatility scoring operate on relative price movements (%) and native currency units (`EUR`).
+   - Sizing on USD accounts fails closed to `UNAVAILABLE (FX_CONVERSION_UNSUPPORTED)` with 0 executable shares, avoiding unverified FX parity assumptions.
 
 ---
 
 ## 6. Smallest Useful First Delivery Plan (Phased Roadmap)
 
 ### 6.1 Definition of Smallest Useful First Delivery
-The smallest useful delivery is a **"Xetra Research Workstation Pilot Slice"**:
-- **Target Universe:** Bounded cohort `UB-DE-XETRA-PILOT-001` (DAX 40 blue-chip equities + 10 core liquid UCITS ETFs).
+The smallest useful delivery is the **"Four-Listing Xetra Research Pilot"**:
+- **Target Universe:** Bounded 4-listing research cohort:
+  1. `SAP.DE` — ISIN `DE0007164600` (Ordinary Share)
+  2. `VOW3.DE` — ISIN `DE0007664039` (Preferred Share / Dual-class)
+  3. `EUNL.DE` — ISIN `IE00B4L5Y983` (Accumulating UCITS ETF)
+  4. `EXSA.DE` — ISIN `DE0002635307` (Distributing UCITS ETF)
 - **Functionality:** Full technical charting, moving averages, Stage Analysis, daily bar indicators, and Cornish-Fisher risk analysis in native `EUR`.
-- **Fail-Closed Enforcements:** SEC Form 4 insider flow, FINRA short interest, US earnings dates, and FX-dependent account sizing display explicit `UNAVAILABLE` state chips with honest explanations.
+- **Fail-Closed Enforcements:** SEC Form 4 insider flow, FINRA short interest, US earnings dates, and FX-dependent account sizing return explicit `UNAVAILABLE` states with honest explanations. Production publication remains `BLOCKED`.
 
 ---
 
@@ -250,45 +265,36 @@ The smallest useful delivery is a **"Xetra Research Workstation Pilot Slice"**:
 
 ```mermaid
 flowchart TD
-    Step1["Step 1: Security Master & OpenFIGI Adapter<br/>Parameterize exchCode ('GY') & support ISIN lookup"] --> Step2["Step 2: Exchange Calendar Binding<br/>Map XETR to Europe/Berlin in resolve_calendar_metadata"]
-    Step2 --> Step3["Step 3: Price Fetcher Suffix Handling<br/>Support .DE / XETRA in yfinance & EODHD without .US override"]
-    Step3 --> Step4["Step 4: Pruning Guard Calendar Alignment<br/>Pass instrument primary_exchange to validate_and_prune_daily_history"]
-    Step4 --> Step5["Step 5: Frontend EUR Presentation & State Decoupling<br/>Render € currency tokens; fail-closed UNAVAILABLE on Form 4"]
-    Step5 --> Step6["Step 6: Offline Qualification Suite (RQ-01..13)<br/>Run automated test harness across German cohort"]
+    Step1["Step 1: Security Master & OpenFIGI Adapter<br/>Parameterize venue context, add 'preference' mapping, prevent ADR/ordinary collisions"] --> Step2["Step 2: Exchange Calendar Binding<br/>Map XETR to Europe/Berlin; enforce 17:35 CET bar completion"]
+    Step2 --> Step3["Step 3: Price Fetcher Suffix Handling<br/>Preserve .DE / .XETRA in yfinance & EODHD without .US override"]
+    Step3 --> Step4["Step 4: Pruning Guard Calendar Alignment<br/>Pass XETR exchange to validate_and_prune_daily_history; preserve 30-obs VaR floor"]
+    Step4 --> Step5["Step 5: Analytical & FX Safety Gating<br/>Fail closed on cross-currency sizing; mark SEC/FINRA UNAVAILABLE"]
+    Step5 --> Step6["Step 6: Offline Qualification Suite<br/>Execute tests/test_german_market_pilot.py (15/15 PASSED)"]
 ```
 
-#### Step 1: Security Master & OpenFIGI Adapter Normalization
-- Parameterize `OpenFIGISubtypeAdapter.fetch_subtype_evidence` to accept exchange code (e.g. `exchCode="GY"`) and identifier type (`idType="ID_ISIN"`).
-- Fix `MAPPING_TABLE` in `analyst_dashboard/security_master/openfigi_adapter.py` to include `"preference": SecurityType.PREFERRED`.
-- *Dependencies:* None.
+#### Step 1: Security Master & OpenFIGI Adapter Normalization (`IMPLEMENTED`)
+- Parameterize `OpenFIGISubtypeAdapter.fetch_subtype_evidence` with venue context (`exch_code`, `mic_code`, `id_type`), distinguish composite vs venue FIGI, and treat ambiguous multi-venue matches as `UNVERIFIED`.
+- Add `"preference": SecurityType.PREFERRED` to `MAPPING_TABLE` in `analyst_dashboard/security_master/openfigi_adapter.py`.
+- In `normalization.py`, retain `isin`, `mic`, `share_class`, `currency`, `exchange_timezone`, `country_of_listing`. Prevent `SAP.DE` from colliding with US ADR `SAP` and `VOW3.DE` from colliding with ordinary `VOW`.
 
-#### Step 2: Exchange Calendar Routing & Metadata Resolution
-- Add `XETR` and `XETRA` to `SUPPORTED_EXCHANGE_MAP` in `analyst_dashboard/analyzers/advanced_risk_analyzer.py`:
-  ```python
-  "XETR": ("XETR", "Europe/Berlin"),
-  "XETRA": ("XETR", "Europe/Berlin"),
-  ```
-- *Dependencies:* Step 1.
+#### Step 2: Exchange Calendar Routing & 17:35 CET Session Completion (`IMPLEMENTED`)
+- Add `XETR` and `XETRA` to `SUPPORTED_EXCHANGE_MAP` in `analyst_dashboard/analyzers/advanced_risk_analyzer.py` mapping to `("XETR", "Europe/Berlin")`.
+- Enforce the 17:35 CET closing auction completion rule in `get_daily_bar_session_state`.
 
-#### Step 3: Market Data Fetcher Suffix Routing
-- In `analyst_dashboard/data/eodhd_fetcher.py`, inspect incoming ticker symbol before unconditionally appending `.US`; preserve `.XETRA` or `.DE`.
-- Ensure `analyst_dashboard/data/market_price_state.py` accepts `.DE` symbols without stripping suffixes.
-- *Dependencies:* Step 2.
+#### Step 3: Market Data Fetcher Suffix Routing (`IMPLEMENTED`)
+- In `analyst_dashboard/data/eodhd_fetcher.py`, preserve `.XETRA` and `.DE` without appending `.US`.
+- In `analyst_dashboard/data/asset_discovery.py`, add bounded `GERMAN_PILOT_CATALOG` searchable by ticker, ISIN, WKN, or company name.
 
-#### Step 4: Daily History Pruning Calendar Alignment
-- In `api/routes/analytics.py:1116`, update `validate_and_prune_daily_history` signature to accept `exchange: str = "XNYS"` and pass the resolved instrument exchange into `get_daily_bar_session_state`.
-- Prevents premature pruning of German daily bars between 17:30 and 22:00 CET.
-- *Dependencies:* Step 3.
+#### Step 4: Daily History Pruning Calendar Alignment (`IMPLEMENTED`)
+- In `api/routes/analytics.py`, pass resolved `exchange="XETR"` to `validate_and_prune_daily_history`, preventing completed German bars from being pruned while US markets remain open.
+- Preserve 30-observation floor for Cornish-Fisher VaR on Xetra assets.
 
-#### Step 5: Frontend EUR Presentation & Epistemic Decoupling
-- In `frontend/components/Navbar.tsx` and asset display cards, render native `EUR` / `€` formatting when instrument currency is `EUR`.
-- Present clear `UNAVAILABLE` state indicators for US-only metrics (SEC Form 4 Insider Alignment, FINRA Short Interest, US Treasury Macro Multipliers).
-- For ETFs, display prominent `UCITS ETF` chip and suppress equity Minervini VCP score.
-- *Dependencies:* Step 4.
+#### Step 5: Analytical Gating & Cross-Currency FX Safety (`IMPLEMENTED`)
+- In `confluence_engine.py` and `screener.py`, cross-currency position sizing for EUR assets on USD accounts returns `UNAVAILABLE (FX_CONVERSION_UNSUPPORTED)` and 0 executable shares.
+- Return explicit `UNAVAILABLE` status for US SEC Form 4 and FINRA ATS transparency.
 
-#### Step 6: Bounded Qualification Suite
-- Create offline test suite `tests/test_german_market_qualification.py` verifying the 4 test instruments across all 13 Release Qualification controls (RQ-01 to RQ-13).
-- *Dependencies:* Steps 1–5.
+#### Step 6: Bounded Qualification Suite (`PASSED`)
+- Automated test suite `tests/test_german_market_pilot.py` (15/15 tests passing) covers identity, collision prevention, discovery, calendar session timing, EODHD formatting, FX safety, and independent gating.
 
 ---
 
@@ -298,12 +304,13 @@ In accordance with ARX Terminal governance, the five independent lifecycle state
 
 | Subsystem / Capability | Assessment | Implementation | Qualification | Deployment | Operational Activation |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **Xetra Equities Architecture** | **`COMPLETED`** | `PROPOSED` | `PROPOSED` | `PROPOSED` | **`HELD`** (`HOLD_SCAN_001`) |
-| **UCITS ETF Architecture** | **`COMPLETED`** | `PROPOSED` | `PROPOSED` | `PROPOSED` | **`HELD`** (`HOLD_SCAN_001`) |
-| **Calendar Binding (`XETR`)** | **`COMPLETED`** | `PROPOSED` | `PROPOSED` | `PROPOSED` | **`HELD`** |
-| **OpenFIGI Normalization** | **`COMPLETED`** | `PROPOSED` | `PROPOSED` | `PROPOSED` | **`HELD`** |
-| **EUR Quote Display** | **`COMPLETED`** | `PROPOSED` | `PROPOSED` | `PROPOSED` | **`HELD`** |
-| **BaFin Insider Ingestion** | **`OUT_OF_SCOPE`** | `EXCLUDED` | `EXCLUDED` | `EXCLUDED` | **`HELD`** (`HOLD_SEC_001`) |
+| **4-Listing Pilot Universe** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`QUALIFIED`** (15/15) | **`BLOCKED`** (Rights) | **`HELD`** (`HOLD_SCAN_001`) |
+| **OpenFIGI & Subtype Mapping** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`QUALIFIED`** | **`BLOCKED`** (Rights) | **`HELD`** |
+| **XETR 17:35 CET Calendar** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`QUALIFIED`** | **`BLOCKED`** (Rights) | **`HELD`** |
+| **Cross-Currency FX Guard** | **`COMPLETED`** | **`IMPLEMENTED_OFFLINE`** | **`QUALIFIED`** | **`BLOCKED`** (Rights) | **`HELD`** |
+| **Production Publication** | **`COMPLETED`** | `DEFERRED` | `DEFERRED` | **`BLOCKED`** (Rights) | **`HELD`** |
+| **DAX 40 + 10 ETFs Expansion** | **`ASSESSED`** | `DEFERRED` | `DEFERRED` | `DEFERRED` | **`HELD`** |
+| **BaFin MAR 19 Ingestion** | **`OUT_OF_SCOPE`** | `EXCLUDED` | `EXCLUDED` | `EXCLUDED` | **`HELD`** (`HOLD_SEC_001`) |
 | **Live Order Execution** | **`OUT_OF_SCOPE`** | `EXCLUDED` | `EXCLUDED` | `EXCLUDED` | **`HELD`** (`HOLD_EXEC_001`) |
 
 ---
@@ -312,8 +319,8 @@ In accordance with ARX Terminal governance, the five independent lifecycle state
 
 All work is governed under existing ownership in **Issue #230** (*Radar discovery truth and coverage quality*), **Issue #166** (*Radar Master Tracker*), and canonical backlog item **`ARX-S4-RADAR-001`**:
 
-1. **AC-GER-01 (Identity Resolution):** Security Master resolves `SAP`, `VOW3`, `EUNL`, and `EXSA` to correct structural subtypes (`COMMON_STOCK`, `PREFERRED`, `ETF`) without crashing or inferring common stock for preferreds.
-2. **AC-GER-02 (Calendar Accuracy):** `get_daily_bar_session_state` uses `XETR` calendar; completed bars between 17:30 and 22:00 CET are never pruned.
-3. **AC-GER-03 (Price Action Integrity):** Valid daily candlestick history ($N \ge 30$) loads and computes technical indicators in native `EUR`.
-4. **AC-GER-04 (Epistemic Honesty):** Unsupported metrics (Form 4, FINRA short interest, US earnings dates) display explicit `UNAVAILABLE` state chips without breaking the UI.
-5. **AC-GER-05 (Zero Side Effects):** No changes to production databases, scheduler states, or SEC Form 4 pilot permissions.
+1. **AC-GER-01 (Identity & Collision Prevention):** Security Master resolves `SAP.DE`, `VOW3.DE`, `EUNL.DE`, and `EXSA.DE` with ISIN, MIC, share class, currency (`EUR`), and exchange timezone (`Europe/Berlin`), preventing `SAP.DE` from colliding with US ADR `SAP` and `VOW3.DE` from colliding with ordinary `VOW`.
+2. **AC-GER-02 (Calendar Accuracy & Session Close):** `get_daily_bar_session_state` uses `XETR` calendar with 17:35 CET close; completed bars are never pruned while US markets are open.
+3. **AC-GER-03 (FX Sizing Safety):** Position sizing for EUR assets on USD accounts fails closed to `UNAVAILABLE (FX_CONVERSION_UNSUPPORTED)` with 0 executable shares.
+4. **AC-GER-04 (Epistemic Honesty):** Unsupported US-only metrics (SEC Form 4, FINRA short interest, US earnings dates) display explicit `UNAVAILABLE` state chips without breaking the UI.
+5. **AC-GER-05 (Zero Side Effects):** No changes to production databases, scheduler states, or SEC Form 4 pilot permissions. Production publication remains strictly `BLOCKED (DEUTSCHE_BOERSE_DATA_RIGHTS_UNRESOLVED)`.
