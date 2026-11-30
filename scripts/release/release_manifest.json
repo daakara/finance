@@ -1,5 +1,5 @@
 {
-  "release_candidate_commit": "3d8dbb64972433911c6fa74937e7e1f47a169218",
+  "release_candidate_commit": "b31ad1272b084ffbfc6ba1a83fc674c56522cd9d",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
@@ -82,7 +82,7 @@
       "originating_pr_number": 337,
       "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
       "governing_requirement": "PR #337: Multi-exchange calendar caching, 17:35:30 CET Xetra auction buffer, and session completion semantics",
-      "sha256": "39aba9545d6fac358b12ea79ccc57084497f8dc5e2ac6a494f21803a6b6a1bd5",
+      "sha256": "c9a47890389dfe56c924b71e754a94035b49688ee5da7b4565501b62e03607db",
       "size_bytes": 101286
     },
     "data/research/sourced_fundamentals/raw/CIK0001045810/CIK0001045810_companyfacts.json": {
@@ -511,7 +511,7 @@
     },
     "api/routes/screener.py": {
       "operation": "M",
-      "sha256": "0cce1c69b8b062e07c5ebf7a1f10a0b6561a693970c704728bb0846f3be137e3",
+      "sha256": "568cc307673048673e3a62a32600ee48b2c884f777131d6371fcd9f42aa8c742",
       "size_bytes": 141380,
       "originating_pr_number": 337,
       "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
@@ -853,14 +853,6 @@
       "sha256": "154ddb630ddbe162c8d1355ff2a0197d0d25c675417d285ed253823ba439ed94",
       "size_bytes": 1211
     },
-    "analyst_dashboard/analyzers/confluence_engine.py": {
-      "operation": "M",
-      "originating_pr_number": 337,
-      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
-      "governing_requirement": "PR #337: International asset confluence evaluation and German research pilot support",
-      "sha256": "e37398bcc2de5ba5677ce43d2c8a555300009c000059691a36c656a7854a7622",
-      "size_bytes": 40765
-    },
     "analyst_dashboard/data/eodhd_fetcher.py": {
       "operation": "M",
       "originating_pr_number": 337,
@@ -922,7 +914,7 @@
       "originating_pr_number": 337,
       "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
       "governing_requirement": "PR #337: German market research pilot comprehensive behavioral test suite",
-      "sha256": "460ba70160af7efa796f739bf822c9ab92e8814fbec664bf3c86ce9a5204aa59",
+      "sha256": "5372bdccf26988ccc6c0ccf1ff2534c96a039515ff4445963596b09e17d295cc",
       "size_bytes": 42747
     }
   },
