@@ -1,12 +1,12 @@
 {
   "suite": "Gate H: 12 Adversarial Workflow Attacks (ARX-036-D12C)",
-  "candidate_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
-  "candidate_tree": "c184547ec329ddb23211713c72ad9da5545088b0",
-  "timestamp": "2026-11-30T17:26:44.431107+00:00",
+  "candidate_sha": "78780c890a8834ba592042982fcc4ce1c7d3f7ec",
+  "candidate_tree": "f862c8e1a1bea04edc824b0c1306c367e81914b0",
+  "timestamp": "2026-11-30T20:14:02.831073+00:00",
   "execution_context": {
-    "is_ci": true,
-    "github_run_id": "46472994462",
-    "github_job": "release_qualification"
+    "is_ci": false,
+    "github_run_id": null,
+    "github_job": null
   },
   "total_scenarios": 12,
   "passed_scenarios": 12,

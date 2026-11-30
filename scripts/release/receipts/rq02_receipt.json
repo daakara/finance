@@ -2,22 +2,22 @@
   "control_id": "RQ-02",
   "name": "Release Diff Integrity",
   "status": "PASS",
-  "start_time": "2026-11-30T17:26:37.887126+00:00",
-  "end_time": "2026-11-30T17:26:38.305158+00:00",
-  "duration_sec": 0.418,
-  "candidate_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
-  "source_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
-  "execution_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
+  "start_time": "2026-11-30T20:13:01.124895+00:00",
+  "end_time": "2026-11-30T20:13:04.245021+00:00",
+  "duration_sec": 3.12,
+  "candidate_sha": "78780c890a8834ba592042982fcc4ce1c7d3f7ec",
+  "source_sha": "78780c890a8834ba592042982fcc4ce1c7d3f7ec",
+  "execution_sha": "78780c890a8834ba592042982fcc4ce1c7d3f7ec",
   "target_branch": "release/production",
   "execution_context": {
     "repository": "daakara/finance",
-    "event_name": "workflow_dispatch",
+    "event_name": "local_execution",
     "pr_number": null,
-    "source_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
-    "execution_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
+    "source_sha": "78780c890a8834ba592042982fcc4ce1c7d3f7ec",
+    "execution_sha": "78780c890a8834ba592042982fcc4ce1c7d3f7ec",
     "base_sha": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
     "target_branch": "release/production",
-    "workflow_run_id": "46472994462",
+    "workflow_run_id": "local_run",
     "workflow_run_attempt": 1,
     "qualification_policy_version": "2.2.0-D074A4"
   },
@@ -36,7 +36,7 @@
     {
       "assertion": "Candidate commit exists in git repository history",
       "observed": {
-        "head_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2"
+        "head_sha": "78780c890a8834ba592042982fcc4ce1c7d3f7ec"
       },
       "passed": true
     },
@@ -44,7 +44,7 @@
       "assertion": "Base anchor shares verified Git lineage or ancestry with candidate",
       "observed": {
         "base_sha": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-        "head_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
+        "head_sha": "78780c890a8834ba592042982fcc4ce1c7d3f7ec",
         "is_direct_ancestor": true,
         "merge_base": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0"
       },
@@ -61,8 +61,8 @@
     {
       "assertion": "Candidate SHA matches or incorporates manifest release_candidate_commit",
       "observed": {
-        "head_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
-        "expected": "ff7519860ed727e9a0e09cafc5dfbfbaa682fedb"
+        "head_sha": "78780c890a8834ba592042982fcc4ce1c7d3f7ec",
+        "expected": "d2a85e22fc3d5a1712f04645c89017f67cf0dc8b"
       },
       "passed": true
     },
@@ -114,16 +114,16 @@
     }
   ],
   "evidence_paths": [
-    "/home/runner/work/finance/finance/scripts/release/release_manifest.json"
+    "/Users/iDavid/Projects/finance-combined-candidate/scripts/release/release_manifest.json"
   ],
   "evidence_digests": {
-    "/home/runner/work/finance/finance/scripts/release/release_manifest.json": "93f012587535be60da6e50962ee47eee9dc369e3573051c84e6008b3343b24a6"
+    "/Users/iDavid/Projects/finance-combined-candidate/scripts/release/release_manifest.json": "9d35518214a51a1b68bc1e5b2d735e8dd346d2b8e32cde6ad8ca126cb6812215"
   },
   "errors": [],
   "metadata": {
     "mode": "cumulative",
     "base_sha": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-    "head_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
+    "head_sha": "78780c890a8834ba592042982fcc4ce1c7d3f7ec",
     "total_diff_entries": 141,
     "approved_files_count": 114,
     "unapproved_count": 0,
@@ -132,5 +132,5 @@
     "unapproved_pr_count": 0,
     "policy_version": "2.2.0-D074A4"
   },
-  "receipt_digest": "b3f1e5e4fb28be5f4e5cfbdb849891e57001085997636dfd9e33a69d49c2147d"
+  "receipt_digest": "95c252fcda38d7b33f4b8a59be954165cddcb6244b57beee7759c1c55ab90d2a"
 }
