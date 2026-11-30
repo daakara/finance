@@ -7,8 +7,11 @@
 **Parent Scoping Specification:** [docs/research/multi-asset-coverage/EXPANDED_COVERAGE_SCOPE.md](file:///Users/iDavid/Projects/finance-docs-german-expansion/docs/research/multi-asset-coverage/EXPANDED_COVERAGE_SCOPE.md) (`DEC-EXP-01`)  
 **Active Work Register:** [docs/planning/ARX_ACTIVE_WORK_REGISTER_2026_11_24.md](file:///Users/iDavid/Projects/finance-docs-german-expansion/docs/planning/ARX_ACTIVE_WORK_REGISTER_2026_11_24.md)  
 **Lifecycle Status:** `OFFLINE_TESTED — QUALIFICATION_PENDING`  
-**Implementation Source Revision:** [PR #337](https://github.com/daakara/finance/pull/337) at commit [`79f88f1ba11d2eaec9acbea3e0eb89efb082d208`](https://github.com/daakara/finance/commit/79f88f1ba11d2eaec9acbea3e0eb89efb082d208) (base candidate [`e9da63a73c1d9f82d2f1f31f90b9649280b2a336`](https://github.com/daakara/finance/commit/e9da63a73c1d9f82d2f1f31f90b9649280b2a336))  
-**Combined Candidate Revision:** [candidate/pr334-pr337-combined](https://github.com/daakara/finance/tree/candidate/pr334-pr337-combined) at commit [`00a19c0c8ec5298bcb4cbbbf383da894be4c9c81`](https://github.com/daakara/finance/commit/00a19c0c8ec5298bcb4cbbbf383da894be4c9c81)  
+**Implementation Source Revision:** [PR #337](https://github.com/daakara/finance/pull/337) at commit [`e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51`](https://github.com/daakara/finance/commit/e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51) (base candidate [`79f88f1ba11d2eaec9acbea3e0eb89efb082d208`](https://github.com/daakara/finance/commit/79f88f1ba11d2eaec9acbea3e0eb89efb082d208))  
+**Combined Candidate Revision:** [candidate/pr334-pr337-combined](https://github.com/daakara/finance/tree/candidate/pr334-pr337-combined) at commit [`07cd51e23da629e5a1b32bb3f9ff7fe209c1fa0b`](https://github.com/daakara/finance/commit/07cd51e23da629e5a1b32bb3f9ff7fe209c1fa0b) (release candidate binding [`3d8dbb64972433911c6fa74937e7e1f47a169218`](https://github.com/daakara/finance/commit/3d8dbb64972433911c6fa74937e7e1f47a169218))  
+**Current Production Serving Anchors (Reconciled):**
+- **Cloudflare Pages:** Serving commit [`1e438b247b46a4b31686abc88a591a4126cdbab7`](https://github.com/daakara/finance/commit/1e438b247b46a4b31686abc88a591a4126cdbab7) (PR #335: Technical SEO metadata & Guided CTA fixes)
+- **Railway Web API:** Serving commit [`b5065863365d19d1317ef900d5147d10783eeedb`](https://github.com/daakara/finance/commit/b5065863365d19d1317ef900d5147d10783eeedb) (`07caa13d-fb10-46f7-8e2b-61a794e7e207`, PR #334: ARX-TERMINAL-42 framework-aware 404 security routing)  
 
 ---
 
@@ -263,7 +266,7 @@ The assessment challenged whether a German research release requires expanding e
    - Deployed production backend incorporates PR #334 (`b5065863`).
    - PR #334 changes are strictly isolated to API key authentication and security routing (`api/middleware/api_key_auth.py`, `scripts/release/`, and `tests/test_api_key_auth_routing_security.py`).
    - PR #337 changes touch security master, analytics routes, confluence engine, asset discovery, EODHD fetcher, and frontend currency formatting.
-   - Fully combined candidate branch `candidate/pr334-pr337-combined` at commit [`00a19c0c8ec5298bcb4cbbbf383da894be4c9c81`](https://github.com/daakara/finance/commit/00a19c0c8ec5298bcb4cbbbf383da894be4c9c81) was verified: zero file collisions, clean automatic merge, all 38 combined unit and security tests passed, and all 105 core regression tests passed.
+   - Fully combined candidate branch `candidate/pr334-pr337-combined` at commit [`07cd51e23da629e5a1b32bb3f9ff7fe209c1fa0b`](https://github.com/daakara/finance/commit/07cd51e23da629e5a1b32bb3f9ff7fe209c1fa0b) (candidate release binding [`3d8dbb64972433911c6fa74937e7e1f47a169218`](https://github.com/daakara/finance/commit/3d8dbb64972433911c6fa74937e7e1f47a169218)) was verified: zero file collisions, clean integration with deployed PR #334 and PR #335, all 38 combined unit and security tests passed, and all 105 core regression tests passed.
 
 ---
 
@@ -328,13 +331,25 @@ flowchart TD
   6. 30-observation Cornish-Fisher sufficiency floor and unbridged session gaps.
   7. Corporate action integrity: 2:1 stock split (`SAP.DE`) raw vs adjusted return integrity, double-adjustment prevention, cash distribution vs accumulating NAV separation (`EXSA.DE`).
   8. SQLite persistence roundtrip.
-- **Combined Candidate Verification (`candidate/pr334-pr337-combined` at `00a19c0c8ec5298bcb4cbbbf383da894be4c9c81`):**
+- **Combined Candidate Verification (`candidate/pr334-pr337-combined` at `07cd51e23da629e5a1b32bb3f9ff7fe209c1fa0b`, release candidate binding `3d8dbb64972433911c6fa74937e7e1f47a169218`):**
   - Combined German pilot + API key security routing tests: **38/38 passed**.
   - Core regression test suite: **105/105 passed**.
   - Frontend typecheck (`tsc --noEmit`): **0 errors**.
   - Frontend currency tests (`germanPilotFrontendCurrency.test.ts`): **PASSED** (EUR `€`, EUR without `.DE`, USD `$`, and missing currency without false `$`).
-  - Frontend release qualification runner (`rq04_frontend_regression.py`): **17/17 passed** (including Mobile Chart and Preflight Truth with default USD prop preservation).
-  - Release Master Runner (`run_release_ci_suite.py`): Passed RQ-01, RQ-04, RQ-05, RQ-06, RQ-07, RQ-08, RQ-09, RQ-11, and RQ-13. Correctly failed closed on RQ-02 and RQ-10 (manifest pinned to legacy candidate `7e97debe`) and RQ-03 (local live Postgres requirement in two-issuer trial).
+  - Frontend release qualification runner (`rq04_frontend_regression.py`): **17/17 passed** (including Mobile Chart and Preflight Truth with explicit verified USD prop passing).
+  - Release Qualification Suite:
+    - **RQ-01 (Candidate Identity & Ancestry):** `PASS` (lineage to base anchor `2eccc64a` verified).
+    - **RQ-02 (Release Diff Integrity):** `PASS` (all 142 changed files match release manifest, 11/11 adversarial falsification controls passed, 12/12 Gate H attacks passed).
+    - **RQ-04 (Frontend Regression):** `PASS` (17 tests passed, clean typecheck).
+    - **RQ-05 (Cross-Engine Invariants):** `PASS` (sizing floor, confluence truthfulness, risk copy).
+    - **RQ-06 (Governance Invariants):** `PASS` (canonical backlog schema and multi-gate invariants verified).
+    - **RQ-07 (Deployment Safety):** `PASS` (zero plaintext credentials in diff).
+    - **RQ-08 (Artifact Provenance):** `PASS` (cryptographic tree and execution SHA binding verified).
+    - **RQ-09 (Compatibility Suite):** `PASS` (all 4 deployment combinations C1..C4 + 13 adversarial scenarios verified).
+    - **RQ-11 (Rollback Readiness):** `PASS` (0-DDL verified, rollback targets bound).
+    - **RQ-13 (Financial Evidence):** `PASS` (transaction codes, coverage caps, synthetic suppression).
+    - **RQ-10 (Configuration Integrity):** Fails closed on `confluence_engine: engine hash mismatch` under `FROZEN_ENGINE_MANIFEST_V2_5_3.json` (as expected pending future financial model governance ratification).
+    - **RQ-03 (Backend Regression):** Local macOS lacks SysV SHM allocation for ephemeral `pgserver` in `test_smart_money_two_issuer_trial.py`, evaluated via hosted GitHub Actions container.
 
 ---
 
