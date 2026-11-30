@@ -945,19 +945,24 @@ def get_tactical_setup_for_symbol(
         )
 
 
-_XNYS_CALENDAR = None
+_EXCHANGE_CALENDARS: Dict[str, Any] = {}
 
 
 def get_exchange_calendar(exchange: str = "XNYS"):
-    """Cached accessor for exchange calendar instance."""
-    global _XNYS_CALENDAR
-    if _XNYS_CALENDAR is None:
+    """Cached accessor for exchange calendar instance. Supports multi-exchange caching."""
+    clean_ex = (exchange or "XNYS").upper().strip()
+    if clean_ex in ("XETRA", "FRA", "GER"):
+        clean_ex = "XETR"
+    elif clean_ex in ("NYSE", "NASDAQ", "BATS", "ARCA"):
+        clean_ex = "XNYS"
+
+    if clean_ex not in _EXCHANGE_CALENDARS:
         try:
-            _XNYS_CALENDAR = xcals.get_calendar(exchange)
+            _EXCHANGE_CALENDARS[clean_ex] = xcals.get_calendar(clean_ex)
         except Exception as e:
-            logger.warning(f"Could not load exchange calendar {exchange}: {e}")
-            _XNYS_CALENDAR = None
-    return _XNYS_CALENDAR
+            logger.warning(f"Could not load exchange calendar {clean_ex}: {e}")
+            _EXCHANGE_CALENDARS[clean_ex] = None
+    return _EXCHANGE_CALENDARS.get(clean_ex)
 
 
 def is_valid_daily_bar(open_val: Any, high_val: Any = None, low_val: Any = None, close_val: Any = None, volume_val: Any = None) -> bool:
@@ -1052,6 +1057,23 @@ def get_daily_bar_session_state(bar_timestamp: Any, now_utc: Optional[datetime] 
                 return "INVALID_SESSION"
 
             session_close = cal.session_close(date_str)
+            # Deutsche Börse Cash Market Trading Architecture (Xetra T7):
+            # 1. Calendar Close (Continuous Trading): concludes at 17:30:00 Europe/Berlin (CET/CEST).
+            # 2. Closing Auction (Schlussauktion): begins at 17:30:00 with scheduled price determination
+            #    at 17:35:00 plus randomized uncrossing end (Zufallsendung) of up to 30 seconds
+            #    (17:35:00–17:35:30 Europe/Berlin).
+            # 3. Post-Trading (Nachhandel): runs 17:35:30 to 20:00:00 Europe/Berlin for order maintenance
+            #    and trade reporting, but continuous order matching is closed.
+            # 4. ARX Daily-Bar Completion Policy (ARX_XETRA_AUCTION_BUFFER):
+            #    Daily OHLCV bars incorporate the official closing auction price. Because randomized
+            #    uncrossing can continue until 17:35:30 Europe/Berlin, marking bars complete at 17:35:00
+            #    is premature. Under ARX conservative policy (not an official exchange guarantee),
+            #    daily bars are marked COMPLETED_EXCHANGE_SESSION only after the 30-second uncrossing
+            #    window concludes (17:30:00 + 5 minutes 30 seconds = 17:35:30 Europe/Berlin).
+            clean_ex = exchange.upper().strip()
+            if clean_ex in ("XETR", "XETRA", "FRA", "GER"):
+                session_close = session_close + pd.Timedelta(minutes=5, seconds=30)
+
             if now_utc >= session_close:
                 return "COMPLETED_EXCHANGE_SESSION"
 
@@ -1074,7 +1096,8 @@ def get_daily_bar_session_state(bar_timestamp: Any, now_utc: Optional[datetime] 
 def validate_and_prune_daily_history(
     df: Optional[pd.DataFrame],
     is_crypto: bool = False,
-    now_utc: Optional[datetime] = None
+    now_utc: Optional[datetime] = None,
+    exchange: str = "XNYS",
 ) -> Tuple[Optional[pd.DataFrame], Dict[str, Any]]:
     """Prunes trailing invalid or open session bars and enforces interior numeric integrity.
 
@@ -1113,7 +1136,7 @@ def validate_and_prune_daily_history(
         is_bar_valid = is_valid_daily_bar(
             last_row["Open"], last_row["High"], last_row["Low"], last_row["Close"], last_row.get("Volume", 0)
         )
-        session_state = get_daily_bar_session_state(last_idx, now_utc=now_utc, is_crypto=is_crypto)
+        session_state = get_daily_bar_session_state(last_idx, now_utc=now_utc, exchange=exchange, is_crypto=is_crypto)
 
         if is_bar_valid and session_state == "COMPLETED_EXCHANGE_SESSION":
             break
@@ -1232,6 +1255,9 @@ def get_asset_analytics(
             clean_period = "1mo" if clean_period not in ["1d", "5d", "1mo"] else clean_period
 
         provider_source = "yfinance_crypto" if is_crypto_sym else "yfinance"
+        is_german_sym = upper_sym.endswith(".DE") or upper_sym in ("SAP.DE", "VOW3.DE", "EUNL.DE", "EXSA.DE")
+        resolved_exchange = "24/7" if is_crypto_sym else ("XETR" if is_german_sym else "XNYS")
+
         ticker_obj = yf.Ticker(fetch_sym)
         try:
             hist = ticker_obj.history(period=clean_period, interval=clean_interval)
@@ -1240,7 +1266,7 @@ def get_asset_analytics(
             hist = None
 
         if clean_interval == "1d":
-            pruned_hist, prune_meta = validate_and_prune_daily_history(hist, is_crypto=is_crypto_sym)
+            pruned_hist, prune_meta = validate_and_prune_daily_history(hist, is_crypto=is_crypto_sym, exchange=resolved_exchange)
             if prune_meta["valid"]:
                 hist = pruned_hist
             else:
@@ -1251,7 +1277,7 @@ def get_asset_analytics(
                 ticker_obj = yf.Ticker(f"{upper_sym}-USD")
                 try:
                     crypto_hist = ticker_obj.history(period=clean_period, interval=clean_interval)
-                    c_pruned, c_meta = validate_and_prune_daily_history(crypto_hist, is_crypto=True)
+                    c_pruned, c_meta = validate_and_prune_daily_history(crypto_hist, is_crypto=True, exchange="24/7")
                     if c_meta["valid"]:
                         hist = c_pruned
                         provider_source = "yfinance_crypto"
@@ -1273,7 +1299,7 @@ def get_asset_analytics(
                             "Volume": c["volume"],
                         })
                     db_df = pd.DataFrame(hist_data, index=pd.to_datetime([c["time"] for c in db_candles]))
-                    db_pruned, db_meta = validate_and_prune_daily_history(db_df, is_crypto=is_crypto_sym)
+                    db_pruned, db_meta = validate_and_prune_daily_history(db_df, is_crypto=is_crypto_sym, exchange=resolved_exchange)
                     if db_meta["valid"]:
                         hist = db_pruned
                         provider_source = "sqlite_cache"
@@ -1401,6 +1427,18 @@ def get_asset_analytics(
             instrument_obj = sec_master_service.get_or_resolve_instrument(upper_sym)
             sec_type_val = instrument_obj.security_type
             asset_class_val = instrument_obj.asset_class
+            resolved_inst_currency = getattr(instrument_obj, "currency", None)
+            if not resolved_inst_currency and ticker_obj is not None:
+                fast_info = getattr(ticker_obj, "fast_info", None)
+                if fast_info and hasattr(fast_info, "currency") and fast_info.currency:
+                    resolved_inst_currency = str(fast_info.currency).upper().strip()
+                elif hasattr(ticker_obj, "history_metadata") and isinstance(ticker_obj.history_metadata, dict):
+                    meta_curr = ticker_obj.history_metadata.get("currency")
+                    if meta_curr:
+                        resolved_inst_currency = str(meta_curr).upper().strip()
+            if resolved_inst_currency:
+                resolved_inst_currency = str(resolved_inst_currency).upper().strip()
+
             instrument_envelope = {
                 "symbol": instrument_obj.symbol,
                 "provider_symbol": instrument_obj.provider_symbol,
@@ -1411,6 +1449,13 @@ def get_asset_analytics(
                 "classification_status": instrument_obj.classification_status.value if hasattr(instrument_obj.classification_status, "value") else str(instrument_obj.classification_status),
                 "execution_eligibility": instrument_obj.execution_eligibility.value if hasattr(instrument_obj.execution_eligibility, "value") else str(instrument_obj.execution_eligibility),
                 "classification_authority": instrument_obj.classification_authority,
+                "isin": getattr(instrument_obj, "isin", None),
+                "mic": getattr(instrument_obj, "mic", None),
+                "share_class": getattr(instrument_obj, "share_class", None),
+                "currency": resolved_inst_currency,
+                "exchange_timezone": getattr(instrument_obj, "exchange_timezone", None),
+                "country_of_listing": getattr(instrument_obj, "country_of_listing", None),
+                "stable_identifiers": instrument_obj.stable_identifiers,
             }
         except Exception as e:
             logger.warning(f"Security Master resolution failed for {upper_sym}: {e}")
@@ -1426,6 +1471,10 @@ def get_asset_analytics(
                 "classification_status": "UNVERIFIED",
                 "execution_eligibility": "FAIL_CLOSED",
                 "classification_authority": "ARX_SERVER_SECURITY_MASTER",
+                "currency": None,
+                "exchange_timezone": None,
+                "country_of_listing": None,
+                "stable_identifiers": {},
             }
 
         # Resolve authoritative exchange calendar and timezone metadata
@@ -1942,6 +1991,7 @@ def get_asset_analytics(
             "interval": clean_interval,
             "userRole": clean_role,
             "currentPrice": effective_display_price,
+            "currency": instrument_envelope.get("currency"),
             "liveSpotPrice": live_spot_price,
             "liveObservedAt": market_price_state.live_observed_at,
             "liveSource": market_price_state.live_source,

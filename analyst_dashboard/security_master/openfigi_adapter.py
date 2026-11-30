@@ -42,6 +42,12 @@ class OpenFIGISubtypeEvidence:
         composite_figi: Optional[str] = None,
         share_class_figi: Optional[str] = None,
         exch_code: Optional[str] = None,
+        isin: Optional[str] = None,
+        mic: Optional[str] = None,
+        currency: Optional[str] = None,
+        share_class: Optional[str] = None,
+        country_of_listing: Optional[str] = None,
+        is_fund_structure: bool = False,
         raw_payload: Optional[Dict[str, Any]] = None,
         error_message: Optional[str] = None,
         observed_at: Optional[str] = None,
@@ -57,6 +63,12 @@ class OpenFIGISubtypeEvidence:
         self.composite_figi = composite_figi
         self.share_class_figi = share_class_figi
         self.exch_code = exch_code
+        self.isin = isin
+        self.mic = mic
+        self.currency = currency
+        self.share_class = share_class
+        self.country_of_listing = country_of_listing
+        self.is_fund_structure = is_fund_structure
         self.raw_payload = raw_payload or {}
         self.error_message = error_message
         self.observed_at = observed_at or datetime.now(timezone.utc).isoformat()
@@ -75,6 +87,12 @@ class OpenFIGISubtypeEvidence:
             "composite_figi": self.composite_figi,
             "share_class_figi": self.share_class_figi,
             "exch_code": self.exch_code,
+            "isin": self.isin,
+            "mic": self.mic,
+            "currency": self.currency,
+            "share_class": self.share_class,
+            "country_of_listing": self.country_of_listing,
+            "is_fund_structure": self.is_fund_structure,
             "raw_payload": self.raw_payload,
             "error_message": self.error_message,
             "observed_at": self.observed_at,
@@ -91,6 +109,7 @@ MAPPING_TABLE = {
     "mutual fund": SecurityType.ETF,
     "preferred stock": SecurityType.PREFERRED,
     "preference shares": SecurityType.PREFERRED,
+    "preference": SecurityType.PREFERRED,
     "warrant": SecurityType.WARRANT,
     "equity wrt": SecurityType.WARRANT,
     "unit": SecurityType.UNIT,
@@ -163,10 +182,19 @@ class OpenFIGISubtypeAdapter:
         # Fail closed on unrecognized vocabulary
         return SecurityType.UNKNOWN, ClassificationStatus.UNVERIFIED
 
-    def fetch_subtype_evidence(self, symbol: str) -> OpenFIGISubtypeEvidence:
+    def fetch_subtype_evidence(
+        self,
+        symbol: str,
+        exch_code: Optional[str] = None,
+        id_type: str = "TICKER",
+        mic_code: Optional[str] = None,
+        currency: Optional[str] = None,
+        isin: Optional[str] = None,
+    ) -> OpenFIGISubtypeEvidence:
         """
         Queries OpenFIGI v3 mapping for ticker symbol.
         Respects provider-global rolling rate limit.
+        Parameterizes venue context (exchCode, micCode, idType) and distinguishes composite vs venue FIGI.
         """
         clean_symbol = symbol.strip().upper()
         if not clean_symbol:
@@ -190,7 +218,24 @@ class OpenFIGISubtypeAdapter:
                     classification_status=ClassificationStatus.UNVERIFIED,
                 )
 
-        payload = [{"idType": "TICKER", "idValue": clean_symbol, "exchCode": "US"}]
+        is_german = clean_symbol.endswith(".DE") or (exch_code in ("GR", "XETR", "FRA"))
+        resolved_exch_code = exch_code or ("GR" if is_german else "US")
+        resolved_id_type = id_type
+        id_val = clean_symbol
+        if is_german and id_type == "TICKER" and clean_symbol.endswith(".DE"):
+            id_val = clean_symbol[:-3]
+        if isin and id_type == "ID_ISIN":
+            id_val = isin
+
+        query_item: Dict[str, Any] = {"idType": resolved_id_type, "idValue": id_val}
+        if mic_code:
+            query_item["micCode"] = mic_code
+        elif resolved_exch_code:
+            query_item["exchCode"] = resolved_exch_code
+        if currency:
+            query_item["currency"] = currency
+
+        payload = [query_item]
 
         try:
             resp = self.session.post(
@@ -237,21 +282,54 @@ class OpenFIGISubtypeAdapter:
                     )
 
                 match = data_list[0]
+                if len(data_list) > 1:
+                    target_exch = (mic_code or resolved_exch_code or "").upper()
+                    exact_matches = [
+                        d for d in data_list
+                        if (d.get("exchCode") and d.get("exchCode").upper() == target_exch) or
+                           (d.get("micCode") and d.get("micCode").upper() == target_exch)
+                    ]
+                    if len(exact_matches) == 1:
+                        match = exact_matches[0]
+                    else:
+                        types = {self.normalize_security_type(d.get("securityType"), d.get("securityType2"))[0] for d in data_list}
+                        if len(types) > 1:
+                            raw_type = match.get("securityType")
+                            raw_type2 = match.get("securityType2")
+                            sec_type, _ = self.normalize_security_type(raw_type, raw_type2)
+                            return OpenFIGISubtypeEvidence(
+                                symbol=clean_symbol,
+                                success=True,
+                                security_type=sec_type,
+                                classification_status=ClassificationStatus.UNVERIFIED,
+                                raw_security_type=raw_type,
+                                raw_security_type2=raw_type2,
+                                market_sector=match.get("marketSector"),
+                                figi=match.get("figi"),
+                                composite_figi=match.get("compositeFIGI"),
+                                share_class_figi=match.get("shareClassFIGI"),
+                                exch_code=match.get("exchCode"),
+                                is_fund_structure=sec_type == SecurityType.ETF,
+                                raw_payload={"data": data_list, "ambiguous_matches": len(data_list)},
+                                error_message="AMBIGUOUS_MULTI_VENUE_MATCH",
+                            )
+
                 raw_type = match.get("securityType")
                 raw_type2 = match.get("securityType2")
                 sector = match.get("marketSector")
                 figi = match.get("figi")
                 composite_figi = match.get("compositeFIGI")
                 share_class_figi = match.get("shareClassFIGI")
-                exch_code = match.get("exchCode")
+                match_exch_code = match.get("exchCode")
 
                 sec_type, status = self.normalize_security_type(raw_type, raw_type2)
+                is_fund = (sec_type == SecurityType.ETF)
 
                 safe_raw = {
                     "figi": figi,
                     "name": match.get("name"),
                     "ticker": match.get("ticker"),
-                    "exchCode": exch_code,
+                    "exchCode": match_exch_code,
                     "securityType": raw_type,
                     "securityType2": raw_type2,
                     "marketSector": sector,
@@ -269,7 +347,8 @@ class OpenFIGISubtypeAdapter:
                     figi=figi,
                     composite_figi=composite_figi,
                     share_class_figi=share_class_figi,
-                    exch_code=exch_code,
+                    exch_code=match_exch_code,
+                    is_fund_structure=is_fund,
                     raw_payload=safe_raw,
                 )
             elif resp.status_code == 429:

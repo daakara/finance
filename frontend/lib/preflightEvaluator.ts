@@ -78,6 +78,7 @@ export interface PreFlightChecklistInputs {
   canSizeTrade?: boolean | null;
   decisionState?: string;
   evidenceStatus?: string;
+  currency?: string | null;
   // Provenance & Authority Inputs (Gate 2 Invariants)
   dataSource?: "live" | "historical" | "synthetic" | "curated" | "fallback" | "unavailable" | string | null;
   isSynthetic?: boolean | null;
@@ -1156,9 +1157,11 @@ export function evaluatePreFlightChecks(
     : "bg-amber-950/80 text-amber-300 border-amber-700/80";
 
   // Formatted Trade Plan Elements
-  const entryZoneStr = (safeEntryMin !== null && safeEntryMax !== null) ? `$${safeEntryMin.toFixed(2)} – $${safeEntryMax.toFixed(2)}` : "Unavailable (Awaiting Technical Structure)";
-  const stopLossStr = safeStop !== null ? `$${safeStop.toFixed(2)} (${stopLossPct}%)` : "Unavailable (Trader Defined Stop Required)";
-  const target1Str = safeTarget !== null ? `$${safeTarget.toFixed(2)} (+${target1Pct}%)` : "Unavailable (Trader Defined Target Required)";
+  const resolvedCurr = inputs.currency ? inputs.currency.toUpperCase().trim() : null;
+  const currSym = resolvedCurr === "EUR" ? "€" : (resolvedCurr === "USD" ? "$" : (resolvedCurr ? `${resolvedCurr} ` : ""));
+  const entryZoneStr = (safeEntryMin !== null && safeEntryMax !== null) ? `${currSym}${safeEntryMin.toFixed(2)} – ${currSym}${safeEntryMax.toFixed(2)}` : "Unavailable (Awaiting Technical Structure)";
+  const stopLossStr = safeStop !== null ? `${currSym}${safeStop.toFixed(2)} (${stopLossPct}%)` : "Unavailable (Trader Defined Stop Required)";
+  const target1Str = safeTarget !== null ? `${currSym}${safeTarget.toFixed(2)} (+${target1Pct}%)` : "Unavailable (Trader Defined Target Required)";
   const safeTarget2 = typeof takeProfit2 === "number" && Number.isFinite(takeProfit2) && takeProfit2 > 0
     ? takeProfit2
     : null;
@@ -1167,7 +1170,7 @@ export function evaluatePreFlightChecks(
     : null;
   const target2Pct = target2Return === null ? "N/A" : target2Return.toFixed(2);
   const target2Distance = target2Return === null ? "" : ` (${target2Return > 0 ? "+" : ""}${target2Pct}%)`;
-  const target2Str = safeTarget2 === null ? "Unavailable" : `$${safeTarget2.toFixed(2)}${target2Distance}`;
+  const target2Str = safeTarget2 === null ? "Unavailable" : `${currSym}${safeTarget2.toFixed(2)}${target2Distance}`;
 
   // Invariants 1-4: Canonical evidenceMeta evaluation
   const evidenceMeta = (() => {

@@ -263,6 +263,12 @@ class SecurityMasterRepository:
                     classification_timestamp=row["classification_timestamp"],
                     source_provenance=prov,
                     stable_identifiers=stable_ids,
+                    isin=stable_ids.get("isin"),
+                    mic=stable_ids.get("mic"),
+                    share_class=stable_ids.get("share_class"),
+                    currency=stable_ids.get("currency", "USD"),
+                    exchange_timezone=stable_ids.get("exchange_timezone", "America/New_York"),
+                    country_of_listing=stable_ids.get("country_of_listing"),
                 )
 
                 # Populate LRU

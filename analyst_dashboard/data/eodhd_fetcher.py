@@ -8,7 +8,77 @@ from typing import Optional, Dict, Any
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_EODHD_KEY = os.getenv("EODHD_API_KEY", "")
+def resolve_eodhd_credential() -> str:
+    """Resolves EODHD API credential from the environment using documented precedence.
+
+    Documented Configuration Contract:
+    1. EODHD_API_KEY (canonical repository configuration, per .env.example and render.yaml)
+    2. EODHD_API_TOKEN (supported alias matching official EODHD API query parameter nomenclature)
+
+    If both are set, EODHD_API_KEY takes precedence.
+    """
+    key = os.getenv("EODHD_API_KEY")
+    if key and key.strip():
+        return key.strip()
+    token = os.getenv("EODHD_API_TOKEN")
+    if token and token.strip():
+        return token.strip()
+    return ""
+
+
+DEFAULT_EODHD_KEY = resolve_eodhd_credential()
+
+
+# Authoritative per-provider symbol mapping for German research pilot listings
+GERMAN_PILOT_PROVIDER_SYMBOL_MAP: Dict[str, Dict[str, str]] = {
+    "SAP.DE": {
+        "yfinance": "SAP.DE",
+        "eodhd": "SAP.XETRA",
+        "openfigi_ticker": "SAP GY",
+        "isin": "DE0007164600",
+    },
+    "VOW3.DE": {
+        "yfinance": "VOW3.DE",
+        "eodhd": "VOW3.XETRA",
+        "openfigi_ticker": "VOW3 GY",
+        "isin": "DE0007664039",
+    },
+    "EUNL.DE": {
+        "yfinance": "EUNL.DE",
+        "eodhd": "EUNL.XETRA",
+        "openfigi_ticker": "EUNL GY",
+        "isin": "IE00B4L5Y983",
+    },
+    "EXSA.DE": {
+        "yfinance": "EXSA.DE",
+        "eodhd": "EXSA.XETRA",
+        "openfigi_ticker": "EXSA GY",
+        "isin": "DE0002635307",
+    },
+}
+
+
+def format_eodhd_ticker(symbol: str) -> str:
+    """Formats ticker symbol for EODHD API using explicit per-provider mapping and Xetra conventions.
+
+    EODHD requires '.XETRA' exchange code for Deutsche Börse Xetra instruments (e.g. 'SAP.XETRA').
+    Yahoo Finance '.DE' suffixes MUST NOT be forwarded to EODHD as '.DE' since '.DE' is not a valid EODHD exchange code.
+    """
+    upper = symbol.upper().strip()
+    if upper in GERMAN_PILOT_PROVIDER_SYMBOL_MAP:
+        return GERMAN_PILOT_PROVIDER_SYMBOL_MAP[upper]["eodhd"]
+    if "-" in upper:  # Crypto (e.g. BTC-USD -> BTC-USD.CC)
+        return f"{upper}.CC"
+    if upper.endswith(".XETRA") or upper.endswith(".F"):
+        return upper
+    if upper.endswith(".DE"):
+        return f"{upper[:-3]}.XETRA"
+    if upper.endswith(".US"):
+        return upper
+    if "." in upper:
+        return upper
+    return f"{upper}.US"
+
 
 class EODHDMarketFetcher:
     """Institutional real-time quote, intraday tape, and EOD historical candlestick fetcher."""
@@ -16,17 +86,18 @@ class EODHDMarketFetcher:
     BASE_URL = "https://eodhd.com/api"
 
     def __init__(self, api_key: Optional[str] = None):
-        self.api_key = api_key or DEFAULT_EODHD_KEY
+        self.api_key = (api_key if api_key is not None else resolve_eodhd_credential()).strip()
+
+    def is_configured(self) -> bool:
+        """Returns True only when an API key is present."""
+        return bool(self.api_key and self.api_key.strip())
 
     def fetch_realtime_quote(self, symbol: str) -> Optional[Dict[str, Any]]:
         """Fetch live ticker snapshot including bid/ask, VWAP proxy, and 24h change."""
-        if not self.api_key:
+        if not self.is_configured():
             return None
 
-        upper = symbol.upper().strip()
-        ticker_code = f"{upper}.US" if not upper.endswith(".US") and "-" not in upper else upper
-        if "-" in upper:  # Crypto (e.g. BTC-USD -> BTC-USD.CC)
-            ticker_code = f"{upper}.CC"
+        ticker_code = format_eodhd_ticker(symbol)
 
         url = f"{self.BASE_URL}/real-time/{ticker_code}"
         params = {"api_token": self.api_key, "fmt": "json"}
@@ -44,13 +115,10 @@ class EODHDMarketFetcher:
 
     def fetch_historical_candles(self, symbol: str, period_days: int = 365) -> Optional[pd.DataFrame]:
         """Fetch EOD historical OHLCV candles as a clean Pandas DataFrame."""
-        if not self.api_key:
+        if not self.is_configured():
             return None
 
-        upper = symbol.upper().strip()
-        ticker_code = f"{upper}.US" if not upper.endswith(".US") and "-" not in upper else upper
-        if "-" in upper:
-            ticker_code = f"{upper}.CC"
+        ticker_code = format_eodhd_ticker(symbol)
 
         url = f"{self.BASE_URL}/eod/{ticker_code}"
         params = {

@@ -754,6 +754,7 @@ export interface AnalyticsResponse {
   period: string;
   interval: string;
   currentPrice: number | null;
+  currency?: string;
   liveSpotPrice?: number | null;
   liveObservedAt?: number | null;
   liveSource?: string;

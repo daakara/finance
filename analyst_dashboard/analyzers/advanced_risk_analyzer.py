@@ -36,6 +36,12 @@ SUPPORTED_EXCHANGE_MAP: Dict[str, Tuple[str, str]] = {
     "BZX": ("BATS", "America/New_York"),
     "BTS": ("BATS", "America/New_York"),
 
+    # German Equities / ETFs (Xetra)
+    "XETR": ("XETR", "Europe/Berlin"),
+    "XETRA": ("XETR", "Europe/Berlin"),
+    "FRA": ("XETR", "Europe/Berlin"),
+    "GER": ("XETR", "Europe/Berlin"),
+
     # Crypto 24/7
     "24/7": ("24/7", "UTC"),
     "CRYPTO": ("24/7", "UTC"),
