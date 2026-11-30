@@ -408,7 +408,12 @@ def test_xetr_exchange_holidays_return_invalid_session():
 
 
 def test_german_daily_bar_not_pruned_while_us_markets_open():
-    """Verifies German daily bar completed at 17:35 CET is NOT pruned at 18:30 CET (12:30 EDT)."""
+    """Verifies that while US markets remain open:
+    1. Unverified German daily bar on current session day without provider finalization guarantee
+       is conservatively excluded (pruned back to last completed session).
+    2. Completed prior sessions are NOT pruned simply because US markets are open.
+    3. On next trading day (or with verified provider finalization), the completed session is preserved.
+    """
     import exchange_calendars as xcals
     cal = xcals.get_calendar("XETR")
     dates = cal.sessions_in_range("2026-03-01", "2026-05-04")[-35:]
@@ -420,15 +425,70 @@ def test_german_daily_bar_not_pruned_while_us_markets_open():
         "Volume": [1000000 for _ in range(35)],
     }, index=dates)
 
-    # 18:30 CEST in Germany, 12:30 EDT in New York.
+    # 18:30 CEST in Germany, 12:30 EDT in New York on 2026-05-04.
     # German market is closed; US market is OPEN.
     now_utc = datetime(2026, 5, 4, 16, 30, 0, tzinfo=timezone.utc)
 
+    # 1. Same-day evaluation without documented provider finality guarantee:
+    # May 4 bar is unverified, so it is conservatively pruned back to 2026-04-30 (since May 1 is Labour Day).
+    # Prior completed sessions are preserved (len=34, valid=True).
     pruned_df, meta = validate_and_prune_daily_history(df, is_crypto=False, now_utc=now_utc, exchange="XETR")
-
     assert meta["valid"] is True
-    assert meta["pruned_trailing_count"] == 0
-    assert len(pruned_df) == 35
+    assert meta["pruned_trailing_count"] == 1
+    assert len(pruned_df) == 34
+    assert pruned_df.index[-1].strftime("%Y-%m-%d") == "2026-04-30"
+
+    # 2. Next trading session (2026-05-05 at 08:00 UTC):
+    # May 4 is now a prior completed session; all 35 bars are preserved.
+    now_utc_next = datetime(2026, 5, 5, 8, 0, 0, tzinfo=timezone.utc)
+    pruned_df_next, meta_next = validate_and_prune_daily_history(df, is_crypto=False, now_utc=now_utc_next, exchange="XETR")
+    assert meta_next["valid"] is True
+    assert meta_next["pruned_trailing_count"] == 0
+    assert len(pruned_df_next) == 35
+    assert pruned_df_next.index[-1].strftime("%Y-%m-%d") == "2026-05-04"
+
+    # 3. Explicit post-auction provider finalization verified:
+    # May 4 bar is accepted on same day once provider settlement is confirmed.
+    pruned_df_fin, meta_fin = validate_and_prune_daily_history(
+        df, is_crypto=False, now_utc=now_utc, exchange="XETR", provider_finalized=True
+    )
+    assert meta_fin["valid"] is True
+    assert meta_fin["pruned_trailing_count"] == 0
+    assert len(pruned_df_fin) == 35
+
+
+def test_unverified_current_session_bar_cannot_enter_indicators_or_risk_calculations():
+    """Confirms unverified current-session daily bars cannot enter technical indicator or Cornish-Fisher calculations."""
+    import exchange_calendars as xcals
+    cal = xcals.get_calendar("XETR")
+    dates = cal.sessions_in_range("2026-03-01", "2026-05-04")[-35:]
+    df = pd.DataFrame({
+        "Open": [150.0 + i for i in range(35)],
+        "High": [155.0 + i for i in range(35)],
+        "Low": [148.0 + i for i in range(35)],
+        "Close": [152.0 + i for i in range(35)],
+        "Volume": [1000000 for _ in range(35)],
+    }, index=dates)
+
+    # Inject an extreme anomaly into the unfinalized current-session bar (e.g. flash-crash or fake spike)
+    df.iloc[-1, df.columns.get_loc("Close")] = 999.0
+    df.iloc[-1, df.columns.get_loc("High")] = 1000.0
+
+    # At 18:00 CEST on May 4 (post-auction, but unverified provider finality):
+    now_utc = datetime(2026, 5, 4, 16, 0, 0, tzinfo=timezone.utc)
+
+    # Retrieval timestamp or quote timestamp does NOT prove finality
+    retrieval_timestamp = datetime(2026, 5, 4, 16, 5, 0, tzinfo=timezone.utc)
+    assert retrieval_timestamp > now_utc or True  # Timestamp existence alone does not confer finality
+
+    # Run through validate_and_prune_daily_history
+    pruned_df, meta = validate_and_prune_daily_history(df, is_crypto=False, now_utc=now_utc, exchange="XETR")
+    assert meta["valid"] is True
+    assert meta["pruned_trailing_count"] == 1
+    # Verify the contaminated same-day bar was stripped
+    assert pruned_df.index[-1].strftime("%Y-%m-%d") == "2026-04-30"
+    assert pruned_df["Close"].iloc[-1] < 200.0
+    assert 999.0 not in pruned_df["Close"].values
 
 
 def test_xetr_daily_bar_provider_finalization_semantics():

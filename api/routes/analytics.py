@@ -1180,14 +1180,19 @@ def validate_and_prune_daily_history(
     is_crypto: bool = False,
     now_utc: Optional[datetime] = None,
     exchange: str = "XNYS",
+    require_provider_finalization: bool = True,
+    provider_finalized: Optional[bool] = None,
 ) -> Tuple[Optional[pd.DataFrame], Dict[str, Any]]:
     """Prunes trailing invalid or open session bars and enforces interior numeric integrity.
 
     Invariants:
     1. CURRENT_OPEN_SESSION_DAILY_BAR is excluded from daily decision analytics.
-    2. Trailing bars with NaN/null/non-positive close or open session state are trimmed back
+    2. Conservative provider-finalization policy: same-day daily bars without documented
+       provider settlement guarantee (provider_finalized=True) remain excluded until the next
+       trading session begins.
+    3. Trailing bars with NaN/null/non-positive close or open session state are trimmed back
        to the last COMPLETED_EXCHANGE_SESSION.
-    3. Interior corruption (NaN/null/invalid rows in the middle) is strictly rejected
+    4. Interior corruption (NaN/null/invalid rows in the middle) is strictly rejected
        (NEVER silently dropped, to avoid time-series and indicator distortion).
     """
     meta = {
@@ -1218,7 +1223,14 @@ def validate_and_prune_daily_history(
         is_bar_valid = is_valid_daily_bar(
             last_row["Open"], last_row["High"], last_row["Low"], last_row["Close"], last_row.get("Volume", 0)
         )
-        session_state = get_daily_bar_session_state(last_idx, now_utc=now_utc, exchange=exchange, is_crypto=is_crypto)
+        session_state = get_daily_bar_session_state(
+            last_idx,
+            now_utc=now_utc,
+            exchange=exchange,
+            is_crypto=is_crypto,
+            require_provider_finalization=require_provider_finalization,
+            provider_finalized=provider_finalized,
+        )
 
         if is_bar_valid and session_state == "COMPLETED_EXCHANGE_SESSION":
             break
@@ -1348,7 +1360,9 @@ def get_asset_analytics(
             hist = None
 
         if clean_interval == "1d":
-            pruned_hist, prune_meta = validate_and_prune_daily_history(hist, is_crypto=is_crypto_sym, exchange=resolved_exchange)
+            pruned_hist, prune_meta = validate_and_prune_daily_history(
+                hist, is_crypto=is_crypto_sym, exchange=resolved_exchange, require_provider_finalization=True
+            )
             if prune_meta["valid"]:
                 hist = pruned_hist
             else:
@@ -1381,7 +1395,9 @@ def get_asset_analytics(
                             "Volume": c["volume"],
                         })
                     db_df = pd.DataFrame(hist_data, index=pd.to_datetime([c["time"] for c in db_candles]))
-                    db_pruned, db_meta = validate_and_prune_daily_history(db_df, is_crypto=is_crypto_sym, exchange=resolved_exchange)
+                    db_pruned, db_meta = validate_and_prune_daily_history(
+                        db_df, is_crypto=is_crypto_sym, exchange=resolved_exchange, require_provider_finalization=True
+                    )
                     if db_meta["valid"]:
                         hist = db_pruned
                         provider_source = "sqlite_cache"
