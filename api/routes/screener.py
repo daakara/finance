@@ -2201,6 +2201,9 @@ def calculate_trade_position_size(
     can_size_trade: bool = True,
     execution_hazard: Optional[str] = None,
     adv_20d: Optional[float] = None,
+    currency: str = "USD",
+    account_currency: str = "USD",
+    fx_rate: Optional[float] = None,
 ):
     """Interactive Position Sizer calculating exact share quantities, risk limit, and Kelly allocation."""
     hazard_bool = None
@@ -2216,6 +2219,9 @@ def calculate_trade_position_size(
         can_size_trade=can_size_trade,
         execution_hazard=hazard_bool,
         adv_20d=adv_20d,
+        currency=currency,
+        account_currency=account_currency,
+        fx_conversion_rate=fx_rate,
     )
 
 

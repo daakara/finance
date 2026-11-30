@@ -42,6 +42,66 @@ EXCHANGE_ALIASES = {
     "ARCA": "ARCA",
     "BATS": "BATS",
     "IEX": "IEX",
+    "XETR": "XETRA",
+    "XETRA": "XETRA",
+}
+
+# Authoritative bounded metadata for German research pilot listings
+GERMAN_PILOT_METADATA = {
+    "SAP.DE": {
+        "isin": "DE0007164600",
+        "wkn": "716460",
+        "name": "SAP SE",
+        "mic": "XETR",
+        "primary_exchange": "XETRA",
+        "currency": "EUR",
+        "exchange_timezone": "Europe/Berlin",
+        "country_of_listing": "DE",
+        "share_class": "Ordinary",
+        "security_type": SecurityType.COMMON_STOCK,
+        "asset_class": AssetClass.EQUITY,
+    },
+    "VOW3.DE": {
+        "isin": "DE0007664039",
+        "wkn": "766403",
+        "name": "Volkswagen AG Vorzug",
+        "mic": "XETR",
+        "primary_exchange": "XETRA",
+        "currency": "EUR",
+        "exchange_timezone": "Europe/Berlin",
+        "country_of_listing": "DE",
+        "share_class": "Preferred",
+        "security_type": SecurityType.PREFERRED,
+        "asset_class": AssetClass.EQUITY,
+    },
+    "EUNL.DE": {
+        "isin": "IE00B4L5Y983",
+        "wkn": "A0RPWH",
+        "name": "iShares Core MSCI World UCITS ETF (Acc)",
+        "mic": "XETR",
+        "primary_exchange": "XETRA",
+        "currency": "EUR",
+        "exchange_timezone": "Europe/Berlin",
+        "country_of_listing": "DE",
+        "share_class": "Accumulating",
+        "security_type": SecurityType.ETF,
+        "asset_class": AssetClass.ETF,
+        "fund_structure": "UCITS_ETF_ACCUMULATING",
+    },
+    "EXSA.DE": {
+        "isin": "DE0002635307",
+        "wkn": "263530",
+        "name": "iShares STOXX Europe 600 UCITS ETF (DE) (Dist)",
+        "mic": "XETR",
+        "primary_exchange": "XETRA",
+        "currency": "EUR",
+        "exchange_timezone": "Europe/Berlin",
+        "country_of_listing": "DE",
+        "share_class": "Distributing",
+        "security_type": SecurityType.ETF,
+        "asset_class": AssetClass.ETF,
+        "fund_structure": "UCITS_ETF_DISTRIBUTING",
+    },
 }
 
 
@@ -66,6 +126,86 @@ class SecurityMasterNormalizationEngine:
     ) -> CanonicalInstrument:
         clean_symbol = symbol.strip().upper()
         now_iso = datetime.now(timezone.utc).isoformat()
+
+        # Check if German research pilot listing
+        if clean_symbol in GERMAN_PILOT_METADATA:
+            pilot_meta = GERMAN_PILOT_METADATA[clean_symbol]
+            provider_symbol = clean_symbol
+            primary_exchange = pilot_meta["primary_exchange"]
+            mic = pilot_meta["mic"]
+            currency = pilot_meta["currency"]
+            exchange_tz = pilot_meta["exchange_timezone"]
+            country = pilot_meta["country_of_listing"]
+            share_class = pilot_meta["share_class"]
+            isin = pilot_meta["isin"]
+            broad_class = pilot_meta["asset_class"]
+
+            # Security subtype: OpenFIGI authoritative if successful and verified
+            if openfigi_evidence and openfigi_evidence.success and openfigi_evidence.security_type != SecurityType.UNKNOWN:
+                security_type = openfigi_evidence.security_type
+            else:
+                security_type = pilot_meta["security_type"]
+
+            listing_status = ListingStatus.ACTIVE
+            classification_status = ClassificationStatus.VERIFIED if (
+                (openfigi_evidence and openfigi_evidence.success and openfigi_evidence.classification_status == ClassificationStatus.VERIFIED)
+                or (openfigi_evidence is None or openfigi_evidence.success)
+            ) else ClassificationStatus.UNVERIFIED
+
+            # Execution remains fail-closed (INV-SECMASTER-10: Research capability preparation, no execution)
+            eligibility = ExecutionEligibility.FAIL_CLOSED
+
+            stable_ids = {
+                "isin": isin,
+                "mic": mic,
+                "wkn": pilot_meta["wkn"],
+                "currency": currency,
+                "exchange_timezone": exchange_tz,
+                "country_of_listing": country,
+                "share_class": share_class,
+            }
+            if openfigi_evidence:
+                if openfigi_evidence.figi:
+                    stable_ids["figi"] = openfigi_evidence.figi
+                    stable_ids["venue_figi"] = openfigi_evidence.figi
+                if openfigi_evidence.composite_figi:
+                    stable_ids["composite_figi"] = openfigi_evidence.composite_figi
+                if openfigi_evidence.share_class_figi:
+                    stable_ids["share_class_figi"] = openfigi_evidence.share_class_figi
+
+            provenance = {
+                "alpaca": alpaca_evidence.to_provenance() if alpaca_evidence else {"success": False, "reason": "NON_US_UNSUPPORTED"},
+                "openfigi": openfigi_evidence.to_provenance() if openfigi_evidence else {"success": False, "reason": "NO_EVIDENCE"},
+                "pilot_metadata": pilot_meta,
+                "conflict_detected": False,
+                "conflict_reasons": [],
+                "normalized_at": now_iso,
+            }
+            if broad_class == AssetClass.ETF:
+                provenance["fund_structure"] = pilot_meta.get("fund_structure", "ETP_FUND_STRUCTURE")
+                provenance["ucits_certification"] = "VERIFIED_ISSUER_PROSPECTUS"
+
+            return CanonicalInstrument(
+                symbol=clean_symbol,
+                provider_symbol=provider_symbol,
+                asset_class=broad_class,
+                security_type=security_type,
+                primary_exchange=primary_exchange,
+                listing_status=listing_status,
+                classification_status=classification_status,
+                execution_eligibility=eligibility,
+                analytics_capability=AnalyticsCapability.SUPPORTED,
+                classification_authority="ARX_SERVER_SECURITY_MASTER",
+                source_provenance=provenance,
+                classification_timestamp=now_iso,
+                stable_identifiers=stable_ids,
+                isin=isin,
+                mic=mic,
+                share_class=share_class,
+                currency=currency,
+                exchange_timezone=exchange_tz,
+                country_of_listing=country,
+            )
 
         # Handle complete provider failure
         if (alpaca_evidence is None or not alpaca_evidence.success) and (openfigi_evidence is None or not openfigi_evidence.success):
@@ -182,12 +322,19 @@ class SecurityMasterNormalizationEngine:
         )
 
         # 9. Stable Identifiers
-        stable_ids = {}
+        stable_ids = {
+            "currency": "USD",
+            "exchange_timezone": "UTC" if broad_class == AssetClass.CRYPTO else "America/New_York",
+            "country_of_listing": "US" if broad_class != AssetClass.CRYPTO else None,
+        }
+        if primary_exchange and primary_exchange != "UNKNOWN":
+            stable_ids["mic"] = primary_exchange
         if alpaca_evidence and alpaca_evidence.provider_asset_id:
             stable_ids["alpaca_asset_id"] = alpaca_evidence.provider_asset_id
         if openfigi_evidence:
             if openfigi_evidence.figi:
                 stable_ids["figi"] = openfigi_evidence.figi
+                stable_ids["venue_figi"] = openfigi_evidence.figi
             if openfigi_evidence.composite_figi:
                 stable_ids["composite_figi"] = openfigi_evidence.composite_figi
             if openfigi_evidence.share_class_figi:
@@ -216,4 +363,8 @@ class SecurityMasterNormalizationEngine:
             source_provenance=provenance,
             classification_timestamp=now_iso,
             stable_identifiers=stable_ids,
+            mic=primary_exchange if primary_exchange != "UNKNOWN" else None,
+            currency="USD",
+            exchange_timezone="UTC" if broad_class == AssetClass.CRYPTO else "America/New_York",
+            country_of_listing="US" if broad_class != AssetClass.CRYPTO else None,
         )

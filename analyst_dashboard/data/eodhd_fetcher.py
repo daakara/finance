@@ -10,6 +10,21 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_EODHD_KEY = os.getenv("EODHD_API_KEY", "")
 
+
+def format_eodhd_ticker(symbol: str) -> str:
+    """Formats ticker symbol for EODHD API without corrupting international suffixes."""
+    upper = symbol.upper().strip()
+    if "-" in upper:  # Crypto (e.g. BTC-USD -> BTC-USD.CC)
+        return f"{upper}.CC"
+    if upper.endswith(".XETRA") or upper.endswith(".F"):
+        return upper
+    if upper.endswith(".DE"):
+        return f"{upper[:-3]}.XETRA"
+    if "." in upper:
+        return upper
+    return f"{upper}.US"
+
+
 class EODHDMarketFetcher:
     """Institutional real-time quote, intraday tape, and EOD historical candlestick fetcher."""
 
@@ -23,10 +38,7 @@ class EODHDMarketFetcher:
         if not self.api_key:
             return None
 
-        upper = symbol.upper().strip()
-        ticker_code = f"{upper}.US" if not upper.endswith(".US") and "-" not in upper else upper
-        if "-" in upper:  # Crypto (e.g. BTC-USD -> BTC-USD.CC)
-            ticker_code = f"{upper}.CC"
+        ticker_code = format_eodhd_ticker(symbol)
 
         url = f"{self.BASE_URL}/real-time/{ticker_code}"
         params = {"api_token": self.api_key, "fmt": "json"}
@@ -47,10 +59,7 @@ class EODHDMarketFetcher:
         if not self.api_key:
             return None
 
-        upper = symbol.upper().strip()
-        ticker_code = f"{upper}.US" if not upper.endswith(".US") and "-" not in upper else upper
-        if "-" in upper:
-            ticker_code = f"{upper}.CC"
+        ticker_code = format_eodhd_ticker(symbol)
 
         url = f"{self.BASE_URL}/eod/{ticker_code}"
         params = {

@@ -513,8 +513,34 @@ class ConfluenceEngine:
         disqualification_reason: Optional[str] = None,
         execution_hazard: Optional[Any] = None,
         adv_20d: Optional[float] = None,
+        currency: str = "USD",
+        account_currency: str = "USD",
+        fx_conversion_rate: Optional[float] = None,
     ) -> Dict[str, Any]:
         """Calculate exact share allocation based on dollar risk constraint, actionability gate, & Fractional Kelly."""
+        clean_curr = (currency or "USD").upper().strip()
+        clean_acct_curr = (account_currency or "USD").upper().strip()
+        if clean_curr != clean_acct_curr and (fx_conversion_rate is None or fx_conversion_rate <= 0):
+            return {
+                "error": "UNAVAILABLE (FX_CONVERSION_UNSUPPORTED)",
+                "status": "UNAVAILABLE",
+                "reason": "FX_CONVERSION_UNSUPPORTED",
+                "shares": 0,
+                "executableShares": 0,
+                "hypotheticalShares": 0,
+                "isExecutable": False,
+                "isHypotheticalOnly": True,
+                "positionValue": 0.0,
+                "actualDollarRisk": 0.0,
+                "portfolioAllocationPct": 0.0,
+                "currency": clean_curr,
+                "accountCurrency": clean_acct_curr,
+                "guidance": (
+                    f"Position sizing unavailable: Cross-currency FX conversion between {clean_curr} "
+                    f"and {clean_acct_curr} is unsupported without verified live FX rates."
+                ),
+            }
+
         if (
             entry_price <= 0
             or stop_loss <= 0
@@ -608,4 +634,6 @@ class ConfluenceEngine:
                 else ("Risk budget is smaller than risk per share for 1 whole share." if executable_shares == 0 else None)
             ),
             "guidance": guidance,
+            "currency": clean_curr,
+            "accountCurrency": clean_acct_curr,
         }

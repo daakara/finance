@@ -118,6 +118,15 @@ class AlpacaIdentityAdapter:
                 listing_status=ListingStatus.UNVERIFIED,
             )
 
+        if clean_symbol.endswith(".DE") or ("." in clean_symbol and not clean_symbol.endswith(".US")) or clean_symbol in ("SAP.DE", "VOW3.DE", "EUNL.DE", "EXSA.DE"):
+            logger.debug(f"Symbol {clean_symbol} is a non-US or German asset; Alpaca probe fails closed.")
+            return AlpacaAssetEvidence(
+                symbol=clean_symbol,
+                success=False,
+                error_message="NON_US_SYMBOL_UNSUPPORTED",
+                listing_status=ListingStatus.UNVERIFIED,
+            )
+
         if not self.is_configured:
             logger.debug("Alpaca credentials missing in environment; returning unverified evidence.")
             return AlpacaAssetEvidence(
