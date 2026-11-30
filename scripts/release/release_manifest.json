@@ -1,5 +1,5 @@
 {
-  "release_candidate_commit": "b31ad1272b084ffbfc6ba1a83fc674c56522cd9d",
+  "release_candidate_commit": "f4296f49869306b0a39a9a61fbfc8cc67e0a9dfe",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
@@ -80,10 +80,10 @@
     "api/routes/analytics.py": {
       "operation": "M",
       "originating_pr_number": 337,
-      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "originating_commit": "8b8b2bdf42b01daebda34aa73e3bf8e62247fb2d",
       "governing_requirement": "PR #337: Multi-exchange calendar caching, 17:35:30 CET Xetra auction buffer, and session completion semantics",
-      "sha256": "c9a47890389dfe56c924b71e754a94035b49688ee5da7b4565501b62e03607db",
-      "size_bytes": 101286
+      "sha256": "d4fe124ee6206c98f7a07a2793fdda67573ca22a93007fc0d1a7645f008c321c",
+      "size_bytes": 105824
     },
     "data/research/sourced_fundamentals/raw/CIK0001045810/CIK0001045810_companyfacts.json": {
       "operation": "A",
@@ -912,10 +912,10 @@
     "tests/test_german_market_pilot.py": {
       "operation": "A",
       "originating_pr_number": 337,
-      "originating_commit": "e61c3f993d0fdad593532f80eeaa6c3d5ff6ea51",
+      "originating_commit": "8b8b2bdf42b01daebda34aa73e3bf8e62247fb2d",
       "governing_requirement": "PR #337: German market research pilot comprehensive behavioral test suite",
-      "sha256": "5372bdccf26988ccc6c0ccf1ff2534c96a039515ff4445963596b09e17d295cc",
-      "size_bytes": 42747
+      "sha256": "c957798bc4c67fb72bc105373e77d45abbc13c702edcf188208ad9d07b201dd1",
+      "size_bytes": 51423
     }
   },
   "qualification_framework_files": {
