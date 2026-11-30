@@ -310,3 +310,53 @@ The grant is valid strictly on **Monday, 30 November 2026** for one natural slot
   9. **Closeout:** Reconcile the single slot into the Issue #165 closeout receipt.
   10. **Date Modification Stipulation:** If the pilot date changes, operator must return to the Owner for a new bounded grant decree. Tuesday, 1 December 2026 remains superseded and unauthorized.
 
+---
+
+## 5. Post-Window Execution Reconciliation (Monday, 30 November 2026 — Window Expired)
+
+**Audit Reconciliation Timestamp:** `2026-11-30T17:15:00Z` (`18:15:00+01:00` CET)  
+**Authorized Grant Window:** `14:00:00Z` – `14:35:00Z` (`15:00` – `15:35` CET) — **EXPIRED**  
+**Authorized Single Ingestion Slot:** `14:15:00Z` – `14:25:00Z` (`15:15` – `15:25` CET) — **EXPIRED**  
+**Governing Grant ID:** `c5986d3f8980fed2ef2f153306536b21`  
+**Execution Reconciliation Verdict:** **`MISSED`** (`MISSED_FAIL_CLOSED`)
+
+### 5.1 Empirical Findings & Multi-Factor Evidence Matrix
+
+| Reconciliation Parameter | Authorized Specification | Observed Durable State | Audit Status |
+| :--- | :--- | :--- | :---: |
+| **Same-Day Preflight & Backup** | Fresh backup $\le 12\text{h}$ old + disposable restore rehearsal generated on Monday prior to arming | Saturday backup `sm-backup-20261128T101615Z-f07b2965` was $>54\text{h}$ old. Zero backups generated on Monday 30 Nov in `cohort-pilot/ARX-TRIAL-10-ISSUER-001`. Preflight was not executed; arming correctly blocked under fail-closed rule. | **`BLOCKED_FAIL_CLOSED`** |
+| **Grant Application & Scheduler** | Grant `c5986d3f` applied to Railway worker variables; scheduler cycle executed at 14:15 UTC | Grant `c5986d3f` was **never set**. Railway variables retained unapplied draft `e515fb281d84233aef39af809f769a7d` (expired Nov 25). Zero scheduler cycles initiated. | **`NEVER_ARMED`** |
+| **Transmissions Budget & Caps** | Max 40 total requests reserved; max 4 per issuer; shared rate $\le 5\text{ req/s}$ | **0 transmissions reserved, 0 attempts, 0 transmitted**. Zero wire traffic to SEC EDGAR. | **`ZERO_TRANSMISSIONS`** |
+| **Acquired Filings & Persistence** | Form 4 filings acquired, parsed into transactions, receipts persisted in `finance_smart_money_cohort_001` | `form4_raw_filings` = 0 rows; `form4_parsed_transactions` = 0 rows; `sm_reconciliation_receipts` = 0 rows. Exactly 0 rows added. | **`ZERO_ACQUISITION`** |
+| **Slot Window Confinement** | Zero transmissions outside 14:15:00Z–14:25:00Z UTC | Zero transmissions before, during, or after the slot. Zero egress logged across worker lifetime. | **`CONFIRMED_ZERO`** |
+| **Evidence DB Isolation** | Writes confined strictly to `finance_smart_money_cohort_001` | Zero writes to `finance_smart_money_cohort_001` (10 governed issuers intact). Zero writes to canonical `finance_smart_money`. | **`ISOLATION_VERIFIED`** |
+| **Positive Evidence of Inaction** | Non-absence-of-evidence proof that zero transmissions occurred | Proven multi-factor: (1) Worker deployed in `STANDBY` mode post-restart; (2) `ARX_SEC_EGRESS_ROLE=DISABLED` continuously; (3) 0 rows in `sm_run_requests`; (4) 0 advisory locks held; (5) Grant never injected. | **`POSITIVE_PROOF`** |
+
+### 5.2 Containment & Operational Posture Verification
+
+All six containment invariants were re-verified via authenticated read-only inspections post-window:
+
+1. **`ARX_SEC_EGRESS_ROLE=DISABLED`:** Verified live via Railway CLI (`railway variables -s smart-money-worker --json`). Active role is strictly `DISABLED`.
+2. **`ARX_CONTINUOUS_INGESTION_AUTHORIZED=false`:** Verified live via Railway CLI. Ingestion authorization flag is strictly `false`.
+3. **Worker Runtime Mode:** Service `smart-money-worker` (`380acddd`), deployment `c929361d-11b4-4cf2-b624-7304a88528f0`, is running stably in `STANDBY` loop without crash looping (`ARX_SEC_EGRESS_ROLE is not OWNER ... entered STANDBY loop`).
+4. **Advisory Lock Identity:** Authenticated query against canonical DB `finance_smart_money`:
+   ```sql
+   SELECT pid, mode, granted, classid, objid 
+   FROM pg_locks 
+   WHERE locktype = 'advisory' AND classid = 93366790 AND objid = 1926593531;
+   ```
+   Returned **0 rows** (unheld). Cluster-wide advisory locks = **0 rows**.
+5. **Pilot Queue Cleanliness:**
+   - Isolated DB `finance_smart_money_cohort_001`: `SELECT count(*) FROM sm_run_requests;` = **0 rows**.
+   - Canonical DB `finance_smart_money`: Active/retryable requests (`PENDING`, `RUNNING`, `QUEUED`) = **0 rows** (historical completed = 12, failed = 2 from Nov 24–25; zero requests from today).
+6. **Canonical Snapshots & Operational Holds:**
+   - Canonical Smart Money snapshot **`SNAP_SM_1792939989_48f30db6`** (`2026-10-25 14:53:08 UTC`) remains completely untouched and serving.
+   - All 6 platform operational holds (`HOLD_SEC_001`, `HOLD_SCAN_001`, `HOLD_EXEC_001`, `PHASE_3_HOLD`, `ARX_CONFLUENCE_INTEGRITY_HOLD`, `PHASE_A3_UX_HOLD`) remain in strict fail-closed enforcement.
+
+### 5.3 Epistemic Distinctions & Next Step Restrictions
+
+- **Ingestion Success vs. Coverage Certification:** The successful execution of a future cohort ingestion slot would only establish pipeline reachability and ingestion mechanics for the 10 issuers. It does **not** certify historical coverage completeness. Historical SEC coverage remains strictly **`PARTIAL_UNCERTIFIED`** under `HOLD_SEC_001`.
+- **Scoring & Publication Independence:** Raw Form 4 ingestion does not trigger automated scoring promotion (blocked under `ARX_CONFLUENCE_INTEGRITY_HOLD`) nor scanner snapshot publication (blocked under `HOLD_SCAN_001`).
+- **Strict Tuesday Prohibition:** Tuesday, 1 December 2026 was explicitly **revoked and superseded** by git commit `c7f2d6c1`. No automatic retry, dispatch, or background retry may occur on Tuesday.
+- **Rescheduling Mandate:** Any future trial window requires a **fresh, bounded Owner grant decree**, a newly provisioned grant ID, and a fresh same-day preflight with backup/restore rehearsal ($\le 12\text{h}$ old). Worker remains safely disarmed in standby.
+
