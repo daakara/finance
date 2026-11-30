@@ -2,22 +2,22 @@
   "control_id": "RQ-12",
   "name": "Qualification Summary Aggregation",
   "status": "PASS",
-  "start_time": "2026-11-30T12:58:52.093627+00:00",
-  "end_time": "2026-11-30T12:58:52.105120+00:00",
-  "duration_sec": 0.011,
-  "candidate_sha": "d634c67a4683721e4df85ac5bc39a54c163a7fd1",
-  "source_sha": "d634c67a4683721e4df85ac5bc39a54c163a7fd1",
-  "execution_sha": "d634c67a4683721e4df85ac5bc39a54c163a7fd1",
+  "start_time": "2026-11-30T17:28:41.626680+00:00",
+  "end_time": "2026-11-30T17:28:41.637256+00:00",
+  "duration_sec": 0.01,
+  "candidate_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
+  "source_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
+  "execution_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
   "target_branch": "release/production",
   "execution_context": {
     "repository": "daakara/finance",
     "event_name": "workflow_dispatch",
     "pr_number": null,
-    "source_sha": "d634c67a4683721e4df85ac5bc39a54c163a7fd1",
-    "execution_sha": "d634c67a4683721e4df85ac5bc39a54c163a7fd1",
+    "source_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
+    "execution_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
     "base_sha": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
     "target_branch": "release/production",
-    "workflow_run_id": "46423140789",
+    "workflow_run_id": "46472994462",
     "workflow_run_attempt": 1,
     "qualification_policy_version": "2.2.0-D074A4"
   },
@@ -38,7 +38,7 @@
     "scripts/release/release_qualification_summary.json"
   ],
   "evidence_digests": {
-    "scripts/release/release_qualification_summary.json": "8d6dcd51c945da11786f23bc24e0f8a3ec5920118b48df57b77ce78f26ca9b5f"
+    "scripts/release/release_qualification_summary.json": "47c30a744b97de07a9172104d7f6809f1e209bb65ad4beed84146e5fff6433e8"
   },
   "errors": [],
   "metadata": {
@@ -47,5 +47,5 @@
     "total_controls": 12,
     "policy_version": "2.2.0-D074A4"
   },
-  "receipt_digest": "5cdae6680bead1e2cf87e2a38bbd1dd18417afb74dc9de92c3ce5fb02d618b29"
+  "receipt_digest": "c2810580eb514af0e8273a5b69d7667b1511cc8e59c8386e94079cdccb23e0bf"
 }

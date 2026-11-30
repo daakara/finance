@@ -2,22 +2,22 @@
   "control_id": "RQ-11",
   "name": "Rollback Readiness & Target Authority",
   "status": "PASS",
-  "start_time": "2026-11-30T12:58:50.648370+00:00",
-  "end_time": "2026-11-30T12:58:50.667185+00:00",
-  "duration_sec": 0.018,
-  "candidate_sha": "d634c67a4683721e4df85ac5bc39a54c163a7fd1",
-  "source_sha": "d634c67a4683721e4df85ac5bc39a54c163a7fd1",
-  "execution_sha": "d634c67a4683721e4df85ac5bc39a54c163a7fd1",
+  "start_time": "2026-11-30T17:28:40.408021+00:00",
+  "end_time": "2026-11-30T17:28:40.422500+00:00",
+  "duration_sec": 0.014,
+  "candidate_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
+  "source_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
+  "execution_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
   "target_branch": "release/production",
   "execution_context": {
     "repository": "daakara/finance",
     "event_name": "workflow_dispatch",
     "pr_number": null,
-    "source_sha": "d634c67a4683721e4df85ac5bc39a54c163a7fd1",
-    "execution_sha": "d634c67a4683721e4df85ac5bc39a54c163a7fd1",
+    "source_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
+    "execution_sha": "f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2",
     "base_sha": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
     "target_branch": "release/production",
-    "workflow_run_id": "46423140789",
+    "workflow_run_id": "46472994462",
     "workflow_run_attempt": 1,
     "qualification_policy_version": "2.2.0-D074A4"
   },
@@ -68,7 +68,7 @@
     "scripts/release/rq_rollback_targets.json"
   ],
   "evidence_digests": {
-    "scripts/release/rq_rollback_targets.json": "b10a68e9ffe38f12ea9e846ae9c97c662935157b30ea1418138a171bc7eb4218"
+    "scripts/release/rq_rollback_targets.json": "3073f2cb53d1a26f58ab0efe11a360824d67384a889c3aca880af4fc7660c031"
   },
   "errors": [],
   "metadata": {
@@ -76,5 +76,5 @@
     "live_mutation_barred": true,
     "policy_version": "2.2.0-D074A4"
   },
-  "receipt_digest": "c1d71f06665910da96e3a3a71606a490547051e8cfb54015eaacd8e347117f23"
+  "receipt_digest": "358d7f07010decc95c2f9285bb4db5090ad348701a08d26f76b026ed2ff40f81"
 }
