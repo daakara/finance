@@ -7,6 +7,7 @@ import pandas as pd
 
 from analyst_dashboard.data.gem_fetchers import MultiAssetDataPipeline
 from analyst_dashboard.analyzers.volatility_forecaster import VolatilityForecaster
+from api.publication_guard import enforce_publication_guard
 
 logger = logging.getLogger(__name__)
 IS_PRODUCTION = os.getenv("ENVIRONMENT", "production").lower() == "production"
@@ -24,6 +25,8 @@ def get_volatility_forecast(
     response: Response = None,
 ):
     """Generate multi-model GARCH volatility forecasts and ARIMA price forecasts."""
+    enforce_publication_guard(symbol, response=response)
+
     if response is not None and hasattr(response, "headers"):
         response.headers["Cache-Control"] = "public, max-age=120, stale-while-revalidate=600"
 

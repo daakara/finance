@@ -7,6 +7,7 @@ import yfinance as yf
 
 from analyst_dashboard.analyzers.advanced_risk_analyzer import AdvancedRiskAnalyzer
 from analyst_dashboard.analyzers.tactical_regime import TacticalRegimeEngine
+from api.publication_guard import enforce_publication_guard
 from analyst_dashboard.data.market_evidence import (
     create_direct_evidence,
     Provider,
@@ -283,6 +284,7 @@ def get_current_regime(response: Response = None):
 @router.get("/{symbol}")
 def get_market_regime(symbol: str, response: Response = None):
     """Detect statistical, volatility, and macro market regimes for a benchmark symbol."""
+    enforce_publication_guard(symbol, response=response)
     if response is not None and hasattr(response, "headers"):
         response.headers["Cache-Control"] = "public, max-age=60, s-maxage=300, stale-while-revalidate=86400"
     try:

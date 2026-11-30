@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 
 from analysis.etf import ETFAnalyzer
 from api.routes.analytics import KNOWN_ETFS
+from api.publication_guard import enforce_publication_guard
 from data.fetchers import stock_fetcher
 
 logger = logging.getLogger("api.routes.etf")
@@ -187,6 +188,7 @@ def get_etf_risk_profile(
     Delegates all calculations to ETFAnalyzer in analysis/etf.py.
     Contains ZERO quantitative business formulas.
     """
+    enforce_publication_guard(symbol, response=response)
     clean_sym = symbol.strip().upper().replace("-USD", "")
 
     if not SYMBOL_REGEX.match(clean_sym):
@@ -232,6 +234,7 @@ def get_etf_sectors(
     Enforces conservation policy: PARTIAL_WITH_DISCLOSED_UNCLASSIFIED_WEIGHT.
     Delegates strictly to ETFAnalyzer.
     """
+    enforce_publication_guard(symbol, response=response)
     clean_sym = symbol.strip().upper().replace("-USD", "")
 
     if not SYMBOL_REGEX.match(clean_sym):

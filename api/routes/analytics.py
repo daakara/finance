@@ -38,6 +38,7 @@ from analyst_dashboard.data.market_price_state import resolve_dual_price_state, 
 from analyst_dashboard.security_master import get_security_master_service
 from api.routes.screener import CONFIRMED_CORPORATE_ACTIONS
 from api.routes.smart_money import sec_fetcher
+from api.publication_guard import enforce_publication_guard
 
 router = APIRouter()
 risk_analyzer = AdvancedRiskAnalyzer()
@@ -746,7 +747,10 @@ def get_tactical_setups(
         clean_role = "LONG_TERM"
 
     if tickers is not None and isinstance(tickers, str) and tickers.strip():
-        symbols = [t.strip().upper() for t in tickers.replace(",", " ").split() if t.strip() and SYMBOL_REGEX.match(t.strip().upper())]
+        raw_list = [t.strip() for t in tickers.replace(",", " ").split() if t.strip()]
+        for t in raw_list:
+            enforce_publication_guard(t, response=response)
+        symbols = [t.upper() for t in raw_list if SYMBOL_REGEX.match(t.upper())]
     else:
         symbols = DAY_TRADER_CANDIDATES if clean_role == "DAY_TRADER" else LONG_TERM_CANDIDATES
 
@@ -848,6 +852,8 @@ def get_tactical_setup_for_symbol(
 ):
     """Fetch authoritative tactical trade setup calculated specifically for a single symbol.
     Returns authentic technical evaluation, execution status, and explicit rejection rationale if suppressed."""
+    enforce_publication_guard(symbol, response=response)
+
     if response is not None and hasattr(response, "headers"):
         response.headers["Cache-Control"] = "public, max-age=15, s-maxage=30, must-revalidate"
 
@@ -1108,9 +1114,18 @@ def get_daily_bar_session_state(
                     elif provider_finalized is False:
                         return "CURRENT_OPEN_SESSION"
                     else:
-                        # Conservative default: without explicit provider confirmation, exclude same-day bar
-                        if bar_date >= today_eval:
-                            return "CURRENT_OPEN_SESSION"
+                        # Conservative default: without explicit provider confirmation,
+                        # unverified daily bar remains excluded until the next scheduled exchange session opens
+                        try:
+                            next_session_ts = cal.next_session(date_str)
+                            next_session_open = cal.session_open(next_session_ts)
+                            if now_utc < next_session_open:
+                                return "CURRENT_OPEN_SESSION"
+                            return "COMPLETED_EXCHANGE_SESSION"
+                        except Exception as e:
+                            logger.warning(f"Error checking next session open for {date_str}: {e}")
+                            if bar_date >= today_eval:
+                                return "CURRENT_OPEN_SESSION"
                 return "COMPLETED_EXCHANGE_SESSION"
 
             session_open = cal.session_open(date_str)
@@ -1140,7 +1155,7 @@ def verify_daily_bar_provider_finalization(
     Distinguishes:
     1. Calendar close (17:30:00 Europe/Berlin on Xetra)
     2. Auction buffer completion (17:35:30 Europe/Berlin)
-    3. Provider finalization (EOD settlement / overnight freeze / next trading day)
+    3. Provider finalization (EOD settlement / overnight freeze / next trading session open)
 
     Returns:
     (is_finalized, reason_or_status)
@@ -1173,43 +1188,42 @@ def verify_daily_bar_provider_finalization(
     if b_date > today_eval:
         return False, "FUTURE_SESSION_UNFINALIZED"
 
-    # Check whether the next scheduled trading session has commenced
-    cal = get_exchange_calendar(exchange)
+    date_str = b_date.strftime("%Y-%m-%d")
+    clean_ex = exchange.upper().strip()
+
+    # Scheduled closures (weekends, holidays): non-session date is invalid
+    if cal is not None and not cal.is_session(date_str):
+        return False, "INVALID_SESSION"
+
+    # Explicit verified provider timestamp check
+    if provider_timestamp is not None:
+        p_ts = provider_timestamp if provider_timestamp.tzinfo else provider_timestamp.replace(tzinfo=timezone.utc)
+        if p_ts > now_utc:
+            return False, "FUTURE_DATED_PROVIDER_TIMESTAMP"
+        if cal is not None:
+            s_close = cal.session_close(date_str)
+            if clean_ex in ("XETR", "XETRA", "FRA", "GER"):
+                s_close = s_close + pd.Timedelta(minutes=5, seconds=30)
+            if p_ts >= s_close:
+                return True, "PROVIDER_TIMESTAMP_POST_AUCTION_VERIFIED"
+            return False, "PROVIDER_TIMESTAMP_PRE_AUCTION_INCOMPLETE"
+
+    # Conservative default policy under ARX German expansion:
+    # Without documented provider finality evidence, exclude the bar until the next exchange trading session opens.
     if cal is not None:
         try:
-            date_str = b_date.strftime("%Y-%m-%d")
-            if cal.is_session(date_str):
-                next_session_ts = cal.next_session(date_str)
-                next_session_open = cal.session_open(next_session_ts)
-                if now_utc >= next_session_open:
-                    return True, "NEXT_TRADING_SESSION_COMMENCED"
+            next_session_ts = cal.next_session(date_str)
+            next_session_open = cal.session_open(next_session_ts)
+            if now_utc >= next_session_open:
+                return True, "NEXT_TRADING_SESSION_COMMENCED"
+            return False, "CONSERVATIVELY_EXCLUDED_UNTIL_NEXT_TRADING_SESSION"
         except Exception as e:
             logger.warning(f"Error checking next trading session for {b_date}: {e}")
 
-    # Prior calendar day has elapsed, but next trading session has not yet commenced
-    # (e.g. overnight before open, weekend, or exchange holiday)
+    # Fallback if no exchange calendar available:
     if b_date < today_eval:
         return True, "PRIOR_CALENDAR_DAY_ELAPSED"
 
-    # Same-day session: inspect provider timestamp if supplied
-    if provider_timestamp is not None:
-        p_ts = provider_timestamp if provider_timestamp.tzinfo else provider_timestamp.replace(tzinfo=timezone.utc)
-        cal = get_exchange_calendar(exchange)
-        if cal is not None:
-            date_str = b_date.strftime("%Y-%m-%d")
-            if cal.is_session(date_str):
-                s_close = cal.session_close(date_str)
-                if exchange.upper().strip() in ("XETR", "XETRA", "FRA", "GER"):
-                    s_close = s_close + pd.Timedelta(minutes=5, seconds=30)
-                if p_ts >= s_close:
-                    return True, "PROVIDER_TIMESTAMP_POST_AUCTION_VERIFIED"
-                return False, "PROVIDER_TIMESTAMP_PRE_AUCTION_INCOMPLETE"
-        if p_ts > now_utc:
-            return False, "FUTURE_DATED_PROVIDER_TIMESTAMP"
-
-    # Conservative default policy under ARX German expansion:
-    # Same-day daily bars without explicit verified post-auction provider timestamp
-    # remain excluded until the next trading day begins.
     return False, "CONSERVATIVELY_EXCLUDED_UNTIL_NEXT_TRADING_SESSION"
 
 
@@ -1331,6 +1345,8 @@ def get_asset_analytics(
     response: Response = None,
 ):
     """Fetch live market data, calculate intraday technicals, Cornish-Fisher risk, Self-Healing Audit & Market Graph."""
+    enforce_publication_guard(symbol, response=response)
+
     if response is not None and hasattr(response, "headers"):
         response.headers["Cache-Control"] = "public, max-age=15, s-maxage=60, stale-while-revalidate=86400"
         response.headers["CDN-Cache-Control"] = "max-age=60, stale-while-revalidate=86400"
