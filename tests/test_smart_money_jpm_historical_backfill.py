@@ -548,7 +548,9 @@ def test_pg16_jpm_backfill_sets_sec_headers_and_stops_on_terminal_access_denial(
 ):
     """Verify User-Agent/Accept headers and terminal fail-closed stop on HTTP 401/403."""
     _setup_cohort_db(cohort_dsn, monkeypatch)
-    _seed_backfill_restore_receipt(cohort_storage, Path(cohort_storage.storage_dir))
+    storage_adapter, _, _, storage_dir = cohort_storage
+    _seed_backfill_restore_receipt(storage_adapter, storage_dir, verified_at="2026-12-01T09:55:00Z")
+    monkeypatch.setattr(freshness_authority, "get_backup_storage_adapter", lambda: storage_adapter)
 
     prior_wm = "2026-11-30T21:15:00+00:00"
     with psycopg2.connect(cohort_dsn) as conn, conn.cursor() as cur:
