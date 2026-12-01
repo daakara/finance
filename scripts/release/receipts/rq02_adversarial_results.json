@@ -1,12 +1,12 @@
 {
   "suite": "RQ-02 Adversarial Falsification Suite (ARX-036-D12A)",
-  "candidate_sha": "f650269f02fa7f30725955de8e836da4807f0f66",
-  "candidate_tree": "599f55ad5e13d259aede0cd66519583455fd5880",
-  "timestamp": "2026-11-30T21:10:28.232175+00:00",
+  "candidate_sha": "c1c2b4e1bbc01e6215a83ebfeb2c89f761b76865",
+  "candidate_tree": "114fff4d9e36ffae6f803c447a847598ae31f7b9",
+  "timestamp": "2026-12-01T10:45:13.323564+00:00",
   "execution_context": {
-    "is_ci": true,
-    "github_run_id": "46513574519",
-    "github_job": "release_qualification"
+    "is_ci": false,
+    "github_run_id": null,
+    "github_job": null
   },
   "total_controls": 11,
   "passed_controls": 11,
@@ -64,7 +64,7 @@
       "actual_rc": 1,
       "passed": true,
       "error_snippet": [
-        "  - CANDIDATE_SHA_MISMATCH: Evaluated candidate f650269f02fa7f30725955de8e836da4807f0f66 does not match manifest candidate 0000000000000000000000000000000000000000"
+        "  - CANDIDATE_SHA_MISMATCH: Evaluated candidate c1c2b4e1bbc01e6215a83ebfeb2c89f761b76865 does not match manifest candidate 0000000000000000000000000000000000000000"
       ]
     },
     {
