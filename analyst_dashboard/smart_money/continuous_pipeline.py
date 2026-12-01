@@ -1261,7 +1261,8 @@ class SmartMoneyContinuousPipeline:
                 now_utc,
                 grant_issued_at_utc=self.trial_scheduler.issued_at if self.trial_scheduler is not None else None,
             )
-            max_age = getattr(getattr(self.containment_gate, "policy", None), "max_verified_age_seconds", 43200.0)
+            raw_max_age = getattr(getattr(self.containment_gate, "policy", None), "max_verified_age_seconds", None)
+            max_age = float(raw_max_age) if isinstance(raw_max_age, (int, float)) else 43200.0
             verify_cohort_restore_prerequisite(
                 storage_adapter=self.storage_adapter,
                 as_of_utc=as_of_utc,
