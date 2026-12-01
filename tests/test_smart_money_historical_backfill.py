@@ -231,7 +231,7 @@ def test_historical_backfill_postgres_rehearsal_allowlist_dedup_budget_and_gap_w
     backfill_pg_server, monkeypatch, tmp_path
 ):
     owner_dsn = backfill_pg_server
-    cohort_dsn = backfill_pg_server.rsplit("/", 1)[0] + f"/{COHORT_PILOT_DATABASE}"
+    cohort_dsn = backfill_pg_server.replace("/postgres?", f"/{COHORT_PILOT_DATABASE}?")
     for dsn in (owner_dsn, cohort_dsn):
         c = psycopg2.connect(dsn)
         c.autocommit = True
