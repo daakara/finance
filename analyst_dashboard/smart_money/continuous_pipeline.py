@@ -44,6 +44,8 @@ from analyst_dashboard.smart_money.continuous_authorization import (
     SCOPE_DAILY_10,
     SCOPE_TRIAL_2,
     SCOPE_TRIAL_10,
+    SCOPE_HISTORICAL_BACKFILL,
+    HISTORICAL_BACKFILL_MAX_ATTEMPTS,
     COHORT_PILOT_REQUESTS_PER_ISSUER,
     COHORT_PILOT_REQUESTS_PER_SLOT,
     COHORT_CIKS,
