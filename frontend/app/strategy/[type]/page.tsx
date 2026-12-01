@@ -33,7 +33,7 @@ export function generateMetadata({ params }: PageProps): Metadata {
 
   const pageTitle = strategy.slug === "minervini-vcp"
     ? "Minervini VCP Screener: Strategy Rules & Invalidation Levels"
-    : `${strategy.name} Stock Screener & Invalidation Levels`;
+    : `🎯 ${strategy.name} Stock Screener & Quantitative Invalidation Levels`;
 
   const metaDesc = strategy.slug === "minervini-vcp"
     ? "Review quantitative screening rules, contraction handles, ATR stop-loss corridors, and candidate evaluation criteria for Mark Minervini's VCP strategy."
@@ -183,7 +183,7 @@ export default function StrategyDetailPage({ params }: PageProps) {
               Explore Market Opportunity Radar
             </h2>
             <p className="text-xs text-slate-300 font-sans">
-              Inspect multi-factor screening criteria, technical filters, and research snapshots. Autonomous live scanning and capital commitment remain governed under operational holds (HOLD_SCAN_001, HOLD_EXEC_001).
+              Inspect multi-factor screening criteria, technical filters, and research snapshots. Real-time autonomous scanning and automated execution are currently paused for research evaluation; setups represent static evaluation examples.
             </p>
           </div>
           <Link
