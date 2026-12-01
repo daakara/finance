@@ -589,6 +589,19 @@ class PostgresSmartMoneyRepository:
             )
         return event_id
 
+    def save_outbound_timing_event(self, trial_id: str, payload: Dict[str, Any]) -> str:
+        """Persist non-sensitive outbound request timing & rate-limiter telemetry."""
+        from analyst_dashboard.smart_money.cohort_catalog import evidence_sha256
+
+        event_id = str(uuid.uuid4())
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute(
+                """INSERT INTO sm_audit_events (event_id, event_type, subject_id, payload, event_hash)
+                   VALUES (%s, 'SEC_OUTBOUND_TIMING', %s, %s, %s)""",
+                (event_id, str(trial_id), Json(payload), evidence_sha256(payload)),
+            )
+        return event_id
+
     def save_raw_filing(
         self,
         filing: Dict[str, Any],

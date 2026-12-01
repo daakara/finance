@@ -147,25 +147,42 @@ def test_sec_rate_limiter_deterministic_monotonic_pacing():
         d1 = limiter.acquire()
         assert d1["limiter_decision"] == "IMMEDIATE"
         assert d1["waited_sec"] == 0.0
-        assert d1["since_last_request_monotonic_sec"] is None
+        assert d1["since_last_admission_monotonic_sec"] is None
+        assert "limiter_admitted_monotonic" in d1
+        assert "request_start_monotonic" not in d1
 
         mono_clock[0] += 0.08
         wall_clock[0] += 0.08
         d2 = limiter.acquire()
         assert d2["limiter_decision"] == "THROTTLED"
         assert d2["waited_sec"] == pytest.approx(0.12, abs=1e-6)
-        assert d2["since_last_request_monotonic_sec"] == pytest.approx(0.20, abs=1e-6)
+        assert d2["since_last_admission_monotonic_sec"] == pytest.approx(0.20, abs=1e-6)
         assert sleeps == [0.12]
 
 
-def test_outbound_session_persists_redirects_and_fails_closed_on_telemetry_error():
+def test_outbound_session_persists_redirects_retries_failures_and_separates_admission_vs_socket_time():
     persisted = []
     issuers = [{"ticker": t, "cik": c} for t, c in COHORT_CIKS.items()]
+    mono_clock = [200.0]
+    wall_clock = [1796074200.0]
+
+    def fake_sleep(secs: float) -> None:
+        mono_clock[0] += secs
+        wall_clock[0] += secs
+
+    guard_calls = [0]
+
+    def delayed_guard() -> None:
+        guard_calls[0] += 1
+        # Simulate non-zero DB advisory-lock query latency between limiter admission and socket send
+        mono_clock[0] += 0.015
+        wall_clock[0] += 0.015
+
     session = ContinuousOutboundSession(
         rate_limiter=SecRateLimiter(max_per_second=5.0),
         issuers=issuers,
         allow_test_mode=True,
-        cohort_send_guard=lambda: None,
+        cohort_send_guard=delayed_guard,
         telemetry_sink=persisted.append,
     )
     session.current_trial_id = "ARX-TRIAL-10-ISSUER-001"
@@ -188,26 +205,90 @@ def test_outbound_session_persists_redirects_and_fails_closed_on_telemetry_error
     final_resp.raw = None
 
     from requests.adapters import HTTPAdapter
-    with patch.object(HTTPAdapter, "send", side_effect=[redirect_resp, final_resp]):
-        resp = session.get(
-            "https://data.sec.gov/submissions/CIK0001045810.json?secret=DROP_ME",
-            headers={"Authorization": "Bearer TOP_SECRET", "User-Agent": "ARX test@example.com"},
-        )
-    assert resp.status_code == 200
-    assert len(persisted) == 2
-    assert {ev["url"] for ev in persisted} == {
+    with (
+        patch("analyst_dashboard.data.sec_edgar_fetcher.time.monotonic", side_effect=lambda: mono_clock[0]),
+        patch("analyst_dashboard.data.sec_edgar_fetcher.time.time", side_effect=lambda: wall_clock[0]),
+        patch("analyst_dashboard.data.sec_edgar_fetcher.time.sleep", side_effect=fake_sleep),
+        patch("analyst_dashboard.smart_money.continuous_pipeline.time.monotonic", side_effect=lambda: mono_clock[0]),
+        patch("analyst_dashboard.smart_money.continuous_pipeline.time.time", side_effect=lambda: wall_clock[0]),
+        patch("analyst_dashboard.smart_money.continuous_pipeline.time.sleep", side_effect=fake_sleep),
+        patch.object(HTTPAdapter, "send", side_effect=[
+            redirect_resp,
+            requests.ConnectionError("transient_reset"),
+            final_resp,
+        ]),
+    ):
+        with pytest.raises(requests.ConnectionError):
+            session.get(
+                "https://data.sec.gov/submissions/CIK0001045810.json?secret=DROP_ME",
+                headers={"Authorization": "Bearer TOP_SECRET", "User-Agent": "ARX test@example.com"},
+            )
+        # Explicit retry on redirected document succeeds
+        retry_resp = session.get("https://www.sec.gov/Archives/edgar/data/1045810/form4.xml?token=SECRET_Q")
+
+    assert retry_resp.status_code == 200
+    assert len(persisted) == 3
+    ordered = sorted(persisted, key=lambda ev: ev["seq"])
+    assert [ev["seq"] for ev in ordered] == [1, 2, 3]
+    assert ordered[0]["attempt_kind"] == "INITIAL"
+    assert ordered[1]["attempt_kind"] == "REDIRECT_HOP"
+    assert ordered[1]["redirect_hop_index"] == 1
+    assert "ConnectionError" in ordered[1]["error"]
+    assert ordered[1]["socket_transmitted"] is True
+    assert ordered[2]["attempt_kind"] == "RETRY"
+    assert ordered[2]["attempt_number"] == 2
+    assert ordered[2]["status_code"] == 200
+
+    # Limiter admission timestamp must NOT equal or be mislabelled as socket transmission timestamp
+    for ev in ordered:
+        assert ev["socket_send_start_monotonic"] > ev["limiter_admitted_monotonic"]
+        assert ev["socket_send_start_utc"] != ev["limiter_admitted_utc"]
+    assert {ev["url"] for ev in ordered} == {
         "https://data.sec.gov/submissions/CIK0001045810.json",
         "https://www.sec.gov/Archives/edgar/data/1045810/form4.xml",
     }
-    assert {ev["seq"] for ev in persisted} == {1, 2}
-    assert persisted[0]["slot_id"] == "2026-11-30:SLOT_3:1630"
-    assert persisted[0]["grant_ref"] == "c71e8432a9018e47bf1025a183d94f20"
-    dumped = json.dumps(persisted)
+    dumped = json.dumps(ordered)
     assert "SECRET_Q" not in dumped
     assert "DROP_ME" not in dumped
     assert "TOP_SECRET" not in dumped
-    ordered = sorted(persisted, key=lambda ev: ev["seq"])
+    assert evaluate_outbound_pacing(persisted, max_rps=5.0, telemetry_failures=session.telemetry_failures) == "VERIFIED"
     assert evaluate_outbound_pacing(ordered, max_rps=5.0, telemetry_failures=session.telemetry_failures) == "VERIFIED"
+
+    # Pre-socket guard failure still emits telemetry with socket_transmitted=False and None socket timestamps
+    guard_fail_events = []
+    guard_fail_session = ContinuousOutboundSession(
+        rate_limiter=SecRateLimiter(max_per_second=5.0),
+        issuers=issuers,
+        allow_test_mode=True,
+        cohort_send_guard=lambda: (_ for _ in ()).throw(RuntimeError("LOCK_LOST")),
+        telemetry_sink=guard_fail_events.append,
+    )
+    guard_fail_session.set_current_issuer("NVDA")
+    with pytest.raises(RuntimeError, match="LOCK_LOST"):
+        guard_fail_session.get("https://data.sec.gov/submissions/CIK0001045810.json")
+    assert len(guard_fail_events) == 1
+    assert guard_fail_events[0]["socket_transmitted"] is False
+    assert guard_fail_events[0]["socket_send_start_monotonic"] is None
+    assert guard_fail_events[0]["limiter_admitted_monotonic"] is not None
+    assert evaluate_outbound_pacing(guard_fail_events, max_rps=5.0) == "UNVERIFIED"
+
+    # Missing limiter admission evidence (e.g. mocked acquire returning None) -> UNVERIFIED
+    unlim_events = []
+    mock_lim = MagicMock(max_per_second=5.0, interval=0.2)
+    mock_lim.acquire.return_value = None
+    unlim_session = ContinuousOutboundSession(
+        rate_limiter=mock_lim,
+        issuers=issuers,
+        allow_test_mode=True,
+        cohort_send_guard=lambda: None,
+        telemetry_sink=unlim_events.append,
+    )
+    unlim_session.set_current_issuer("NVDA")
+    with patch.object(HTTPAdapter, "send", return_value=final_resp):
+        unlim_session.get("https://data.sec.gov/submissions/CIK0001045810.json")
+    assert unlim_events[0]["limiter_decision"] == "UNAVAILABLE"
+    assert unlim_events[0]["limiter_admitted_monotonic"] is None
+    assert evaluate_outbound_pacing(unlim_events, max_rps=5.0) == "UNVERIFIED"
 
     # Telemetry failure cannot produce a VERIFIED pacing claim
     failing_session = ContinuousOutboundSession(
@@ -296,3 +377,119 @@ def test_coverage_start_preserves_inter_grant_horizon_and_unresolved_gap():
     assert resolve_cohort_coverage_start(None, "2026-11-30T21:15:00+00:00", new_grant) == datetime(
         2026, 11, 30, 21, 15, 0, tzinfo=timezone.utc,
     )
+
+
+def test_worker_preflight_enforces_restore_receipt_and_dispatch_checks_readiness(monkeypatch, tmp_path):
+    from analyst_dashboard.smart_money import worker
+    from analyst_dashboard.smart_money.storage.config import COHORT_PILOT_BACKUP_PREFIX
+
+    monkeypatch.setenv("ARX_SEC_EGRESS_ROLE", "OWNER")
+    monkeypatch.setenv("ARX_CONTINUOUS_INGESTION_AUTHORIZED", "true")
+    monkeypatch.setenv("ARX_CONTINUOUS_AUTH_SCOPE", SCOPE_TRIAL_10)
+    monkeypatch.setenv("ARX_CONTINUOUS_AUTH_ID", "a" * 32)
+    monkeypatch.setenv("ARX_CONTINUOUS_AUTH_ISSUED_AT", "2026-11-30T14:00:00Z")
+    monkeypatch.setenv("ARX_CONTINUOUS_AUTH_EXPIRES_AT", "2026-11-30T21:41:00Z")
+    monkeypatch.setenv("ARX_CONTINUOUS_AUTH_UNIVERSE", "UB-US-EQUITIES-20261025-001")
+    monkeypatch.setenv("ARX_CONTINUOUS_AUTH_RELEASE_SHA", "a" * 40)
+    monkeypatch.setenv("ARX_RELEASE_SHA", "a" * 40)
+    monkeypatch.delenv("RAILWAY_GIT_COMMIT_SHA", raising=False)
+    monkeypatch.setenv("ARX_EMERGENCY_STOP_ACTIVE", "false")
+    monkeypatch.setenv("SMART_MONEY_DATABASE_URL", "postgresql://u:p@localhost:5432/finance_smart_money")
+    monkeypatch.setenv("SMART_MONEY_COHORT_PILOT_DATABASE_URL", "postgresql://u:p@localhost:5432/finance_smart_money_cohort_001")
+
+    adapter = LocalOffVolumeStorageAdapter(str(tmp_path))
+    adapter.prefix = COHORT_PILOT_BACKUP_PREFIX
+    adapter.provider_name = "cloudflare_r2"
+    w = worker.SmartMoneyIngestionWorker.__new__(worker.SmartMoneyIngestionWorker)
+    w.dsn = "postgresql://u:p@localhost:5432/finance_smart_money_cohort_001"
+    w.owner_dsn = "postgresql://u:p@localhost:5432/finance_smart_money"
+    w.is_cohort_pilot = True
+    w.is_trial_2_issuer = False
+    w.governed_issuers = [
+        {"ticker": t, "cik": c, "company_name": t} for t, c in COHORT_CIKS.items()
+    ]
+    w.trial_scheduler = CohortPilotScheduler()
+    w.containment_policy = MagicMock(enabled=False, production_authorized=False, max_verified_age_seconds=43200.0)
+    w.freshness_authority = MagicMock(storage_adapter=adapter)
+    w.state = worker.WorkerHealthState.HEALTHY
+    w._owner_conn = MagicMock(closed=False)
+    w._last_stale_recovery_at = 9e99
+    w.stale_recovery_interval_sec = 30
+    w.containment_gate = MagicMock(check_ingestion_eligibility=MagicMock(return_value=True))
+
+    with (
+        patch.object(worker, "require_continuous_authorization"),
+        patch.object(worker, "validate_storage_configuration"),
+        patch.object(worker, "verify_cohort_backup_destination"),
+    ):
+        # 1. Missing manifest fails closed without env pins
+        with pytest.raises(RuntimeError, match="RESTORE_PREREQUISITE_MISSING"):
+            w.validate_preflight()
+
+        # 2. Pinned config partial or missing receipt fails closed
+        monkeypatch.setenv("ARX_RESTORE_VERIFIED_BACKUP_ID", "sm-backup-20261130T205155Z-15f60f6a")
+        with pytest.raises(RuntimeError, match="RESTORE_PREREQUISITE_CONFIG_MISSING"):
+            w.validate_preflight()
+        monkeypatch.setenv("ARX_RESTORE_VERIFIED_DUMP_SHA256", "f" * 64)
+        with pytest.raises(RuntimeError, match="RESTORE_PREREQUISITE_MISSING"):
+            w.validate_preflight()
+
+        # 3. Post-arming receipt fails closed even with valid signature
+        import hashlib
+        def write_signed_receipt(fields):
+            body = {k: v for k, v in fields.items()}
+            body["receipt_sha256"] = hashlib.sha256(
+                json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            ).hexdigest()
+            rf = tmp_path / "src_receipt.json"
+            rf.write_text(json.dumps(body), encoding="utf-8")
+            adapter.upload_file(str(rf), restore_receipt_filename("sm-backup-20261130T205155Z-15f60f6a"))
+
+        write_signed_receipt({
+            "backup_id": "sm-backup-20261130T205155Z-15f60f6a",
+            "status": "VERIFIED_RECOVERABLE",
+            "outcome": "VERIFIED_RECOVERABLE",
+            "dump_sha256": "f" * 64,
+            "verified_at": "2026-11-30T14:05:00Z",
+        })
+        with pytest.raises(RuntimeError, match="RESTORE_PREREQUISITE_AFTER_ARMING"):
+            w.validate_preflight()
+
+        # 4. Valid pre-arming durable receipt passes preflight and populates restore state
+        write_signed_receipt({
+            "backup_id": "sm-backup-20261130T205155Z-15f60f6a",
+            "status": "VERIFIED_RECOVERABLE",
+            "outcome": "VERIFIED_RECOVERABLE",
+            "dump_sha256": "f" * 64,
+            "verified_at": "2026-11-30T13:50:00Z",
+        })
+        mock_conn = MagicMock()
+        mock_conn.__enter__.return_value = mock_conn
+        with (
+            patch.object(worker, "get_connection", return_value=mock_conn),
+            patch.object(worker, "verify_cohort_database"),
+        ):
+            assert w.validate_preflight() is True
+        assert w._cohort_restore_receipt["backup_id"] == "sm-backup-20261130T205155Z-15f60f6a"
+
+    # 5. dispatch_trial_slot AND process_run_requests invoke evaluate_readiness before dispatch/claim
+    w.repository = MagicMock()
+    w.repository.get_trial_progress.return_value = {
+        "executed_slots": set(),
+        "cycles_today": 0,
+        "cycles_trial": 0,
+        "requests_today": 0,
+        "requests_trial": 0,
+    }
+    w._owner_lock_acquired = True
+    w._owner_lock_acquired_at = datetime(2026, 11, 30, 21, 20, 0, tzinfo=timezone.utc)
+    monkeypatch.setenv("ARX_COHORT_MIN_READINESS_LEAD_SEC", "900")
+    with (
+        patch.object(worker, "require_continuous_authorization"),
+        patch.object(w, "_has_verified_owner_lock", return_value=True),
+        patch.object(w.trial_scheduler, "get_ny_now", return_value=datetime(2026, 11, 30, 16, 31, tzinfo=w.trial_scheduler.get_ny_now().tzinfo)),
+    ):
+        assert w.dispatch_trial_slot() is None
+        w.repository.enqueue_trial_slot_request.assert_not_called()
+        assert w.process_run_requests() == 0
+        w.repository.claim_next_run_request.assert_not_called()

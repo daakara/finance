@@ -5,15 +5,21 @@ on:
     paths:
       - "analyst_dashboard/smart_money/continuous_authorization.py"
       - "analyst_dashboard/smart_money/continuous_pipeline.py"
+      - "analyst_dashboard/smart_money/smart_money_scheduler.py"
+      - "analyst_dashboard/smart_money/cohort_catalog.py"
       - "analyst_dashboard/smart_money/worker.py"
       - "analyst_dashboard/smart_money/form4_parser.py"
       - "analyst_dashboard/smart_money/form4_models.py"
       - "analyst_dashboard/smart_money/storage/postgres_repository.py"
+      - "analyst_dashboard/smart_money/storage/backup/restore_verifier.py"
       - "tests/test_sm_act_020_continuous_authorization.py"
       - "tests/test_sm_act_020_guarded_sec_fetcher.py"
       - "tests/test_sm_act_020_filing_coverage.py"
       - "tests/test_sec_ingestion_evidence_integrity.py"
       - "tests/test_smart_money_continuous_ingestion.py"
+      - "tests/test_smart_money_cohort_pilot.py"
+      - "tests/test_smart_money_cohort_pilot_reliability.py"
+      - "tests/test_smart_money_two_issuer_trial.py"
       - ".github/workflows/sm-continuous-authorization.yml"
   workflow_dispatch:
 
@@ -35,7 +41,47 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt pytest pgserver
-      - name: Run fail-closed authorization tests
+      - name: Run fail-closed authorization & cohort pilot suites
         env:
           ARX_REQUIRE_LOCAL_POSTGRES_TESTS: "true"
-        run: python -m pytest tests/test_sm_act_020_continuous_authorization.py tests/test_sm_act_020_guarded_sec_fetcher.py tests/test_sm_act_020_filing_coverage.py tests/test_sec_ingestion_evidence_integrity.py tests/test_smart_money_continuous_ingestion.py -q
+        run: |
+          python -m pytest \
+            tests/test_sm_act_020_continuous_authorization.py \
+            tests/test_sm_act_020_guarded_sec_fetcher.py \
+            tests/test_sm_act_020_filing_coverage.py \
+            tests/test_sec_ingestion_evidence_integrity.py \
+            tests/test_smart_money_continuous_ingestion.py \
+            tests/test_smart_money_cohort_pilot.py \
+            tests/test_smart_money_cohort_pilot_reliability.py \
+            tests/test_smart_money_ten_issuer_pilot_runner.py \
+            tests/test_smart_money_two_issuer_trial.py \
+            -v -rA
+
+  postgres-backup-and-worker-gate:
+    name: PostgreSQL 16 Backup, Restore & Worker Lifecycle Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pytest httpx pyyaml jsonschema pgserver psycopg2-binary
+      - name: Run Hosted PostgreSQL 16 Integration Gate
+        env:
+          PYTHONPATH: "."
+          ARX_REQUIRE_LOCAL_POSTGRES_TESTS: "true"
+        run: python scripts/run_postgres_integration_gate.py
+      - name: Run Worker Lifecycle & Restore Rehearsal Suites
+        env:
+          PYTHONPATH: "."
+          ARX_REQUIRE_LOCAL_POSTGRES_TESTS: "true"
+        run: |
+          python -m pytest \
+            tests/test_smart_money_worker_lifecycle_and_fencing.py \
+            tests/test_smart_money_restore_rehearsal_adversarial.py \
+            -v -rA

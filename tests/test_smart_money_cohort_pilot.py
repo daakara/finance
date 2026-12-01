@@ -21,7 +21,10 @@ from analyst_dashboard.smart_money.cohort_catalog import (
     resolve_cohort_coverage_start,
 )
 from analyst_dashboard.smart_money.continuous_authorization import COHORT_CIKS, COHORT_PILOT_ID, SCOPE_TRIAL_10
+from analyst_dashboard.data.sec_edgar_fetcher import SecRateLimiter
 from analyst_dashboard.smart_money.storage.backup import freshness_authority
+from analyst_dashboard.smart_money.storage.backup.restore_verifier import _persist_restore_receipt
+from analyst_dashboard.smart_money.storage.backup.storage_adapter import LocalOffVolumeStorageAdapter, compute_sha256
 from analyst_dashboard.smart_money.storage.config import COHORT_PILOT_BACKUP_PREFIX, COHORT_PILOT_DATABASE
 from analyst_dashboard.smart_money.storage.postgres_connection import transaction
 from analyst_dashboard.smart_money.storage.postgres_schema import initialize_postgres_schema
@@ -54,7 +57,38 @@ def cohort_dsn(pg_server_instance):
 
 
 @pytest.fixture
-def rehearsal(disposable_db, cohort_dsn, monkeypatch):
+def cohort_storage(tmp_path):
+    """Temporary off-host storage seeded with a valid pre-arming backup & restore receipt."""
+    adapter = LocalOffVolumeStorageAdapter(str(tmp_path))
+    adapter.provider_name = "cloudflare_r2"
+    adapter.prefix = COHORT_PILOT_BACKUP_PREFIX
+    backup_id = "sm-backup-20261120T135000Z-rehearsal"
+    dump_file = tmp_path / f"smart_money_{backup_id}.dump"
+    dump_file.write_bytes(b"PGDMP_COHORT_REHEARSAL")
+    dump_sha = compute_sha256(str(dump_file))
+    adapter.upload_file(str(dump_file), f"smart_money_{backup_id}.dump")
+    manifest_file = tmp_path / f"manifest_{backup_id}.json"
+    manifest_file.write_text(json.dumps({
+        "backup_id": backup_id,
+        "dump_filename": f"smart_money_{backup_id}.dump",
+        "artifact_sha256": dump_sha,
+        "completed_at": "2026-11-20T13:50:00Z",
+        "upload_verified": True,
+    }), encoding="utf-8")
+    adapter.upload_file(str(manifest_file), f"manifest_{backup_id}.json")
+    _persist_restore_receipt(adapter, backup_id, {
+        "backup_id": backup_id,
+        "dump_sha256": dump_sha,
+        "status": "VERIFIED_RECOVERABLE",
+        "outcome": "VERIFIED_RECOVERABLE",
+        "cleanup_status": "DROPPED_CLEANLY",
+        "verified_at": "2026-11-20T13:55:00Z",
+    })
+    return adapter, backup_id, dump_sha, tmp_path
+
+
+@pytest.fixture
+def rehearsal(disposable_db, cohort_dsn, cohort_storage, monkeypatch):
     conn = psycopg2.connect(cohort_dsn)
     conn.autocommit = True
     with conn.cursor() as cur:
@@ -83,7 +117,7 @@ def rehearsal(disposable_db, cohort_dsn, monkeypatch):
 
     for module in (continuous_authorization, continuous_pipeline, smart_money_scheduler):
         monkeypatch.setattr(module, "datetime", FixedClock)
-    storage_adapter = Mock(provider_name="cloudflare_r2", prefix=COHORT_PILOT_BACKUP_PREFIX)
+    storage_adapter, _, _, _ = cohort_storage
     monkeypatch.setattr(freshness_authority, "get_backup_storage_adapter", lambda: storage_adapter)
     monkeypatch.setattr(continuous_pipeline, "get_backup_storage_adapter", lambda: storage_adapter)
     monkeypatch.setattr(continuous_pipeline, "validate_storage_configuration", lambda: None)
@@ -454,3 +488,203 @@ def test_cross_grant_continuity_captures_inter_grant_filing_and_deduplicates(reh
     assert slot2_nvda["inventory"] == []
     assert slot2_nvda["accounted_through"] == slot2_nvda["cutoff"]
     assert len(requests_seen) == 21
+
+
+def test_postgres_preflight_and_pipeline_reject_missing_tampered_failed_and_post_arming_receipts(
+    disposable_db, cohort_dsn, cohort_storage, monkeypatch,
+):
+    """Path 1 (PG-backed): Actual worker + pipeline preflight fail closed on invalid restore receipts."""
+    conn = psycopg2.connect(cohort_dsn)
+    conn.autocommit = True
+    with conn.cursor() as cur:
+        cur.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
+    initialize_postgres_schema(conn)
+    conn.close()
+
+    storage_adapter, backup_id, dump_sha, storage_dir = cohort_storage
+    monkeypatch.setenv("SMART_MONEY_COHORT_PILOT_DATABASE_URL", cohort_dsn)
+    for key, value in trial_grant(**{
+        "ARX_CONTINUOUS_AUTH_SCOPE": SCOPE_TRIAL_10,
+        "ARX_CONTINUOUS_AUTH_ISSUED_AT": "2026-11-20T14:00:00Z",
+        "ARX_CONTINUOUS_AUTH_EXPIRES_AT": "2026-11-20T21:41:00Z",
+        "SEC_USER_AGENT": "ARX Terminal Research (ops@arxterminal.com)",
+        "ARX_EMERGENCY_STOP_ACTIVE": "false",
+    }).items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.delenv("RAILWAY_GIT_COMMIT_SHA", raising=False)
+    monkeypatch.delenv("ARX_SMART_MONEY_INGESTION_ONLY", raising=False)
+
+    fixed_now = datetime(2026, 11, 20, 14, 16, tzinfo=timezone.utc)
+
+    class FixedClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return fixed_now.astimezone(tz) if tz else fixed_now.replace(tzinfo=None)
+
+    for module in (continuous_authorization, continuous_pipeline, smart_money_scheduler):
+        monkeypatch.setattr(module, "datetime", FixedClock)
+    monkeypatch.setattr(freshness_authority, "get_backup_storage_adapter", lambda: storage_adapter)
+    monkeypatch.setattr(continuous_pipeline, "get_backup_storage_adapter", lambda: storage_adapter)
+    monkeypatch.setattr(continuous_pipeline, "validate_storage_configuration", lambda: None)
+    monkeypatch.setattr(worker, "validate_storage_configuration", lambda: None)
+
+    w = worker.SmartMoneyIngestionWorker(dsn=disposable_db, containment_gate=Mock())
+    assert w.validate_preflight() is True
+    assert w.acquire_egress_authority(max_attempts=1) is True
+    try:
+        pipeline = continuous_pipeline.SmartMoneyContinuousPipeline(
+            dsn=cohort_dsn,
+            repository=w.repository,
+            backup_engine=make_mock_backup_engine(),
+            storage_adapter=storage_adapter,
+            preacquired_lock_conn=w._owner_conn,
+            issuers=w.governed_issuers,
+            scheduler=w.trial_scheduler,
+        )
+        pipeline._step1_preflight(dry_run=False)
+
+        receipt_path = storage_dir / f"restore_receipt_{backup_id}.json"
+
+        # 1. Post-arming receipt rejected (verified_at after issued_at=14:00Z)
+        _persist_restore_receipt(storage_adapter, backup_id, {
+            "backup_id": backup_id,
+            "dump_sha256": dump_sha,
+            "status": "VERIFIED_RECOVERABLE",
+            "outcome": "VERIFIED_RECOVERABLE",
+            "verified_at": "2026-11-20T14:05:00Z",
+        })
+        with pytest.raises(RuntimeError, match="RESTORE_PREREQUISITE_AFTER_ARMING"):
+            w.validate_preflight()
+        with pytest.raises(RuntimeError, match="RESTORE_PREREQUISITE_AFTER_ARMING"):
+            pipeline._step1_preflight(dry_run=False)
+
+        # 2. Failed outcome rejected even with valid hash
+        _persist_restore_receipt(storage_adapter, backup_id, {
+            "backup_id": backup_id,
+            "dump_sha256": dump_sha,
+            "status": "FAILED",
+            "outcome": "FAILED",
+            "verified_at": "2026-11-20T13:55:00Z",
+        })
+        with pytest.raises(RuntimeError, match="RESTORE_PREREQUISITE_FAILED"):
+            w.validate_preflight()
+        with pytest.raises(RuntimeError, match="RESTORE_PREREQUISITE_FAILED"):
+            pipeline._step1_preflight(dry_run=False)
+
+        # 3. Tampered receipt rejected
+        raw = json.loads(receipt_path.read_text(encoding="utf-8"))
+        raw["status"] = "VERIFIED_RECOVERABLE"
+        receipt_path.write_text(json.dumps(raw), encoding="utf-8")
+        with pytest.raises(RuntimeError, match="RESTORE_PREREQUISITE_TAMPERED"):
+            w.validate_preflight()
+        with pytest.raises(RuntimeError, match="RESTORE_PREREQUISITE_TAMPERED"):
+            pipeline._step1_preflight(dry_run=False)
+
+        # 4. Missing receipt rejected
+        receipt_path.unlink()
+        with pytest.raises(RuntimeError, match="RESTORE_PREREQUISITE_MISSING"):
+            w.validate_preflight()
+        with pytest.raises(RuntimeError, match="RESTORE_PREREQUISITE_MISSING"):
+            pipeline._step1_preflight(dry_run=False)
+    finally:
+        w.release_egress_authority()
+
+
+def test_postgres_worker_readiness_gates_dispatch_and_claim_acquisition(rehearsal, monkeypatch):
+    """Path 2 (PG-backed): Worker readiness blocks both dispatch and claim/acquisition before any egress."""
+    pilot, clock, _, _, requests_seen = rehearsal
+    subject = pilot._trial_slot_subject("2026-11-20:SLOT_1:0915")
+    req_id = pilot.repository.enqueue_trial_slot_request(subject)
+
+    # 1. Missing restore receipt -> PREPARATION_INCOMPLETE blocks dispatch & claim
+    saved_receipt = pilot._cohort_restore_receipt
+    pilot._cohort_restore_receipt = None
+    assert pilot.dispatch_trial_slot() is None
+    assert pilot.last_readiness_evaluation["reason"] == "PREPARATION_INCOMPLETE"
+    assert pilot.process_run_requests() == 0
+    assert pilot.last_readiness_evaluation["reason"] == "PREPARATION_INCOMPLETE"
+    pilot._cohort_restore_receipt = saved_receipt
+
+    # 2. Lead time violation -> READINESS_LEAD_TIME_NOT_MET blocks dispatch & claim
+    monkeypatch.setenv("ARX_COHORT_MIN_READINESS_LEAD_SEC", "900")
+    assert pilot.dispatch_trial_slot() is None
+    assert pilot.last_readiness_evaluation["reason"] == "READINESS_LEAD_TIME_NOT_MET"
+    assert pilot.process_run_requests() == 0
+    assert pilot.last_readiness_evaluation["reason"] == "READINESS_LEAD_TIME_NOT_MET"
+    assert pilot.repository.get_run_request(req_id)["status"] == "PENDING"
+    assert requests_seen == []
+
+
+def test_postgres_outbound_timing_and_restart_continuity(rehearsal, monkeypatch):
+    """Paths 3, 4 & 5 (PG-backed): Real limiter + telemetry persisted; restart & duplicate slot preserve budget."""
+    pilot, clock, rows, documents, requests_seen = rehearsal
+    # Use a real deterministic SecRateLimiter (accelerated 0.2s wait via fake sleep) instead of returning None
+    mono = [1000.0]
+    wall = [1795184160.0]
+
+    def adv_sleep(sec):
+        mono[0] += sec
+        wall[0] += sec
+
+    monkeypatch.setattr("analyst_dashboard.data.sec_edgar_fetcher.time.monotonic", lambda: mono[0])
+    monkeypatch.setattr("analyst_dashboard.data.sec_edgar_fetcher.time.time", lambda: wall[0])
+    monkeypatch.setattr("analyst_dashboard.data.sec_edgar_fetcher.time.sleep", adv_sleep)
+    monkeypatch.setattr("analyst_dashboard.smart_money.continuous_pipeline.time.monotonic", lambda: mono[0])
+    monkeypatch.setattr("analyst_dashboard.smart_money.continuous_pipeline.time.time", lambda: wall[0])
+    monkeypatch.setattr("analyst_dashboard.smart_money.continuous_pipeline.time.sleep", adv_sleep)
+
+    orig_acquire = SecRateLimiter.acquire
+
+    def acquire_and_simulate_guard_lag(self_lim):
+        res = orig_acquire(self_lim)
+        # Simulate real pre-socket / advisory-lock work shifting socket send after limiter admission
+        mono[0] += 0.005
+        wall[0] += 0.005
+        return res
+
+    monkeypatch.setattr(continuous_pipeline.RateLimiter, "acquire", acquire_and_simulate_guard_lag)
+
+    pilot.run_cycle()
+    with transaction(dsn=pilot.dsn) as cur:
+        cur.execute("SELECT payload, event_hash FROM sm_audit_events WHERE event_type = 'SEC_OUTBOUND_TIMING' ORDER BY created_at")
+        timing_rows = cur.fetchall()
+        cur.execute("SELECT payload FROM sm_audit_events WHERE event_type = 'TRIAL_CYCLE_EVENT' AND payload ->> 'status' = 'SUCCESS'")
+        cycle_row = cur.fetchone()["payload"]
+    assert len(timing_rows) == 10
+    assert all(row["event_hash"] == evidence_sha256(row["payload"]) for row in timing_rows)
+    assert all(row["payload"]["socket_transmitted"] is True for row in timing_rows)
+    assert all(
+        float(row["payload"]["socket_send_start_monotonic"]) > float(row["payload"]["limiter_admitted_monotonic"])
+        for row in timing_rows
+    )
+    assert cycle_row["metrics"]["pacing_status"] == "VERIFIED"
+    assert cycle_row["metrics"]["telemetry_failure_count"] == 0
+
+    # Slot 2 without limiter timing -> UNVERIFIED (missing limiter admission evidence must fail closed)
+    clock[0] = datetime(2026, 11, 20, 18, 1, tzinfo=timezone.utc)
+    monkeypatch.setattr(continuous_pipeline.RateLimiter, "acquire", lambda self: None)
+    pilot.run_cycle()
+    with transaction(dsn=pilot.dsn) as cur:
+        cur.execute(
+            "SELECT payload FROM sm_audit_events WHERE event_type = 'TRIAL_CYCLE_EVENT' "
+            "AND payload ->> 'slot_id' = '2026-11-20:SLOT_2:1300' AND payload ->> 'status' = 'SUCCESS'"
+        )
+        slot2_cycle = cur.fetchone()["payload"]
+    assert slot2_cycle["metrics"]["pacing_status"] == "UNVERIFIED"
+
+    # Restart simulation: release lock, instantiate brand-new worker, re-run in Slot 2 -> 0 sends, budget=80
+    pilot.release_egress_authority()
+    restarted = worker.SmartMoneyIngestionWorker(dsn=pilot.owner_dsn, containment_gate=Mock())
+    assert restarted.validate_preflight() is True
+    assert restarted.acquire_egress_authority(max_attempts=1) is True
+    try:
+        assert restarted.dispatch_trial_slot() is None
+        restarted.run_cycle()
+        assert len(requests_seen) == 20
+        progress = restarted.repository.get_trial_progress(COHORT_PILOT_ID, "2026-11-20")
+        assert progress["cycles_trial"] == 2
+        assert progress["requests_trial"] == 80
+    finally:
+        restarted.release_egress_authority()
+    # Reacquire on original fixture worker so fixture teardown succeeds cleanly
+    assert pilot.acquire_egress_authority(max_attempts=1) is True

@@ -75,6 +75,10 @@ from analyst_dashboard.data.sec_edgar_fetcher import (
     RateLimiter,
 )
 from analyst_dashboard.smart_money.storage.backup.backup_engine import SmartMoneyBackupEngine
+from analyst_dashboard.smart_money.storage.backup.restore_verifier import (
+    resolve_cohort_restore_cutoff_utc,
+    verify_cohort_restore_prerequisite,
+)
 from analyst_dashboard.smart_money.storage.backup.retention import BackupRetentionManager
 from analyst_dashboard.smart_money.storage.backup.storage_adapter import (
     get_backup_storage_adapter,
@@ -352,6 +356,16 @@ class ContinuousOutboundSession(requests.Session):
         self.issuer_transmissions: Dict[str, int] = {}
         self.current_issuer: Optional[str] = None
         self.transmission_log: List[Dict[str, Any]] = []
+        self._last_socket_send_monotonic: Optional[float] = None
+        self._request_hop_stack: List[int] = []
+        self._url_attempt_counts: Dict[Tuple[str, str], int] = {}
+
+    def request(self, method, url, *args, **kwargs):
+        self._request_hop_stack.append(0)
+        try:
+            return super().request(method, url, *args, **kwargs)
+        finally:
+            self._request_hop_stack.pop()
 
     def set_current_issuer(self, ticker: str) -> None:
         self.current_issuer = ticker.upper().strip()
@@ -359,6 +373,7 @@ class ContinuousOutboundSession(requests.Session):
             self.issuer_transmissions[self.current_issuer] = 0
 
     def send(self, request, **kwargs):
+        explicit_attempt_kind = kwargs.pop("attempt_kind", None)
         # 0. Monotonic & cycle deadline check
         if self.deadline_monotonic is not None and time.monotonic() >= self.deadline_monotonic:
             raise RuntimeError("CYCLE_TIMEOUT_EXCEEDED: Outbound send blocked by monotonic cycle deadline.")
@@ -431,69 +446,133 @@ class ContinuousOutboundSession(requests.Session):
                 f"reached ceiling ({effective_max_issuer}). Outbound send blocked."
             )
 
-        # 6. Rate limiting (<= 5.0 req/s)
+        # 6. Rate limiting (<= 5.0 req/s) — track limiter admission separately from socket transmission
         limiter_result = self.rate_limiter.acquire()
-        if isinstance(limiter_result, dict):
-            req_start_mono = limiter_result.get("request_start_monotonic", time.monotonic())
-            req_start_utc = limiter_result.get("request_start_utc", datetime.now(timezone.utc).isoformat())
-            limiter_decision = limiter_result.get("limiter_decision", "UNKNOWN")
+        raw_admitted_mono = (
+            limiter_result.get("limiter_admitted_monotonic")
+            if isinstance(limiter_result, dict)
+            else None
+        )
+        raw_admitted_utc = (
+            limiter_result.get("limiter_admitted_utc")
+            if isinstance(limiter_result, dict)
+            else None
+        )
+        if (
+            isinstance(limiter_result, dict)
+            and isinstance(raw_admitted_mono, (int, float))
+            and isinstance(raw_admitted_utc, str)
+            and bool(raw_admitted_utc)
+        ):
+            limiter_admitted_mono: Optional[float] = float(raw_admitted_mono)
+            limiter_admitted_utc: Optional[str] = raw_admitted_utc
+            limiter_decision = str(limiter_result.get("limiter_decision") or "UNKNOWN")
             waited_sec = limiter_result.get("waited_sec")
-            since_last_mono = limiter_result.get("since_last_request_monotonic_sec")
+            since_last_admission_mono = limiter_result.get("since_last_admission_monotonic_sec")
             limiter_max_rps = limiter_result.get("limiter_max_rps")
             limiter_interval_sec = limiter_result.get("limiter_interval_sec")
         else:
-            req_start_mono = time.monotonic()
-            req_start_utc = datetime.now(timezone.utc).isoformat()
+            limiter_admitted_mono = None
+            limiter_admitted_utc = None
             limiter_decision = "UNAVAILABLE"
             waited_sec = None
-            since_last_mono = None
+            since_last_admission_mono = None
             limiter_max_rps = getattr(self.rate_limiter, "max_per_second", None)
             limiter_interval_sec = getattr(self.rate_limiter, "interval", None)
-        if self.deadline_monotonic is not None and time.monotonic() >= self.deadline_monotonic:
-            raise RuntimeError("CYCLE_TIMEOUT_EXCEEDED: Execution exceeded monotonic cycle duration ceiling after rate-limiting wait.")
-        if self.cycle_deadline and time.time() >= self.cycle_deadline:
-            raise RuntimeError("CYCLE_TIMEOUT_EXCEEDED: Execution exceeded cycle duration ceiling after rate-limiting wait.")
 
-        # A grant or kill switch may expire while rate limiting blocks.
-        if os.environ.get("ARX_EMERGENCY_STOP_ACTIVE", "").strip().upper() in ("TRUE", "1", "YES"):
-            raise RuntimeError("EMERGENCY_STOP_ACTIVE")
-        if self.cancellation_token and self.cancellation_token():
-            raise RuntimeError("IN_FLIGHT_CANCELLATION")
-        if not self.allow_test_mode:
-            require_continuous_authorization(issuers=self.issuers)
-
-        if self.cohort_send_guard is not None:
-            self.cohort_send_guard()
-        elif os.environ.get("ARX_CONTINUOUS_AUTH_SCOPE") == SCOPE_TRIAL_10:
-            raise RuntimeError("COHORT_PILOT_SEND_REQUIRES_RESERVED_SLOT")
-
-        # 7. Record transmission count before wire transmission
-        self.total_transmissions += 1
-        seq = self.total_transmissions
-        issuer_total = count_for_issuer + 1
-        self.issuer_transmissions[issuer_key] = issuer_total
-        t0 = time.time()
         request_id = str(uuid.uuid4())
+        method_str = str(getattr(request, "method", "GET") or "GET").upper()
         sanitized_url = f"{target.scheme}://{target.hostname}{target.path}"
+        hop_index = 0
+        if self._request_hop_stack:
+            hop_index = self._request_hop_stack[-1]
+            self._request_hop_stack[-1] = hop_index + 1
+        attempt_key = (method_str, sanitized_url)
+        prior_attempts = self._url_attempt_counts.get(attempt_key, 0)
+        attempt_number = prior_attempts + 1
+        self._url_attempt_counts[attempt_key] = attempt_number
+        if explicit_attempt_kind:
+            attempt_kind = str(explicit_attempt_kind)
+        elif hop_index > 0:
+            attempt_kind = "REDIRECT_HOP"
+        elif prior_attempts > 0:
+            attempt_kind = "RETRY"
+        else:
+            attempt_kind = "INITIAL"
 
-        # 8. Wire transmission with chunked transfer and monotonic deadline enforcement
-        remaining_sec = None
-        if self.deadline_monotonic is not None:
-            remaining_sec = max(0.001, self.deadline_monotonic - time.monotonic())
-            orig_timeout = kwargs.get("timeout")
-            if orig_timeout is None:
-                kwargs["timeout"] = (min(5.0, remaining_sec), remaining_sec)
-            elif isinstance(orig_timeout, (int, float)):
-                kwargs["timeout"] = min(float(orig_timeout), remaining_sec)
-            elif isinstance(orig_timeout, tuple) and len(orig_timeout) == 2:
-                conn_t, read_t = orig_timeout
-                kwargs["timeout"] = (min(float(conn_t), remaining_sec), min(float(read_t), remaining_sec))
-
-        kwargs["stream"] = True
+        seq = self.total_transmissions
+        issuer_total = count_for_issuer
+        socket_transmitted = False
+        socket_send_start_mono: Optional[float] = None
+        socket_send_start_utc: Optional[str] = None
+        since_last_socket_send_mono: Optional[float] = None
         resp = None
         send_error: Optional[str] = None
         try:
-            resp = super().send(request, **kwargs)
+            if self.deadline_monotonic is not None and time.monotonic() >= self.deadline_monotonic:
+                raise RuntimeError("CYCLE_TIMEOUT_EXCEEDED: Execution exceeded monotonic cycle duration ceiling after rate-limiting wait.")
+            if self.cycle_deadline and time.time() >= self.cycle_deadline:
+                raise RuntimeError("CYCLE_TIMEOUT_EXCEEDED: Execution exceeded cycle duration ceiling after rate-limiting wait.")
+
+            # A grant or kill switch may expire while rate limiting blocks.
+            if os.environ.get("ARX_EMERGENCY_STOP_ACTIVE", "").strip().upper() in ("TRUE", "1", "YES"):
+                raise RuntimeError("EMERGENCY_STOP_ACTIVE")
+            if self.cancellation_token and self.cancellation_token():
+                raise RuntimeError("IN_FLIGHT_CANCELLATION")
+            if not self.allow_test_mode:
+                require_continuous_authorization(issuers=self.issuers)
+
+            if self.cohort_send_guard is not None:
+                self.cohort_send_guard()
+            elif os.environ.get("ARX_CONTINUOUS_AUTH_SCOPE") == SCOPE_TRIAL_10:
+                raise RuntimeError("COHORT_PILOT_SEND_REQUIRES_RESERVED_SLOT")
+
+            # 7. Record transmission count before wire transmission
+            self.total_transmissions += 1
+            seq = self.total_transmissions
+            issuer_total = count_for_issuer + 1
+            self.issuer_transmissions[issuer_key] = issuer_total
+
+            # Preserve socket-level interval if post-limiter guards consumed time
+            if (
+                isinstance(limiter_result, dict)
+                and self._last_socket_send_monotonic is not None
+                and isinstance(limiter_interval_sec, (int, float))
+                and float(limiter_interval_sec) > 0
+            ):
+                socket_elapsed = time.monotonic() - self._last_socket_send_monotonic
+                if socket_elapsed < float(limiter_interval_sec):
+                    time.sleep(float(limiter_interval_sec) - socket_elapsed)
+                    if self.deadline_monotonic is not None and time.monotonic() >= self.deadline_monotonic:
+                        raise RuntimeError("CYCLE_TIMEOUT_EXCEEDED: Monotonic cycle deadline exceeded before socket send.")
+                    if self.cycle_deadline and time.time() >= self.cycle_deadline:
+                        raise RuntimeError("CYCLE_TIMEOUT_EXCEEDED: Cycle deadline exceeded before socket send.")
+
+            # 8. Wire transmission with chunked transfer and monotonic deadline enforcement
+            if self.deadline_monotonic is not None:
+                remaining_sec = max(0.001, self.deadline_monotonic - time.monotonic())
+                orig_timeout = kwargs.get("timeout")
+                if orig_timeout is None:
+                    kwargs["timeout"] = (min(5.0, remaining_sec), remaining_sec)
+                elif isinstance(orig_timeout, (int, float)):
+                    kwargs["timeout"] = min(float(orig_timeout), remaining_sec)
+                elif isinstance(orig_timeout, tuple) and len(orig_timeout) == 2:
+                    conn_t, read_t = orig_timeout
+                    kwargs["timeout"] = (min(float(conn_t), remaining_sec), min(float(read_t), remaining_sec))
+
+            allow_redirects = bool(kwargs.pop("allow_redirects", True))
+            kwargs["stream"] = True
+            socket_send_start_mono = time.monotonic()
+            socket_send_start_utc = datetime.now(timezone.utc).isoformat()
+            socket_transmitted = True
+            since_last_socket_send_mono = (
+                round(socket_send_start_mono - self._last_socket_send_monotonic, 6)
+                if self._last_socket_send_monotonic is not None
+                else None
+            )
+            self._last_socket_send_monotonic = socket_send_start_mono
+
+            resp = super().send(request, **{**kwargs, "allow_redirects": False})
 
             # Ingest chunk-by-chunk with monotonic deadline checks across body transfer
             if resp.raw is not None and not getattr(resp, "_content_consumed", False):
@@ -521,7 +600,7 @@ class ContinuousOutboundSession(requests.Session):
             send_error = f"{type(exc).__name__}: {exc}"
             raise
         finally:
-            duration = round(time.time() - t0, 3)
+            duration = round(time.monotonic() - socket_send_start_mono, 6) if socket_send_start_mono is not None else 0.0
             timing_entry = {
                 "request_id": request_id,
                 "seq": seq,
@@ -529,20 +608,27 @@ class ContinuousOutboundSession(requests.Session):
                 "slot_id": self.current_slot_id,
                 "grant_ref": self.current_grant_ref,
                 "issuer": issuer_key,
-                "method": getattr(request, "method", "GET"),
+                "method": method_str,
                 "url": sanitized_url,
-                "request_start_utc": req_start_utc,
-                "request_start_monotonic": req_start_mono,
+                "attempt_kind": attempt_kind,
+                "attempt_number": attempt_number,
+                "redirect_hop_index": hop_index,
+                "limiter_admitted_utc": limiter_admitted_utc,
+                "limiter_admitted_monotonic": limiter_admitted_mono,
+                "limiter_decision": limiter_decision,
+                "waited_sec": waited_sec,
+                "since_last_admission_monotonic_sec": since_last_admission_mono,
+                "limiter_max_rps": limiter_max_rps,
+                "limiter_interval_sec": limiter_interval_sec,
+                "socket_transmitted": socket_transmitted,
+                "socket_send_start_utc": socket_send_start_utc,
+                "socket_send_start_monotonic": socket_send_start_mono,
+                "since_last_socket_send_monotonic_sec": since_last_socket_send_mono,
                 "response_end_utc": datetime.now(timezone.utc).isoformat(),
                 "duration_sec": duration,
                 "status_code": getattr(resp, "status_code", None),
                 "is_redirect_response": bool(getattr(resp, "is_redirect", False)) if resp is not None else False,
                 "error": send_error,
-                "limiter_decision": limiter_decision,
-                "waited_sec": waited_sec,
-                "since_last_request_monotonic_sec": since_last_mono,
-                "limiter_max_rps": limiter_max_rps,
-                "limiter_interval_sec": limiter_interval_sec,
                 "consumed_budget": {
                     "cycle_total": seq,
                     "issuer_total": issuer_total,
@@ -555,6 +641,13 @@ class ContinuousOutboundSession(requests.Session):
                     self.telemetry_sink(timing_entry)
                 except Exception as sink_err:
                     self.telemetry_failures.append(f"{type(sink_err).__name__}: {sink_err}")
+        if allow_redirects and resp is not None and getattr(resp, "is_redirect", False):
+            gen = self.resolve_redirects(resp, request, **kwargs)
+            history = [r for r in gen]
+            if history:
+                history.insert(0, resp)
+                resp = history.pop()
+                resp.history = history
         return resp
 
 
@@ -564,27 +657,42 @@ def evaluate_outbound_pacing(
     telemetry_failures: Optional[Sequence[str]] = None,
     jitter_tolerance_sec: float = 0.002,
 ) -> str:
-    """Evaluate wire pacing strictly from monotonic request-start telemetry.
+    """Evaluate wire pacing strictly from monotonic socket transmission & limiter telemetry.
 
     Returns:
-      - 'UNVERIFIED' if telemetry failed, events are empty, or monotonic/limiter fields are missing.
-      - 'VIOLATION' if any consecutive monotonic request-start interval < (1/max_rps - tolerance).
-      - 'VERIFIED' if all requests have monotonic + limiter evidence and respect min spacing.
+      - 'UNVERIFIED' if telemetry failed, events are empty, no socket sends exist,
+        or limiter admission / socket transmission monotonic evidence is missing.
+      - 'VIOLATION' if any consecutive socket transmission start interval < (1/max_rps - tolerance).
+      - 'VERIFIED' if all transmitted events have valid limiter admission + socket start evidence and respect min spacing.
     """
     if telemetry_failures:
         return "UNVERIFIED"
     if not events:
         return "UNVERIFIED"
     min_interval = (1.0 / max_rps) - jitter_tolerance_sec
-    prev_mono: Optional[float] = None
+    transmitted_events = []
     for ev in events:
-        mono = ev.get("request_start_monotonic")
+        admitted_mono = ev.get("limiter_admitted_monotonic")
         decision = ev.get("limiter_decision")
-        if mono is None or not isinstance(mono, (int, float)) or decision in (None, "UNAVAILABLE"):
+        if (
+            admitted_mono is None
+            or not isinstance(admitted_mono, (int, float))
+            or decision not in ("IMMEDIATE", "THROTTLED")
+        ):
             return "UNVERIFIED"
-        if prev_mono is not None and (float(mono) - prev_mono) < min_interval:
+        if ev.get("socket_transmitted"):
+            socket_mono = ev.get("socket_send_start_monotonic")
+            if socket_mono is None or not isinstance(socket_mono, (int, float)):
+                return "UNVERIFIED"
+            transmitted_events.append((int(ev.get("seq") or 0), float(socket_mono)))
+    if not transmitted_events:
+        return "UNVERIFIED"
+    transmitted_events.sort(key=lambda item: (item[0], item[1]))
+    prev_socket_mono: Optional[float] = None
+    for _, socket_mono in transmitted_events:
+        if prev_socket_mono is not None and (socket_mono - prev_socket_mono) < min_interval:
             return "VIOLATION"
-        prev_mono = float(mono)
+        prev_socket_mono = socket_mono
     return "VERIFIED"
 
 
@@ -828,6 +936,8 @@ class SmartMoneyContinuousPipeline:
             self.outbound_session.issuer_transmissions.clear()
             self.outbound_session.transmission_log.clear()
             self.outbound_session.telemetry_failures.clear()
+            self.outbound_session._last_socket_send_monotonic = None
+            self.outbound_session._url_attempt_counts.clear()
             self.outbound_session.current_trial_id = self.trial_scheduler.trial_id if self.trial_scheduler else None
             self.outbound_session.current_slot_id = expected_trial_slot_id
             self.outbound_session.current_grant_ref = None
@@ -1142,6 +1252,21 @@ class SmartMoneyContinuousPipeline:
             verify_cohort_database(self._preacquired_lock_conn, evidence=False)
             with get_connection(dsn=self.dsn) as conn:
                 verify_cohort_database(conn, evidence=True)
+            now_utc = (
+                self.trial_scheduler.get_ny_now().astimezone(timezone.utc)
+                if self.trial_scheduler is not None
+                else datetime.now(timezone.utc)
+            )
+            as_of_utc = resolve_cohort_restore_cutoff_utc(
+                now_utc,
+                grant_issued_at_utc=self.trial_scheduler.issued_at if self.trial_scheduler is not None else None,
+            )
+            max_age = getattr(getattr(self.containment_gate, "policy", None), "max_verified_age_seconds", 43200.0)
+            verify_cohort_restore_prerequisite(
+                storage_adapter=self.storage_adapter,
+                as_of_utc=as_of_utc,
+                max_age_sec=max_age,
+            )
 
         # 3. Check storage & db connectivity
         if self.dsn and not dry_run:

@@ -17,6 +17,7 @@ import time
 import signal
 import logging
 import hashlib
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Optional, Dict, Any, List
 
@@ -41,6 +42,11 @@ from analyst_dashboard.smart_money.storage.postgres_repository import (
 )
 from analyst_dashboard.data.sec_edgar_fetcher import get_sec_egress_role
 from analyst_dashboard.smart_money.storage.backup.backup_engine import SmartMoneyBackupEngine
+from analyst_dashboard.smart_money.storage.backup.restore_verifier import (
+    resolve_cohort_restore_cutoff_utc,
+    verify_cohort_restore_prerequisite,
+    verify_restore_prerequisite,
+)
 from analyst_dashboard.smart_money.storage.backup.retention import BackupRetentionManager
 from analyst_dashboard.smart_money.storage.backup.storage_adapter import (
     get_backup_storage_adapter,
@@ -545,20 +551,63 @@ class SmartMoneyIngestionWorker:
             raise RuntimeError("TRIAL_DISPATCH_DATES_REQUIRED")
         now = self.trial_scheduler.get_ny_now()
         if getattr(self, "is_cohort_pilot", False):
-            due, _, _ = self.trial_scheduler.evaluate_execution_eligibility(now=now)
-            if not due:
+            pre_readiness = self._evaluate_cohort_readiness(now=now)
+            if not pre_readiness["ready"]:
+                logger.debug("Trial dispatch skipped (readiness): %s", pre_readiness["reason"])
                 return None
-        progress = self.repository.get_trial_progress(self.trial_scheduler.trial_id, now.date().isoformat())
-        due, slot_id, reason = self.trial_scheduler.evaluate_execution_eligibility(
-            now=now, progress=progress, issuers=self.governed_issuers,
-        )
-        if not due:
-            logger.debug("Trial dispatch skipped: %s", reason)
-            return None
+            progress = self.repository.get_trial_progress(self.trial_scheduler.trial_id, now.date().isoformat())
+            readiness = self._evaluate_cohort_readiness(now=now, progress=progress)
+            if not readiness["ready"]:
+                logger.debug("Trial dispatch skipped (readiness): %s", readiness["reason"])
+                return None
+            slot_id = readiness["slot_id"]
+        else:
+            progress = self.repository.get_trial_progress(self.trial_scheduler.trial_id, now.date().isoformat())
+            due, slot_id, reason = self.trial_scheduler.evaluate_execution_eligibility(
+                now=now, progress=progress, issuers=self.governed_issuers,
+            )
+            if not due:
+                logger.debug("Trial dispatch skipped: %s", reason)
+                return None
         subject = self._trial_slot_subject(slot_id)
         request_id = self.repository.enqueue_trial_slot_request(subject)
         logger.info("Trial slot delivery: trial=%s slot=%s request=%s", self.trial_scheduler.trial_id, slot_id, request_id)
         return request_id
+
+    def _evaluate_cohort_readiness(
+        self,
+        now: Optional[datetime] = None,
+        progress: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Evaluate four-part readiness contract strictly without fallbacks."""
+        raw_lead = (
+            os.environ.get("ARX_COHORT_MIN_READINESS_LEAD_SEC")
+            or os.environ.get("ARX_COHORT_PILOT_MIN_READINESS_LEAD_SEC")
+            or "0"
+        ).strip()
+        try:
+            min_lead = float(raw_lead)
+        except ValueError as exc:
+            raise RuntimeError(f"INVALID_READINESS_LEAD_SEC: {raw_lead}") from exc
+        if min_lead < 0 or min_lead != min_lead:
+            raise RuntimeError(f"INVALID_READINESS_LEAD_SEC: {raw_lead}")
+
+        eval_now = now if now is not None else self.trial_scheduler.get_ny_now()
+        receipt = getattr(self, "_cohort_restore_receipt", None)
+        prep_at = getattr(self, "_cohort_restore_verified_at", None)
+        worker_ready_at = getattr(self, "_owner_lock_acquired_at", None)
+        readiness = self.trial_scheduler.evaluate_readiness(
+            now=eval_now,
+            preparation_completed_at=prep_at,
+            restore_verified=receipt is not None,
+            worker_ready_at=worker_ready_at,
+            owner_lock_acquired=self._has_verified_owner_lock(),
+            min_readiness_lead_sec=min_lead,
+            progress=progress,
+            issuers=self.governed_issuers,
+        )
+        self.last_readiness_evaluation = readiness
+        return readiness
 
     def _trial_slot_subject(self, slot_id: str) -> str:
         payload = json.dumps([self.trial_scheduler.trial_id, slot_id], separators=(",", ":"))
@@ -606,6 +655,19 @@ class SmartMoneyIngestionWorker:
             if not self.owner_dsn:
                 raise RuntimeError("COHORT_PILOT_CANONICAL_OWNER_DB_REQUIRED")
             verify_cohort_backup_destination(self.freshness_authority.storage_adapter)
+            now_utc = self.trial_scheduler.get_ny_now().astimezone(timezone.utc)
+            as_of_utc = resolve_cohort_restore_cutoff_utc(
+                now_utc,
+                grant_issued_at_utc=self.trial_scheduler.issued_at,
+            )
+            receipt = verify_cohort_restore_prerequisite(
+                storage_adapter=self.freshness_authority.storage_adapter,
+                as_of_utc=as_of_utc,
+                max_age_sec=self.containment_policy.max_verified_age_seconds,
+            )
+            self._cohort_restore_receipt = receipt
+            verified_str = str(receipt["verified_at"]).replace("Z", "+00:00")
+            self._cohort_restore_verified_at = datetime.fromisoformat(verified_str).astimezone(timezone.utc)
             with get_connection(dsn=self.dsn) as conn:
                 verify_cohort_database(conn, evidence=True)
 
@@ -682,6 +744,18 @@ class SmartMoneyIngestionWorker:
             acquired = acquire_sec_owner_lock(self._owner_conn)
             if acquired:
                 self._owner_lock_acquired = True
+                raw_ready = os.environ.get("ARX_WORKER_READY_AT_UTC", "").strip()
+                if raw_ready:
+                    ready_dt = datetime.fromisoformat(raw_ready.replace("Z", "+00:00"))
+                    self._owner_lock_acquired_at = (
+                        ready_dt.replace(tzinfo=timezone.utc)
+                        if ready_dt.tzinfo is None
+                        else ready_dt.astimezone(timezone.utc)
+                    )
+                elif getattr(self, "trial_scheduler", None) is not None:
+                    self._owner_lock_acquired_at = self.trial_scheduler.get_ny_now().astimezone(timezone.utc)
+                else:
+                    self._owner_lock_acquired_at = datetime.now(timezone.utc)
                 self.state = WorkerHealthState.OWNER_LOCK_ACQUIRED
                 logger.info(f"Worker {self.worker_id} acquired exclusive SEC_EGRESS_OWNER advisory lock.")
                 return True
@@ -790,7 +864,17 @@ class SmartMoneyIngestionWorker:
         claim_scope = {}
         if getattr(self, "is_cohort_pilot", False):
             scheduler = self.trial_scheduler
-            slot = scheduler.get_slot_for_time(scheduler.get_ny_now())[1]
+            now_ny = scheduler.get_ny_now()
+            pre_readiness = self._evaluate_cohort_readiness(now=now_ny)
+            if not pre_readiness["ready"]:
+                logger.debug("Cohort claim skipped (readiness): %s", pre_readiness["reason"])
+                return 0
+            progress = self.repository.get_trial_progress(scheduler.trial_id, now_ny.date().isoformat())
+            readiness = self._evaluate_cohort_readiness(now=now_ny, progress=progress)
+            if not readiness["ready"]:
+                logger.debug("Cohort claim skipped (readiness): %s", readiness["reason"])
+                return 0
+            slot = readiness["slot_id"]
             if slot is None:
                 return 0
             claim_scope = {"trial_slot_subject": self._trial_slot_subject(slot)}

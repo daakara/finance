@@ -766,9 +766,9 @@ class SecRateLimiter:
                 "limiter_interval_sec": self.interval,
                 "waited_sec": round(waited_sec, 6),
                 "limiter_decision": "THROTTLED" if waited_sec > 0 else "IMMEDIATE",
-                "request_start_monotonic": acquired_mono,
-                "request_start_utc": datetime.datetime.fromtimestamp(acquired_wall, tz=datetime.timezone.utc).isoformat(),
-                "since_last_request_monotonic_sec": since_last,
+                "limiter_admitted_monotonic": acquired_mono,
+                "limiter_admitted_utc": datetime.datetime.fromtimestamp(acquired_wall, tz=datetime.timezone.utc).isoformat(),
+                "since_last_admission_monotonic_sec": since_last,
             }
 
     def wait_for_slot(self):

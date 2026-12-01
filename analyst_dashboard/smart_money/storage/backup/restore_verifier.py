@@ -19,7 +19,7 @@ import logging
 import tempfile
 import subprocess
 from datetime import datetime, timezone
-from typing import Dict, Any, Optional, List
+from typing import Dict, Any, Optional, List, Mapping
 from ipaddress import ip_address
 
 try:
@@ -147,7 +147,50 @@ def update_restore_cleanup_status(
             receipt = json.load(handle)
     receipt["cleanup_status"] = cleanup_status
     _persist_restore_receipt(storage_adapter, backup_id, receipt)
-    return receipt
+    canonical = {k: v for k, v in receipt.items() if k != "receipt_sha256"}
+    return {
+        **canonical,
+        "receipt_sha256": hashlib.sha256(
+            json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest(),
+    }
+
+
+def _parse_utc_timestamp(raw: Any, err_code: str) -> datetime:
+    if not isinstance(raw, str) or not raw.strip():
+        raise RuntimeError(err_code)
+    try:
+        parsed = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise RuntimeError(f"{err_code}: {exc}") from exc
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def resolve_cohort_restore_cutoff_utc(
+    now_utc: datetime,
+    grant_issued_at_utc: Optional[datetime] = None,
+    env: Optional[Mapping[str, str]] = None,
+) -> datetime:
+    """Resolve the pre-arming timestamp boundary for restore receipt validation."""
+    values = os.environ if env is None else env
+    cutoff = now_utc.replace(tzinfo=timezone.utc) if now_utc.tzinfo is None else now_utc.astimezone(timezone.utc)
+    raw_armed = (values.get("ARX_WORKER_ARMED_AT_UTC") or "").strip()
+    if raw_armed:
+        armed_dt = _parse_utc_timestamp(raw_armed, "RESTORE_PREREQUISITE_INVALID_ARMING_TIME")
+        return min(cutoff, armed_dt)
+    if (
+        grant_issued_at_utc is not None
+        and (values.get("ARX_CONTINUOUS_INGESTION_AUTHORIZED") or "").strip().lower() == "true"
+    ):
+        issued_dt = (
+            grant_issued_at_utc.replace(tzinfo=timezone.utc)
+            if grant_issued_at_utc.tzinfo is None
+            else grant_issued_at_utc.astimezone(timezone.utc)
+        )
+        return min(cutoff, issued_dt)
+    return cutoff
 
 
 def verify_restore_prerequisite(
@@ -171,8 +214,11 @@ def verify_restore_prerequisite(
             storage_adapter.download_file(filename, local_path)
         except Exception as exc:
             raise RuntimeError(f"RESTORE_PREREQUISITE_MISSING: {filename} ({exc})") from exc
-        with open(local_path, "r", encoding="utf-8") as handle:
-            receipt = json.load(handle)
+        try:
+            with open(local_path, "r", encoding="utf-8") as handle:
+                receipt = json.load(handle)
+        except Exception as exc:
+            raise RuntimeError(f"RESTORE_PREREQUISITE_INVALID: Corrupt receipt JSON ({exc})") from exc
 
     if not isinstance(receipt, dict):
         raise RuntimeError("RESTORE_PREREQUISITE_INVALID: Receipt is not a JSON object.")
@@ -190,14 +236,7 @@ def verify_restore_prerequisite(
     if receipt.get("status") != "VERIFIED_RECOVERABLE" or receipt.get("outcome") != "VERIFIED_RECOVERABLE":
         raise RuntimeError(f"RESTORE_PREREQUISITE_FAILED: status={receipt.get('status')}")
 
-    raw_verified_at = receipt.get("verified_at")
-    if not isinstance(raw_verified_at, str) or not raw_verified_at:
-        raise RuntimeError("RESTORE_PREREQUISITE_TIMESTAMP_MISSING")
-    verified_at = datetime.fromisoformat(raw_verified_at.replace("Z", "+00:00"))
-    if verified_at.tzinfo is None:
-        verified_at = verified_at.replace(tzinfo=timezone.utc)
-    else:
-        verified_at = verified_at.astimezone(timezone.utc)
+    verified_at = _parse_utc_timestamp(receipt.get("verified_at"), "RESTORE_PREREQUISITE_TIMESTAMP_MISSING")
     if verified_at > as_of_utc:
         raise RuntimeError("RESTORE_PREREQUISITE_AFTER_ARMING: Later verification cannot satisfy prior arming.")
     if max_age_sec is not None and (as_of_utc - verified_at).total_seconds() > max_age_sec:
@@ -205,6 +244,69 @@ def verify_restore_prerequisite(
     if require_cleanup_status and receipt.get("cleanup_status") != "DROPPED_CLEANLY":
         raise RuntimeError(f"RESTORE_PREREQUISITE_CLEANUP_UNVERIFIED: {receipt.get('cleanup_status')}")
     return receipt
+
+
+def verify_cohort_restore_prerequisite(
+    storage_adapter: BackupStorageAdapter,
+    *,
+    as_of_utc: datetime,
+    max_age_sec: Optional[float] = 43200.0,
+    require_cleanup_status: bool = False,
+    env: Optional[Mapping[str, str]] = None,
+) -> Dict[str, Any]:
+    """Enforce durable restore receipt verification in cohort preflight paths.
+
+    Uses explicit ARX_RESTORE_VERIFIED_BACKUP_ID / ARX_RESTORE_VERIFIED_DUMP_SHA256
+    when supplied, or binds against the latest remote manifest_*.json artifact.
+    """
+    values = os.environ if env is None else env
+    pinned_id = (values.get("ARX_RESTORE_VERIFIED_BACKUP_ID") or "").strip()
+    pinned_sha = (values.get("ARX_RESTORE_VERIFIED_DUMP_SHA256") or "").strip()
+    if pinned_id or pinned_sha:
+        if not pinned_id or not pinned_sha:
+            raise RuntimeError("RESTORE_PREREQUISITE_CONFIG_MISSING")
+        return verify_restore_prerequisite(
+            storage_adapter=storage_adapter,
+            backup_id=pinned_id,
+            expected_dump_sha256=pinned_sha,
+            as_of_utc=as_of_utc,
+            max_age_sec=max_age_sec,
+            require_cleanup_status=require_cleanup_status,
+        )
+
+    items = storage_adapter.list_backups()
+    manifests = [
+        item for item in (items or [])
+        if str(item.get("remote_filename", "")).startswith("manifest_")
+        and str(item.get("remote_filename", "")).endswith(".json")
+    ]
+    if not manifests:
+        raise RuntimeError("RESTORE_PREREQUISITE_MISSING: No backup manifest found.")
+    manifests.sort(key=lambda x: (str(x.get("modified_at") or ""), str(x["remote_filename"])), reverse=True)
+    manifest_name = manifests[0]["remote_filename"]
+    with tempfile.TemporaryDirectory(prefix="arx_restore_manifest_") as tmp_dir:
+        local_manifest = os.path.join(tmp_dir, manifest_name)
+        storage_adapter.download_file(manifest_name, local_manifest)
+        try:
+            with open(local_manifest, "r", encoding="utf-8") as handle:
+                manifest = json.load(handle)
+        except Exception as exc:
+            raise RuntimeError(f"RESTORE_PREREQUISITE_INVALID: Corrupt manifest JSON ({exc})") from exc
+
+    if not isinstance(manifest, dict):
+        raise RuntimeError("RESTORE_PREREQUISITE_INVALID: Manifest is not a JSON object.")
+    backup_id = str(manifest.get("backup_id") or "").strip()
+    expected_sha = str(manifest.get("artifact_sha256") or manifest.get("database_sha256") or "").strip()
+    if not backup_id or not expected_sha:
+        raise RuntimeError("RESTORE_PREREQUISITE_INVALID: Manifest missing backup_id or dump sha256.")
+    return verify_restore_prerequisite(
+        storage_adapter=storage_adapter,
+        backup_id=backup_id,
+        expected_dump_sha256=expected_sha,
+        as_of_utc=as_of_utc,
+        max_age_sec=max_age_sec,
+        require_cleanup_status=require_cleanup_status,
+    )
 
 
 class BackupRestoreVerifier:

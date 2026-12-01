@@ -473,7 +473,7 @@ class CohortPilotScheduler(TwoIssuerTrialScheduler):
             }
 
         auth_ok = self.issued_at <= eval_now < self.expires_at
-        slot_ok, slot_id, slot_reason = super().evaluate_execution_eligibility(
+        slot_ok, slot_id, slot_reason = self.evaluate_execution_eligibility(
             now=eval_now, progress=progress, issuers=issuers,
         )
 
