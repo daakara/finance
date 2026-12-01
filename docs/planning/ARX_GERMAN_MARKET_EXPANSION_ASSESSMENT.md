@@ -7,7 +7,7 @@
 **Parent Scoping Specification:** [docs/research/multi-asset-coverage/EXPANDED_COVERAGE_SCOPE.md](file:///Users/iDavid/Projects/finance-docs-german-expansion/docs/research/multi-asset-coverage/EXPANDED_COVERAGE_SCOPE.md) (`DEC-EXP-01`)  
 **Active Work Register:** [docs/planning/ARX_ACTIVE_WORK_REGISTER_2026_11_24.md](file:///Users/iDavid/Projects/finance-docs-german-expansion/docs/planning/ARX_ACTIVE_WORK_REGISTER_2026_11_24.md)  
 **Lifecycle Status:** `OFFLINE_TESTED — RELEASE_QUALIFIED`  
-**Implementation Source Revision:** [PR #337](https://github.com/daakara/finance/pull/337) at commit [`59075def`](https://github.com/daakara/finance/commit/59075def59d3a778e1d528f8f2b7f75d315f3cb5) (prior baselines [`4e5ec2fb`](https://github.com/daakara/finance/commit/4e5ec2fb), [`fd0dedcb`](https://github.com/daakara/finance/commit/fd0dedcb); frozen engine baseline preserved at [`73fa5987`](https://github.com/daakara/finance/commit/73fa5987))  
+**Implementation Source Revision:** [PR #337](https://github.com/daakara/finance/pull/337) at commit [`59075def`](https://github.com/daakara/finance/commit/59075def10b23d4412d01d82c51ae1bb35d21cc9) (prior baselines [`4e5ec2fb`](https://github.com/daakara/finance/commit/4e5ec2fb), [`fd0dedcb`](https://github.com/daakara/finance/commit/fd0dedcb); frozen engine baseline preserved at [`73fa5987`](https://github.com/daakara/finance/commit/73fa5987))  
 
 ### Canonical Release Identity & Deployment Verification Table
 
@@ -15,8 +15,8 @@
 | :--- | :--- | :--- | :--- | :--- |
 | **Combined Candidate (Hosted CI Baseline)** | Governed Full Cumulative Candidate (Run 46472994462 Baseline) | Source: [`ff751986`](https://github.com/daakara/finance/commit/ff751986470081d6d45e45a23075c3f83fdc0f16)<br>Manifest: [`f7049d05`](https://github.com/daakara/finance/commit/f7049d056ae38ba1b7e452a80693a61ec27b4097)<br>Execution: [`f1b3f3ed`](https://github.com/daakara/finance/commit/f1b3f3ed8ece7c4aadf97b9105cc56257f6251b2)<br>Receipt: [`2cf60c8b`](https://github.com/daakara/finance/commit/2cf60c8b320d32152862c824c96570c6518a4a50) | GitHub Actions Hosted Run [`46472994462`](https://github.com/daakara/finance/actions/runs/46472994462) | **`PASS (RELEASE_QUALIFIED)`**<br>(12/12 Controls PASS: 390 backend / 31 German tests) |
 | **Combined Candidate (Updated Finality Fix)** | Governed Full Cumulative Candidate (Next Session Finality Fix) | Source: [`d2a85e22`](https://github.com/daakara/finance/commit/d2a85e22fc3d5a1712f04645c89017f67cf0dc8b)<br>Manifest: [`78780c89`](https://github.com/daakara/finance/commit/78780c897f26d6a2f7c2a71f00b95eb5d6480746)<br>Execution: [`0bba2862`](https://github.com/daakara/finance/commit/0bba28628b1df3ec8cdba9c6a5e589e556da5859)<br>Receipt: [`1eae07a4`](https://github.com/daakara/finance/commit/1eae07a4c0eb6e737c3761765103fa72bb3a7bcf) | GitHub Actions Hosted Run [`46503920848`](https://github.com/daakara/finance/actions/runs/46503920848) | **`PASS (RELEASE_QUALIFIED)`**<br>(12/12 Controls PASS: 390 backend / 32 German tests) |
-| **Combined Candidate (Publication Guard & Session Finality)** | Governed Full Cumulative Candidate (Backend Publication Guard & Next-Session Finality) | Source: [`db609128`](https://github.com/daakara/finance/commit/db6091288ada6833fbef3cc3d41303ce26f62dad)<br>Manifest: [`0dd86456`](https://github.com/daakara/finance/commit/0dd864562fa5342a39a67448d3db092f6946002f)<br>Execution: [`f650269f`](https://github.com/daakara/finance/commit/f650269f104d41a54fae0d16be954fb3c64c78fe) | GitHub Actions Hosted Run [`46513574519`](https://github.com/daakara/finance/actions/runs/46513574519) | **`PASS (RELEASE_QUALIFIED)`**<br>(12/12 Controls PASS: 390 backend / 34 German tests) |
-| **Feature Preview Deployment** | Feature Branch Ephemeral Build ([PR #337](https://github.com/daakara/finance/pull/337)) | [`59075def`](https://github.com/daakara/finance/commit/59075def59d3a778e1d528f8f2b7f75d315f3cb5) (prior previews [`4e5ec2fb`](https://github.com/daakara/finance/commit/4e5ec2fb11d4d38581e289ec0a0cf83ec0e36391), [`fd0dedcb`](https://github.com/daakara/finance/commit/fd0dedcb1c1ebf651da1de0718a5ded8dc1c19f9)) | Cloudflare Pages Preview Build | [`feat-german-market-research.finance-xp8.pages.dev`](https://feat-german-market-research.finance-xp8.pages.dev)<br>*(DO NOT EQUATE WITH COMBINED QUALIFIED CANDIDATE)* |
+| **Combined Candidate (Publication Guard & Session Finality)** | Governed Full Cumulative Candidate (Backend Publication Guard & Next-Session Finality) | Source: [`db609128`](https://github.com/daakara/finance/commit/db6091288ada6833fbef3cc3d41303ce26f62dad)<br>Manifest: [`0dd86456`](https://github.com/daakara/finance/commit/0dd864563c02588f4c3a2534d8dbf285b97e97dd)<br>Execution: [`f650269f`](https://github.com/daakara/finance/commit/f650269f02fa7f30725955de8e836da4807f0f66) | GitHub Actions Hosted Run [`46513574519`](https://github.com/daakara/finance/actions/runs/46513574519) | **`PASS (RELEASE_QUALIFIED)`**<br>(12/12 Controls PASS: 390 backend / 34 German tests) |
+| **Feature Preview Deployment** | Feature Branch Ephemeral Build ([PR #337](https://github.com/daakara/finance/pull/337)) | [`59075def`](https://github.com/daakara/finance/commit/59075def10b23d4412d01d82c51ae1bb35d21cc9) (prior previews [`4e5ec2fb`](https://github.com/daakara/finance/commit/4e5ec2fb11d4d38581e289ec0a0cf83ec0e36391), [`fd0dedcb`](https://github.com/daakara/finance/commit/fd0dedcb1c1ebf651da1de0718a5ded8dc1c19f9)) | Cloudflare Pages Preview Build | [`feat-german-market-research.finance-xp8.pages.dev`](https://feat-german-market-research.finance-xp8.pages.dev)<br>*(DO NOT EQUATE WITH COMBINED QUALIFIED CANDIDATE)* |
 | **Deployed Web API Backend** | Active Production Backend Service ([PR #334](https://github.com/daakara/finance/pull/334)) | [`b5065863`](https://github.com/daakara/finance/commit/b5065863365d19d1317ef900d5147d10783eeedb) | Railway `web` deployment `07caa13d-fb10-46f7-8e2b-61a794e7e207` | [`web-production-470560.up.railway.app`](https://web-production-470560.up.railway.app)<br>*Reconciliation:* `ab0c9845` was pre-PR #334 commit superseded on Nov 29 |
 | **Deployed Frontend Application** | Active Production Frontend UI ([PR #335](https://github.com/daakara/finance/pull/335)) | [`1e438b24`](https://github.com/daakara/finance/commit/1e438b247b46a4b31686abc88a591a4126cdbab7) | Cloudflare Pages Production | [`arx.itadakimasucapital.com`](https://arx.itadakimasucapital.com) / `finance-xp8.pages.dev` |  
 
@@ -406,10 +406,10 @@ flowchart TD
   12. Downstream trailing unverified bar pruning overnight and across weekends/holidays until next scheduled exchange trading session opens.
   13. Authoritative backend publication guard across all protected routes (`analytics`, `tactical setups`, `volatility`, `ETF profile/sectors`, `regimes`) with hostile-input normalization, HTTP 403 Forbidden, and `Cache-Control: no-store` response headers.
 - **Combined Candidate Lineage & Verification (`candidate/pr334-pr337-combined`):**
-  - **Source Candidate Commit:** `db6091288ada6833fbef3cc3d41303ce26f62dad` (incorporating backend publication guard `api/publication_guard.py` and next-session finality enforcement `59075def59d3a778e1d528f8f2b7f75d315f3cb5`)
-  - **Manifest-Binding Commit:** `0dd864562fa5342a39a67448d3db092f6946002f` (117 manifest files bound)
-  - **Verified Execution SHA:** `f650269f104d41a54fae0d16be954fb3c64c78fe`
-  - **Receipt Commit:** `226e4f997db7fb1849a3734c0e6fc8a25c11f77e`
+  - **Source Candidate Commit:** `db6091288ada6833fbef3cc3d41303ce26f62dad` (incorporating backend publication guard `api/publication_guard.py` and next-session finality enforcement `59075def10b23d4412d01d82c51ae1bb35d21cc9`)
+  - **Manifest-Binding Commit:** `0dd864563c02588f4c3a2534d8dbf285b97e97dd` (117 manifest files bound)
+  - **Verified Execution SHA:** `f650269f02fa7f30725955de8e836da4807f0f66`
+  - **Receipt Commit:** `226e4f999cfb98ebb2d2e380eea14af8f8bfbc68`
   - **Feature-Branch Preview:** Cloudflare Pages preview at commit `59075def` (`https://feat-german-market-research.finance-xp8.pages.dev`) *(DO NOT EQUATE WITH COMBINED QUALIFIED CANDIDATE)*
   - **Hosted CI Release Qualification Run [46513574519](https://github.com/daakara/finance/actions/runs/46513574519):** **`PASS (RELEASE QUALIFIED)`**.
   - Release Qualification Suite Controls Summary:
@@ -454,8 +454,41 @@ In accordance with ARX Terminal governance, the five independent lifecycle state
 All work is governed under existing ownership in **Issue #230** (*Radar discovery truth and coverage quality*), **Issue #166** (*Radar Master Tracker*), and canonical backlog item **`ARX-S4-RADAR-001`**:
 
 1. **AC-GER-01 (Identity & Collision Prevention):** Security Master resolves `SAP.DE`, `VOW3.DE`, `EUNL.DE`, and `EXSA.DE` with ISIN, MIC, share class, currency (`EUR`), and exchange timezone (`Europe/Berlin`), preventing `SAP.DE` from colliding with US ADR `SAP` and `VOW3.DE` from colliding with ordinary `VOW`.
-2. **AC-GER-02 (Calendar Accuracy & Session Close):** `get_daily_bar_session_state` uses `XETR` calendar with 17:35 CET close; completed bars are never pruned while US markets are open.
+2. **AC-GER-02 (Calendar & Provider Finality):** Resolve the `XETR` calendar in `Europe/Berlin`, including DST and scheduled closures. The 17:35:30 auction buffer is an ARX eligibility policy, not a universal provider finality guarantee. Without documented provider finality evidence, exclude the bar until the next scheduled trading session opens; prevent NYSE calendar state from discarding otherwise eligible German bars.
 3. **AC-GER-03 (FX Sizing Safety):** Position sizing for EUR assets on USD accounts fails closed to `UNAVAILABLE (FX_CONVERSION_UNSUPPORTED)` with 0 executable shares in absence of verified FX rate envelope.
 4. **AC-GER-04 (Epistemic Honesty):** Unsupported US-only metrics (SEC Form 4, FINRA short interest, US earnings dates) display explicit `UNAVAILABLE` state chips without breaking the UI.
 5. **AC-GER-05 (Zero Side Effects):** No changes to production databases, scheduler states, or SEC Form 4 pilot permissions. Production publication remains strictly `BLOCKED (MARKET_DATA_REDISTRIBUTION_RIGHTS_UNRESOLVED)`.
 6. **AC-GER-06 (Baseline Compatibility with PR #334):** Confirmed zero-conflict compatibility with deployed production backend revision `b5065863`.
+
+
+
+## 7. Resumption Plan — 2026-12-01
+
+### 7.1 Verified scope and evidence
+
+GitHub metadata was read on 2026-12-01. PR #337 remains an open, mergeable draft at `59075def10b23d4412d01d82c51ae1bb35d21cc9`. Hosted release run [46513574519](https://github.com/daakara/finance/actions/runs/46513574519) completed successfully on **`f650269f02fa7f30725955de8e836da4807f0f66`**. The combined branch currently points to receipt commit `226e4f999cfb98ebb2d2e380eea14af8f8bfbc68`; that branch head is distinct from the tested execution SHA. Earlier full hashes sharing these abbreviated prefixes were inconsistent with current GitHub metadata; the full hashes above supersede those strings. This check confirms run metadata, not a fresh download and audit of every hosted receipt.
+
+Production entries elsewhere in this assessment are historical deployment observations. They have not been refreshed during this documentation-only resumption. Integration must compare against the then-serving frontend and backend; ancestry and a previously successful run do not establish current deployment compatibility.
+
+### 7.2 Smallest practical next milestone
+
+Resolve documentation conflicts while preserving the base branch's SEC closeout and paper-capture evidence. Keep the four-listing implementation unchanged. Prepare a provider-permissions decision for end-of-day research rather than buying a real-time feed or expanding the universe. A mergeable implementation and successful historical qualification do not by themselves authorize data acquisition or publication.
+
+| Required use | Evidence needed before enabling | Current decision |
+| :--- | :--- | :--- |
+| Automated acquisition | Applicable account agreement permits API access to the four exact listings and requested history | UNRESOLVED; an API key alone is insufficient |
+| Retained daily history | Permitted storage, cache duration, backup and deletion obligations | UNRESOLVED |
+| Public charts | External display permission, audience restrictions, delay and attribution requirements | UNRESOLVED |
+| Derived indicators and risk results | Applicable permission for calculations and external display; any reconstructability restrictions | UNRESOLVED; removing raw quotes does not establish permission |
+| Downloadable data / downstream API | Express redistribution scope where applicable | EXCLUDED from the first delivery |
+
+Use the existing provider adapters first. EODHD is a candidate adapter, not an approved provider or evidence of an entitled account. Do not treat either a commercial tier name or an exchange symbol suffix as proof of the required permissions. Do not infer a research exception for Yahoo acquisition. Request a direct exchange agreement only if the selected provider's documented terms require one; there is no assumption that a direct Deutsche Börse contract is the only route.
+
+### 7.3 Quality gates and acceptance criteria
+
+1. **Documentation integration:** Merge the current docs base into this feature branch without overwriting newer SEC closeout or paper-capture records. Acceptance: PR #336 is mergeable, no conflict markers remain, and the final difference against its base is limited to German-market documentation. Run the existing backlog validator; describe its scope accurately because it validates canonical backlog JSON, not every narrative claim.
+2. **Provider decision:** Select one documented entitlement covering the four listings and intended end-of-day use. Acceptance: record the agreement/version, account entitlement, permitted acquisition/storage/display/derived uses, restrictions, and incremental cost. Missing evidence remains UNRESOLVED. Prepare questions for the owner if clarification is needed; do not contact vendors or purchase a plan in this task.
+3. **End-to-end qualification after permissions:** Only after acquisition is authorized, run a bounded four-listing check through actual acquisition, normalization, API response, and UI using the selected provider. Acceptance: exact listing identity and EUR currency; documented raw/adjusted-price and corporate-action semantics; exchange-aware finality; unavailable unsupported metrics; no executable orders. Use synthetic fixtures for any earlier UI review, without live provider requests or production access.
+4. **Integration and deployment:** Reconcile with current serving baselines and qualify changed code/build inputs before a separate production rollout. Acceptance: existing US listing behavior is preserved, the publication guard remains effective before acquisition/cache return while permissions are unresolved, and the offline override is never enabled in public production or previews. Reuse unchanged evidence; do not repeat full qualification solely for documentation changes.
+
+**Current disposition:** DOCUMENTATION_RECONCILIATION_IN_PROGRESS; PROVIDER_PERMISSIONS_UNRESOLVED. No production deployment, vendor outreach, purchase, data acquisition, universe expansion, SEC grant change, scanner activation, or trading authorization is created by this plan.
