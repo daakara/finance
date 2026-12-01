@@ -310,6 +310,7 @@ class ContinuousOutboundSession(requests.Session):
         preacquired_lock_conn: Optional[Any] = None,
         cycle_deadline: Optional[float] = None,
         cohort_send_guard: Optional[Callable[[], None]] = None,
+        telemetry_sink: Optional[Callable[[Dict[str, Any]], None]] = None,
     ):
         super().__init__()
         # Explicitly prohibit urllib3 adapter-managed retries, which would bypass
@@ -325,6 +326,11 @@ class ContinuousOutboundSession(requests.Session):
 
         self.issuers = issuers or DEFAULT_GOVERNED_ISSUERS
         self.cohort_send_guard = cohort_send_guard
+        self.telemetry_sink = telemetry_sink
+        self.current_slot_id: Optional[str] = None
+        self.current_trial_id: Optional[str] = None
+        self.current_grant_ref: Optional[str] = None
+        self.telemetry_failures: List[str] = []
         is_trial = (
             os.environ.get("ARX_CONTINUOUS_AUTH_SCOPE") == "RECURRING_2_ISSUER_FORM4_TRIAL"
             or (self.issuers is not None and len(self.issuers) <= 2)
@@ -426,7 +432,23 @@ class ContinuousOutboundSession(requests.Session):
             )
 
         # 6. Rate limiting (<= 5.0 req/s)
-        self.rate_limiter.acquire()
+        limiter_result = self.rate_limiter.acquire()
+        if isinstance(limiter_result, dict):
+            req_start_mono = limiter_result.get("request_start_monotonic", time.monotonic())
+            req_start_utc = limiter_result.get("request_start_utc", datetime.now(timezone.utc).isoformat())
+            limiter_decision = limiter_result.get("limiter_decision", "UNKNOWN")
+            waited_sec = limiter_result.get("waited_sec")
+            since_last_mono = limiter_result.get("since_last_request_monotonic_sec")
+            limiter_max_rps = limiter_result.get("limiter_max_rps")
+            limiter_interval_sec = limiter_result.get("limiter_interval_sec")
+        else:
+            req_start_mono = time.monotonic()
+            req_start_utc = datetime.now(timezone.utc).isoformat()
+            limiter_decision = "UNAVAILABLE"
+            waited_sec = None
+            since_last_mono = None
+            limiter_max_rps = getattr(self.rate_limiter, "max_per_second", None)
+            limiter_interval_sec = getattr(self.rate_limiter, "interval", None)
         if self.deadline_monotonic is not None and time.monotonic() >= self.deadline_monotonic:
             raise RuntimeError("CYCLE_TIMEOUT_EXCEEDED: Execution exceeded monotonic cycle duration ceiling after rate-limiting wait.")
         if self.cycle_deadline and time.time() >= self.cycle_deadline:
@@ -447,8 +469,12 @@ class ContinuousOutboundSession(requests.Session):
 
         # 7. Record transmission count before wire transmission
         self.total_transmissions += 1
-        self.issuer_transmissions[issuer_key] = count_for_issuer + 1
+        seq = self.total_transmissions
+        issuer_total = count_for_issuer + 1
+        self.issuer_transmissions[issuer_key] = issuer_total
         t0 = time.time()
+        request_id = str(uuid.uuid4())
+        sanitized_url = f"{target.scheme}://{target.hostname}{target.path}"
 
         # 8. Wire transmission with chunked transfer and monotonic deadline enforcement
         remaining_sec = None
@@ -464,40 +490,102 @@ class ContinuousOutboundSession(requests.Session):
                 kwargs["timeout"] = (min(float(conn_t), remaining_sec), min(float(read_t), remaining_sec))
 
         kwargs["stream"] = True
-        resp = super().send(request, **kwargs)
+        resp = None
+        send_error: Optional[str] = None
+        try:
+            resp = super().send(request, **kwargs)
 
-        # Ingest chunk-by-chunk with monotonic deadline checks across body transfer
-        if resp.raw is not None and not getattr(resp, "_content_consumed", False):
-            chunks = []
-            try:
-                for chunk in resp.iter_content(chunk_size=4096):
-                    if self.deadline_monotonic is not None and time.monotonic() >= self.deadline_monotonic:
-                        if hasattr(resp, "close"):
-                            try:
-                                resp.close()
-                            except Exception:
-                                pass
-                        raise RuntimeError("CYCLE_TIMEOUT_EXCEEDED: Response transfer exceeded monotonic cycle deadline.")
-                    if chunk:
-                        chunks.append(chunk)
-                resp._content = b"".join(chunks)
-            except Exception:
-                if hasattr(resp, "close") and resp.raw is not None:
-                    try:
-                        resp.close()
-                    except Exception:
-                        pass
-                raise
-
-        duration = round(time.time() - t0, 3)
-        self.transmission_log.append({
-            "seq": self.total_transmissions,
-            "issuer": issuer_key,
-            "url": getattr(request, "url", ""),
-            "status_code": getattr(resp, "status_code", None),
-            "duration_sec": duration,
-        })
+            # Ingest chunk-by-chunk with monotonic deadline checks across body transfer
+            if resp.raw is not None and not getattr(resp, "_content_consumed", False):
+                chunks = []
+                try:
+                    for chunk in resp.iter_content(chunk_size=4096):
+                        if self.deadline_monotonic is not None and time.monotonic() >= self.deadline_monotonic:
+                            if hasattr(resp, "close"):
+                                try:
+                                    resp.close()
+                                except Exception:
+                                    pass
+                            raise RuntimeError("CYCLE_TIMEOUT_EXCEEDED: Response transfer exceeded monotonic cycle deadline.")
+                        if chunk:
+                            chunks.append(chunk)
+                    resp._content = b"".join(chunks)
+                except Exception:
+                    if hasattr(resp, "close") and resp.raw is not None:
+                        try:
+                            resp.close()
+                        except Exception:
+                            pass
+                    raise
+        except Exception as exc:
+            send_error = f"{type(exc).__name__}: {exc}"
+            raise
+        finally:
+            duration = round(time.time() - t0, 3)
+            timing_entry = {
+                "request_id": request_id,
+                "seq": seq,
+                "trial_id": self.current_trial_id,
+                "slot_id": self.current_slot_id,
+                "grant_ref": self.current_grant_ref,
+                "issuer": issuer_key,
+                "method": getattr(request, "method", "GET"),
+                "url": sanitized_url,
+                "request_start_utc": req_start_utc,
+                "request_start_monotonic": req_start_mono,
+                "response_end_utc": datetime.now(timezone.utc).isoformat(),
+                "duration_sec": duration,
+                "status_code": getattr(resp, "status_code", None),
+                "is_redirect_response": bool(getattr(resp, "is_redirect", False)) if resp is not None else False,
+                "error": send_error,
+                "limiter_decision": limiter_decision,
+                "waited_sec": waited_sec,
+                "since_last_request_monotonic_sec": since_last_mono,
+                "limiter_max_rps": limiter_max_rps,
+                "limiter_interval_sec": limiter_interval_sec,
+                "consumed_budget": {
+                    "cycle_total": seq,
+                    "issuer_total": issuer_total,
+                    "trial_baseline": self.trial_requests_baseline,
+                },
+            }
+            self.transmission_log.append(timing_entry)
+            if self.telemetry_sink is not None:
+                try:
+                    self.telemetry_sink(timing_entry)
+                except Exception as sink_err:
+                    self.telemetry_failures.append(f"{type(sink_err).__name__}: {sink_err}")
         return resp
+
+
+def evaluate_outbound_pacing(
+    events: Sequence[Dict[str, Any]],
+    max_rps: float = 5.0,
+    telemetry_failures: Optional[Sequence[str]] = None,
+    jitter_tolerance_sec: float = 0.002,
+) -> str:
+    """Evaluate wire pacing strictly from monotonic request-start telemetry.
+
+    Returns:
+      - 'UNVERIFIED' if telemetry failed, events are empty, or monotonic/limiter fields are missing.
+      - 'VIOLATION' if any consecutive monotonic request-start interval < (1/max_rps - tolerance).
+      - 'VERIFIED' if all requests have monotonic + limiter evidence and respect min spacing.
+    """
+    if telemetry_failures:
+        return "UNVERIFIED"
+    if not events:
+        return "UNVERIFIED"
+    min_interval = (1.0 / max_rps) - jitter_tolerance_sec
+    prev_mono: Optional[float] = None
+    for ev in events:
+        mono = ev.get("request_start_monotonic")
+        decision = ev.get("limiter_decision")
+        if mono is None or not isinstance(mono, (int, float)) or decision in (None, "UNAVAILABLE"):
+            return "UNVERIFIED"
+        if prev_mono is not None and (float(mono) - prev_mono) < min_interval:
+            return "VIOLATION"
+        prev_mono = float(mono)
+    return "VERIFIED"
 
 
 class SmartMoneyContinuousPipeline:
@@ -626,6 +714,14 @@ class SmartMoneyContinuousPipeline:
             allow_test_mode=self.allow_test_mode,
             cancellation_token=self.cancellation_token,
             cohort_send_guard=self._guard_cohort_send if self.is_cohort_pilot else None,
+            telemetry_sink=(
+                (lambda ev: self.repository.save_outbound_timing_event(
+                    ev.get("trial_id") or (self.trial_scheduler.trial_id if self.trial_scheduler else "CONTINUOUS_INGESTION"),
+                    ev,
+                ))
+                if self.repository is not None
+                else None
+            ),
         )
         self.outbound_session.is_trial = self.trial_scheduler is not None
         if self.is_cohort_pilot:
@@ -731,6 +827,10 @@ class SmartMoneyContinuousPipeline:
             self.outbound_session.total_transmissions = 0
             self.outbound_session.issuer_transmissions.clear()
             self.outbound_session.transmission_log.clear()
+            self.outbound_session.telemetry_failures.clear()
+            self.outbound_session.current_trial_id = self.trial_scheduler.trial_id if self.trial_scheduler else None
+            self.outbound_session.current_slot_id = expected_trial_slot_id
+            self.outbound_session.current_grant_ref = None
             self.cohort_cycle_id = cycle_id
 
         # Production recovery authorization evaluation
@@ -866,6 +966,9 @@ class SmartMoneyContinuousPipeline:
                     **({"grant_hash": grant_hash} if self.is_cohort_pilot else {}),
                 )
                 self.cohort_reservation = grant_hash
+                self.outbound_session.current_trial_id = self.trial_scheduler.trial_id
+                self.outbound_session.current_slot_id = reserved_slot_id
+                self.outbound_session.current_grant_ref = grant_hash
                 trial_budget_reserved = True
                 steps_completed.append("STEP_3_TRIAL_BUDGET_RESERVED")
 
@@ -963,6 +1066,12 @@ class SmartMoneyContinuousPipeline:
                             "receipt_id": receipt_id,
                             "pre_backup_id": pre_backup_manifest.get("backup_id") if pre_backup_manifest else None,
                             "post_backup_id": post_backup_manifest.get("backup_id") if post_backup_manifest else None,
+                            "pacing_status": evaluate_outbound_pacing(
+                                self.outbound_session.transmission_log,
+                                max_rps=float(getattr(self.rate_limiter, "max_per_second", 5.0)),
+                                telemetry_failures=self.outbound_session.telemetry_failures,
+                            ),
+                            "telemetry_failure_count": len(self.outbound_session.telemetry_failures),
                         }} if self.is_cohort_pilot else {}),
                     )
                 except Exception as audit_err:
@@ -1966,7 +2075,7 @@ class SmartMoneyContinuousPipeline:
         # cutoffs and per-issuer accounting checkpoints live in the evidence.
         cohort_interval_start = min(issuer["interval_start"] for issuer in issuers.values())
         watermarks = [issuer["accounted_through"] for issuer in issuers.values() if issuer.get("accounted_through")]
-        cohort_certified_watermark = min(watermarks) if len(watermarks) == len(issuers) else self.trial_scheduler.issued_at.isoformat()
+        cohort_certified_watermark = min(watermarks) if len(watermarks) == len(issuers) else cohort_interval_start
         receipt.update(
             interval_start=cohort_interval_start,
             interval_end=max(issuer["cutoff"] for issuer in issuers.values()),

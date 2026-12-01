@@ -739,17 +739,37 @@ class SecRateLimiter:
         self.max_per_second = rps
         self.interval = 1.0 / rps if rps > 0 else 0.0
         self.last_request_time = 0.0
+        self.last_request_monotonic: Optional[float] = None
         self._lock = threading.Lock()
 
-    def acquire(self):
-        if self.interval <= 0:
-            return
+    def acquire(self) -> Dict[str, Any]:
         with self._lock:
-            now = time.time()
-            elapsed = now - self.last_request_time
-            if elapsed < self.interval:
-                time.sleep(self.interval - elapsed)
-            self.last_request_time = time.time()
+            now_mono = time.monotonic()
+            waited_sec = 0.0
+            if self.interval > 0 and self.last_request_monotonic is not None:
+                elapsed = now_mono - self.last_request_monotonic
+                if elapsed < self.interval:
+                    sleep_for = self.interval - elapsed
+                    time.sleep(sleep_for)
+                    waited_sec = sleep_for
+            acquired_mono = time.monotonic()
+            acquired_wall = time.time()
+            since_last = (
+                round(acquired_mono - self.last_request_monotonic, 6)
+                if self.last_request_monotonic is not None
+                else None
+            )
+            self.last_request_monotonic = acquired_mono
+            self.last_request_time = acquired_wall
+            return {
+                "limiter_max_rps": self.max_per_second,
+                "limiter_interval_sec": self.interval,
+                "waited_sec": round(waited_sec, 6),
+                "limiter_decision": "THROTTLED" if waited_sec > 0 else "IMMEDIATE",
+                "request_start_monotonic": acquired_mono,
+                "request_start_utc": datetime.datetime.fromtimestamp(acquired_wall, tz=datetime.timezone.utc).isoformat(),
+                "since_last_request_monotonic_sec": since_last,
+            }
 
     def wait_for_slot(self):
         self.acquire()

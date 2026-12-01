@@ -14,9 +14,11 @@ Executes automated end-to-end restore validation against an isolated PostgreSQL 
 import os
 import json
 import time
+import hashlib
 import logging
 import tempfile
 import subprocess
+from datetime import datetime, timezone
 from typing import Dict, Any, Optional, List
 from ipaddress import ip_address
 
@@ -98,6 +100,113 @@ def _check_destination(target_dsn, primary_dsn, override):
 
 
 
+def restore_receipt_filename(backup_id: str) -> str:
+    """Return the durable storage object name for a restore verification receipt."""
+    return f"restore_receipt_{backup_id}.json"
+
+
+def _sanitized_target_label(target_dsn: str) -> str:
+    """Return host:port/dbname without credentials for durable restore receipts."""
+    host, port, dbname = _target_identity(target_dsn)
+    return f"{host}:{port}/{dbname}"
+
+
+def _persist_restore_receipt(
+    storage_adapter: BackupStorageAdapter,
+    backup_id: str,
+    receipt: Dict[str, Any],
+) -> str:
+    """Persist a canonical, hashed restore receipt into storage_adapter without modifying manifests."""
+    canonical = {k: v for k, v in receipt.items() if k != "receipt_sha256"}
+    payload = {
+        **canonical,
+        "receipt_sha256": hashlib.sha256(
+            json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest(),
+    }
+    filename = restore_receipt_filename(backup_id)
+    with tempfile.TemporaryDirectory(prefix="arx_restore_receipt_") as tmp_dir:
+        local_path = os.path.join(tmp_dir, filename)
+        with open(local_path, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle, indent=2, sort_keys=True)
+        storage_adapter.upload_file(local_path, filename)
+    return filename
+
+
+def update_restore_cleanup_status(
+    storage_adapter: BackupStorageAdapter,
+    backup_id: str,
+    cleanup_status: str,
+) -> Dict[str, Any]:
+    """Update cleanup_status on a persisted restore receipt and recompute receipt_sha256."""
+    filename = restore_receipt_filename(backup_id)
+    with tempfile.TemporaryDirectory(prefix="arx_restore_cleanup_") as tmp_dir:
+        local_path = os.path.join(tmp_dir, filename)
+        storage_adapter.download_file(filename, local_path)
+        with open(local_path, "r", encoding="utf-8") as handle:
+            receipt = json.load(handle)
+    receipt["cleanup_status"] = cleanup_status
+    _persist_restore_receipt(storage_adapter, backup_id, receipt)
+    return receipt
+
+
+def verify_restore_prerequisite(
+    storage_adapter: BackupStorageAdapter,
+    backup_id: str,
+    expected_dump_sha256: str,
+    as_of_utc: datetime,
+    max_age_sec: Optional[float] = None,
+    require_cleanup_status: bool = False,
+) -> Dict[str, Any]:
+    """Fail-closed check that a durable restore receipt exists for backup_id + SHA-256 before as_of_utc."""
+    if as_of_utc.tzinfo is None:
+        as_of_utc = as_of_utc.replace(tzinfo=timezone.utc)
+    else:
+        as_of_utc = as_of_utc.astimezone(timezone.utc)
+
+    filename = restore_receipt_filename(backup_id)
+    with tempfile.TemporaryDirectory(prefix="arx_restore_prereq_") as tmp_dir:
+        local_path = os.path.join(tmp_dir, filename)
+        try:
+            storage_adapter.download_file(filename, local_path)
+        except Exception as exc:
+            raise RuntimeError(f"RESTORE_PREREQUISITE_MISSING: {filename} ({exc})") from exc
+        with open(local_path, "r", encoding="utf-8") as handle:
+            receipt = json.load(handle)
+
+    if not isinstance(receipt, dict):
+        raise RuntimeError("RESTORE_PREREQUISITE_INVALID: Receipt is not a JSON object.")
+    expected_sha = receipt.get("receipt_sha256")
+    canonical = {k: v for k, v in receipt.items() if k != "receipt_sha256"}
+    computed_sha = hashlib.sha256(
+        json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    if not expected_sha or expected_sha != computed_sha:
+        raise RuntimeError("RESTORE_PREREQUISITE_TAMPERED: receipt_sha256 mismatch.")
+    if receipt.get("backup_id") != backup_id:
+        raise RuntimeError("RESTORE_PREREQUISITE_BACKUP_MISMATCH")
+    if receipt.get("dump_sha256") != expected_dump_sha256:
+        raise RuntimeError("RESTORE_PREREQUISITE_SHA_MISMATCH")
+    if receipt.get("status") != "VERIFIED_RECOVERABLE" or receipt.get("outcome") != "VERIFIED_RECOVERABLE":
+        raise RuntimeError(f"RESTORE_PREREQUISITE_FAILED: status={receipt.get('status')}")
+
+    raw_verified_at = receipt.get("verified_at")
+    if not isinstance(raw_verified_at, str) or not raw_verified_at:
+        raise RuntimeError("RESTORE_PREREQUISITE_TIMESTAMP_MISSING")
+    verified_at = datetime.fromisoformat(raw_verified_at.replace("Z", "+00:00"))
+    if verified_at.tzinfo is None:
+        verified_at = verified_at.replace(tzinfo=timezone.utc)
+    else:
+        verified_at = verified_at.astimezone(timezone.utc)
+    if verified_at > as_of_utc:
+        raise RuntimeError("RESTORE_PREREQUISITE_AFTER_ARMING: Later verification cannot satisfy prior arming.")
+    if max_age_sec is not None and (as_of_utc - verified_at).total_seconds() > max_age_sec:
+        raise RuntimeError("RESTORE_PREREQUISITE_STALE")
+    if require_cleanup_status and receipt.get("cleanup_status") != "DROPPED_CLEANLY":
+        raise RuntimeError(f"RESTORE_PREREQUISITE_CLEANUP_UNVERIFIED: {receipt.get('cleanup_status')}")
+    return receipt
+
+
 class BackupRestoreVerifier:
     """Automated restore verification workflow."""
 
@@ -111,6 +220,8 @@ class BackupRestoreVerifier:
         allow_production_override: bool = False,
         required_tables: Optional[List[str]] = None,
         require_active_snapshot: bool = True,
+        persist_receipt: bool = True,
+        cleanup_status: str = "NOT_MANAGED",
     ) -> Dict[str, Any]:
         """
         Executes complete verification of a backup against target_dsn.
@@ -290,9 +401,27 @@ class BackupRestoreVerifier:
                         "roles_and_grants_verified": False,
                         "trigger_behavior_verified": False,
                         "backup_id": backup_id,
+                        "dump_sha256": dl_dump_sha,
+                        "globals_sha256": dl_globals_sha if local_globals else None,
+                        "disposable_target": _sanitized_target_label(target_dsn),
                         "status": "VERIFIED_RECOVERABLE",
+                        "outcome": "VERIFIED_RECOVERABLE",
+                        "cleanup_status": cleanup_status,
                         "tables_count": table_count,
                         "present_tables": sorted(list(present_tables)),
+                        "schema_checks": {
+                            "tables_count": table_count,
+                            "required_tables_verified": True,
+                        },
+                        "trigger_checks": {
+                            "triggers_count": trigger_count,
+                            "required_triggers": sorted(REQUIRED_IMMUTABILITY_TRIGGERS.keys()),
+                        },
+                        "data_checks": {
+                            "row_counts": row_counts,
+                            "active_snapshot_id": active_snap_id,
+                            "application_read_successful": bool(active_snap is not None),
+                        },
                         "row_counts": row_counts,
                         "triggers_count": trigger_count,
                         "active_snapshot_id": active_snap_id,
@@ -300,8 +429,11 @@ class BackupRestoreVerifier:
                         "application_read_successful": bool(active_snap is not None),
                         "sha256_overhead_sec": round(sha_duration_sec, 4),
                         "verification_duration_sec": round(time.time() - start_time, 3),
-                        "verified_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                        "verified_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                     }
+                    if persist_receipt:
+                        receipt_file = _persist_restore_receipt(self.storage_adapter, backup_id, receipt)
+                        receipt["receipt_filename"] = receipt_file
                     logger.info(f"Backup {backup_id} verified successfully: {receipt}")
                     return receipt
             finally:
