@@ -6,6 +6,8 @@ All values are rechecked at each worker cycle and pipeline stage/issuer boundary
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import re
 from datetime import datetime, timezone
@@ -13,11 +15,25 @@ from typing import Mapping, Sequence
 from zoneinfo import ZoneInfo
 
 _SHA = re.compile(r"^[0-9a-f]{40}$")
+_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _ID = re.compile(r"^[a-f0-9]{32}$")
+_ACCESSION = re.compile(r"^[0-9]{10}-[0-9]{2}-[0-9]{6}$")
 
 SCOPE_DAILY_10 = "DAILY_10_ISSUER_FORM4"
 SCOPE_TRIAL_2 = "RECURRING_2_ISSUER_FORM4_TRIAL"
 SCOPE_TRIAL_10 = "RECURRING_10_ISSUER_FORM4_PILOT"
+SCOPE_HISTORICAL_BACKFILL = "HISTORICAL_BACKFILL"
+HISTORICAL_BACKFILL_MAX_WINDOW_SECONDS = 15 * 60
+HISTORICAL_BACKFILL_MAX_ATTEMPTS = 12
+HISTORICAL_BACKFILL_JPM_TICKER = "JPM"
+HISTORICAL_BACKFILL_JPM_CIK = "0000019617"
+HISTORICAL_BACKFILL_JPM_ACCESSIONS = (
+    "0001225208-26-008974",
+    "0001225208-26-008051",
+    "0001225208-26-008050",
+    "0001225208-26-007727",
+)
+HISTORICAL_BACKFILL_ALLOWLIST_SHA256 = "364395b291a3a8fa18b9fc7e2ffbb09d719b2ce50b3a9b157543497e0cffce5a"
 COHORT_PILOT_ID = "ARX-TRIAL-10-ISSUER-001"
 COHORT_PILOT_REQUESTS_PER_ISSUER = 4
 COHORT_PILOT_REQUESTS_PER_SLOT = 40
@@ -64,6 +80,28 @@ def validate_cohort_issuers(issuers: Sequence[dict[str, str]] | None) -> None:
     pairs = [(item.get("ticker"), str(item.get("cik", "")).strip().zfill(10)) for item in issuers or ()]
     if len(pairs) != len(COHORT_CIKS) or dict(pairs) != COHORT_CIKS:
         raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+
+
+def parse_backfill_allowlist(env: Mapping[str, str] | None = None) -> tuple[str, ...]:
+    """Parse and hash-verify ARX_BACKFILL_ACCESSIONS against ARX_BACKFILL_ALLOWLIST_SHA256."""
+    values = os.environ if env is None else env
+    raw_accessions = (values.get("ARX_BACKFILL_ACCESSIONS") or "").strip()
+    expected_sha = (values.get("ARX_BACKFILL_ALLOWLIST_SHA256") or "").strip().lower()
+    if not raw_accessions:
+        raise RuntimeError("BACKFILL_ALLOWLIST_MISSING")
+    accessions = [item.strip() for item in raw_accessions.split(",") if item.strip()]
+    if not accessions or any(not _ACCESSION.fullmatch(acc) for acc in accessions):
+        raise RuntimeError("BACKFILL_ALLOWLIST_INVALID")
+    if len(set(accessions)) != len(accessions):
+        raise RuntimeError("BACKFILL_ALLOWLIST_DUPLICATE")
+    if not _SHA256.fullmatch(expected_sha):
+        raise RuntimeError("BACKFILL_ALLOWLIST_SHA_INVALID")
+    computed_sha = hashlib.sha256(
+        json.dumps(accessions, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    if computed_sha != expected_sha:
+        raise RuntimeError("BACKFILL_ALLOWLIST_TAMPERED")
+    return tuple(accessions)
 
 
 def cohort_pilot_grant_window(values: Mapping[str, str]) -> tuple[datetime, datetime]:
@@ -145,7 +183,7 @@ def require_continuous_authorization(
         raise RuntimeError("CONTINUOUS_AUTH_OWNER_REQUIRED")
 
     scope = values.get("ARX_CONTINUOUS_AUTH_SCOPE")
-    if scope not in (SCOPE_DAILY_10, SCOPE_TRIAL_2, SCOPE_TRIAL_10):
+    if scope not in (SCOPE_DAILY_10, SCOPE_TRIAL_2, SCOPE_TRIAL_10, SCOPE_HISTORICAL_BACKFILL):
         raise RuntimeError("CONTINUOUS_AUTH_SCOPE_MISMATCH")
 
     if values.get("ARX_CONTINUOUS_AUTH_UNIVERSE_ID") != _UNIVERSE:
@@ -182,6 +220,21 @@ def require_continuous_authorization(
     if scope == SCOPE_TRIAL_10:
         validate_cohort_issuers(issuers)
         issued, expires = cohort_pilot_grant_window(values)
+    elif scope == SCOPE_HISTORICAL_BACKFILL:
+        if not issuers or len(issuers) != 1:
+            raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+        item = issuers[0]
+        t = item.get("ticker")
+        c = str(item.get("cik", "")).strip().zfill(10)
+        if t != HISTORICAL_BACKFILL_JPM_TICKER or c != HISTORICAL_BACKFILL_JPM_CIK:
+            raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+        allowlist = parse_backfill_allowlist(values)
+        if set(allowlist) != set(HISTORICAL_BACKFILL_JPM_ACCESSIONS):
+            raise RuntimeError("BACKFILL_ACCESSION_OUT_OF_SCOPE")
+        if (values.get("ARX_BACKFILL_ALLOWLIST_SHA256") or "").strip().lower() != HISTORICAL_BACKFILL_ALLOWLIST_SHA256:
+            raise RuntimeError("BACKFILL_ALLOWLIST_TAMPERED")
+        issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
+        expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
     else:
         issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
         expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
@@ -189,8 +242,17 @@ def require_continuous_authorization(
     if current.tzinfo is None or current.utcoffset().total_seconds() != 0:
         raise RuntimeError("CONTINUOUS_AUTH_CLOCK_INVALID")
     window = (expires - issued).total_seconds()
-    if window <= 0 or window > _MAX_SECONDS:
-        raise RuntimeError("CONTINUOUS_AUTH_WINDOW_INVALID")
+    max_window = (
+        HISTORICAL_BACKFILL_MAX_WINDOW_SECONDS
+        if scope == SCOPE_HISTORICAL_BACKFILL
+        else _MAX_SECONDS
+    )
+    if window <= 0 or window > max_window:
+        raise RuntimeError(
+            "BACKFILL_WINDOW_EXCEEDED"
+            if scope == SCOPE_HISTORICAL_BACKFILL and window > max_window
+            else "CONTINUOUS_AUTH_WINDOW_INVALID"
+        )
     if current < issued:
         raise RuntimeError("CONTINUOUS_AUTH_NOT_YET_VALID")
     if current >= expires:

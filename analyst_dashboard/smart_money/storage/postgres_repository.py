@@ -602,6 +602,91 @@ class PostgresSmartMoneyRepository:
             )
         return event_id
 
+    def save_source_gap(
+        self,
+        *,
+        accession_number: Optional[str],
+        issuer_cik: Optional[str],
+        gap_type: str,
+        description: str,
+        universe_build_id: Optional[str] = None,
+        status: str = "OPEN",
+        conn=None,
+    ) -> str:
+        """Persist an explicit source/parse gap in sm_source_gaps."""
+        gap_id = str(uuid.uuid4())
+        sql = """INSERT INTO sm_source_gaps (
+                     gap_id, accession_number, issuer_cik, universe_build_id, gap_type, description, status
+                 ) VALUES (%s, %s, %s, %s, %s, %s, %s)
+                 ON CONFLICT (gap_id) DO NOTHING"""
+        params = (gap_id, accession_number, issuer_cik, universe_build_id, gap_type, description, status)
+        if conn is not None:
+            with conn.cursor() as cur:
+                cur.execute(sql, params)
+        else:
+            with transaction(dsn=self.dsn) as cur:
+                cur.execute(sql, params)
+        return gap_id
+
+    def count_backfill_attempts(self, grant_id: str) -> int:
+        """Count persisted HTTP attempts for a HISTORICAL_BACKFILL grant across restarts."""
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute(
+                """SELECT COUNT(*) AS n
+                   FROM sm_audit_events
+                   WHERE event_type = 'SEC_HISTORICAL_BACKFILL_ATTEMPT'
+                     AND subject_id = %s""",
+                (str(grant_id),),
+            )
+            row = cur.fetchone()
+            return int(row["n"]) if row else 0
+
+    def save_backfill_attempt(self, grant_id: str, payload: Dict[str, Any]) -> str:
+        """Persist a single HISTORICAL_BACKFILL HTTP attempt event for restart budget tracking."""
+        from analyst_dashboard.smart_money.cohort_catalog import evidence_sha256
+
+        event_id = str(uuid.uuid4())
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute(
+                """INSERT INTO sm_audit_events (event_id, event_type, subject_id, payload, event_hash)
+                   VALUES (%s, 'SEC_HISTORICAL_BACKFILL_ATTEMPT', %s, %s, %s)""",
+                (event_id, str(grant_id), Json(payload), evidence_sha256(payload)),
+            )
+        return event_id
+
+    def get_backfill_completed_accessions(
+        self,
+        ticker: str,
+        cik: str,
+        accessions: Sequence[str],
+    ) -> Set[str]:
+        """Return accessions already stored with raw filing and availability ledger evidence."""
+        if not accessions:
+            return set()
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute(
+                """SELECT f.accession_number
+                   FROM form4_raw_filings f
+                   JOIN sm_source_availability_ledger av USING (accession_number)
+                   WHERE f.ticker = %s
+                     AND f.cik = %s
+                     AND f.accession_number = ANY(%s)""",
+                (ticker, str(cik).zfill(10), list(accessions)),
+            )
+            return {row["accession_number"] for row in cur.fetchall()}
+
+    def get_latest_watermark(self) -> Optional[datetime]:
+        """Return the latest certified_watermark from sm_reconciliation_receipts, if any."""
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute(
+                """SELECT certified_watermark
+                   FROM sm_reconciliation_receipts
+                   ORDER BY interval_end DESC, created_at DESC
+                   LIMIT 1"""
+            )
+            row = cur.fetchone()
+            return row["certified_watermark"] if row else None
+
     def save_raw_filing(
         self,
         filing: Dict[str, Any],

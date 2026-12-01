@@ -942,6 +942,7 @@ class SmartMoneyContinuousPipeline:
             self.outbound_session.current_slot_id = expected_trial_slot_id
             self.outbound_session.current_grant_ref = None
             self.cohort_cycle_id = cycle_id
+            self._backfill_gaps = []
 
         # Production recovery authorization evaluation
         recovery_authorized = False

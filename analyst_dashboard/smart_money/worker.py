@@ -69,8 +69,10 @@ from analyst_dashboard.smart_money.continuous_pipeline import (
     TRIAL_2_GOVERNED_ISSUERS,
 )
 from analyst_dashboard.smart_money.continuous_authorization import (
+    COHORT_CIKS,
     SCOPE_TRIAL_2,
     SCOPE_TRIAL_10,
+    SCOPE_HISTORICAL_BACKFILL,
     require_continuous_authorization,
 )
 from analyst_dashboard.smart_money.smart_money_scheduler import CohortPilotScheduler, TwoIssuerTrialScheduler
@@ -488,9 +490,10 @@ class SmartMoneyIngestionWorker:
         scope = os.environ.get("ARX_CONTINUOUS_AUTH_SCOPE", "")
         self.is_trial_2_issuer = scope == SCOPE_TRIAL_2
         self.is_cohort_pilot = scope == SCOPE_TRIAL_10
+        self.is_historical_backfill = scope == SCOPE_HISTORICAL_BACKFILL
         self.owner_dsn = dsn or get_database_url()
         self.dsn = self.owner_dsn
-        if self.is_cohort_pilot:
+        if self.is_cohort_pilot or self.is_historical_backfill:
             self.dsn = os.environ.get("SMART_MONEY_COHORT_PILOT_DATABASE_URL")
         self.containment_policy = containment_policy or BackupContainmentPolicy.from_environment()
         self.freshness_authority = BackupFreshnessAuthority(
@@ -517,15 +520,25 @@ class SmartMoneyIngestionWorker:
         self._is_executing_cycle = False
         self._shutdown_requested = False
         env_ingestion_only = os.environ.get("ARX_SMART_MONEY_INGESTION_ONLY", "").strip().lower()
-        if self.is_trial_2_issuer or self.is_cohort_pilot:
+        if self.is_trial_2_issuer or self.is_cohort_pilot or self.is_historical_backfill:
             if env_ingestion_only in ("false", "0", "no"):
                 raise RuntimeError(
-                    "TRIAL_INGESTION_ONLY_NON_OVERRIDABLE: Ingestion-only mode cannot be disabled under recurring trial scope."
+                    "TRIAL_INGESTION_ONLY_NON_OVERRIDABLE: Ingestion-only mode cannot be disabled under recurring trial or backfill scope."
                 )
             self.ingestion_only = True
         else:
             self.ingestion_only = (env_ingestion_only in ("true", "1", "yes"))
-        self.governed_issuers = TRIAL_2_GOVERNED_ISSUERS if self.is_trial_2_issuer else DEFAULT_GOVERNED_ISSUERS
+        if self.is_historical_backfill:
+            raw_tickers = os.environ.get("ARX_BACKFILL_ISSUER_TICKER", "JPM")
+            selected = [t.strip().upper() for t in raw_tickers.split(",") if t.strip()]
+            self.governed_issuers = [
+                item for item in DEFAULT_GOVERNED_ISSUERS if item.get("ticker") in selected
+            ] or [
+                {"ticker": t, "cik": COHORT_CIKS[t], "company_name": t}
+                for t in selected if t in COHORT_CIKS
+            ]
+        else:
+            self.governed_issuers = TRIAL_2_GOVERNED_ISSUERS if self.is_trial_2_issuer else DEFAULT_GOVERNED_ISSUERS
         self.trial_scheduler = None
         if self.is_cohort_pilot and get_sec_egress_role() == "OWNER":
             self.trial_scheduler = CohortPilotScheduler()
@@ -651,14 +664,30 @@ class SmartMoneyIngestionWorker:
             self.state = WorkerHealthState.FATAL
             raise RuntimeError("DATABASE_URL_REQUIRED: PostgreSQL connection string is required.")
 
-        if getattr(self, "is_cohort_pilot", False):
+        if getattr(self, "is_cohort_pilot", False) or getattr(self, "is_historical_backfill", False):
             if not self.owner_dsn:
                 raise RuntimeError("COHORT_PILOT_CANONICAL_OWNER_DB_REQUIRED")
+            if getattr(self, "is_historical_backfill", False):
+                require_continuous_authorization(issuers=self.governed_issuers)
             verify_cohort_backup_destination(self.freshness_authority.storage_adapter)
-            now_utc = self.trial_scheduler.get_ny_now().astimezone(timezone.utc)
+            now_utc = (
+                self.trial_scheduler.get_ny_now().astimezone(timezone.utc)
+                if getattr(self, "trial_scheduler", None) is not None
+                else datetime.now(timezone.utc)
+            )
+            raw_issued = os.environ.get("ARX_CONTINUOUS_AUTH_ISSUED_AT")
+            grant_issued = (
+                self.trial_scheduler.issued_at
+                if getattr(self, "trial_scheduler", None) is not None
+                else (
+                    datetime.fromisoformat(raw_issued.replace("Z", "+00:00")).astimezone(timezone.utc)
+                    if raw_issued
+                    else None
+                )
+            )
             as_of_utc = resolve_cohort_restore_cutoff_utc(
                 now_utc,
-                grant_issued_at_utc=self.trial_scheduler.issued_at,
+                grant_issued_at_utc=grant_issued,
             )
             receipt = verify_cohort_restore_prerequisite(
                 storage_adapter=self.freshness_authority.storage_adapter,
@@ -972,6 +1001,35 @@ class SmartMoneyIngestionWorker:
                     self.backup_scheduler.stop()
                 sys.exit(0)
 
+    def run_historical_backfill(
+        self,
+        *,
+        manifest_path: Optional[Any] = None,
+        rate_limiter: Optional[Any] = None,
+        max_retries_per_accession: int = 1,
+        fallback_urls: Optional[Dict[str, Any]] = None,
+        allow_test_mode: bool = False,
+    ) -> Dict[str, Any]:
+        """Execute dedicated one-time HISTORICAL_BACKFILL path under verified owner lock."""
+        from analyst_dashboard.smart_money.historical_backfill import execute_jpm_historical_backfill
+
+        result = execute_jpm_historical_backfill(
+            dsn=self.dsn,
+            owner_conn=self._owner_conn,
+            storage_adapter=self.freshness_authority.storage_adapter,
+            containment_gate=self.containment_gate,
+            repository=self.repository,
+            manifest_path=manifest_path,
+            rate_limiter=rate_limiter,
+            max_retries_per_accession=max_retries_per_accession,
+            fallback_urls=fallback_urls,
+            max_age_sec=self.containment_policy.max_verified_age_seconds,
+            allow_test_mode=allow_test_mode,
+            cancellation_token=lambda: getattr(self, "_shutdown_requested", False),
+        )
+        self.last_backfill_result = result
+        return result
+
     def run_cycle(self) -> None:
         """Executes a single operational work cycle."""
         # 0. Emergency stop killswitch check
@@ -995,6 +1053,10 @@ class SmartMoneyIngestionWorker:
 
         if self.state in (WorkerHealthState.OWNER_LOCK_ACQUIRED, WorkerHealthState.BLOCKED_DATA_INTEGRITY):
             self.state = WorkerHealthState.HEALTHY
+
+        if getattr(self, "is_historical_backfill", False):
+            self.run_historical_backfill()
+            return
 
         # Process any pending run requests
         self.dispatch_trial_slot()
@@ -1060,7 +1122,7 @@ class SmartMoneyIngestionWorker:
 
         # Initialize automated scheduled backup thread if enabled
         self.backup_scheduler = None
-        if not getattr(self, "is_cohort_pilot", False) and (
+        if not getattr(self, "is_cohort_pilot", False) and not getattr(self, "is_historical_backfill", False) and (
             os.environ.get("ARX_BACKUP_ENABLED", "").strip().lower() in ("true", "1", "yes")
         ):
             interval_sec = int(os.environ.get("ARX_BACKUP_INTERVAL_SEC", "21600"))
@@ -1081,7 +1143,7 @@ class SmartMoneyIngestionWorker:
         logger.info(f"Worker {self.worker_id} is running with status {self.state.value}.")
 
         try:
-            if single_cycle:
+            if single_cycle or getattr(self, "is_historical_backfill", False):
                 self.run_cycle()
             else:
                 while self._running:
@@ -1184,6 +1246,7 @@ def main():
     parser.add_argument("--pilot-expires-at", type=str, default=None, help="Authorization expiry ISO timestamp")
     parser.add_argument("--pilot-release-sha", type=str, default=None, help="Authorization production release SHA binding")
     parser.add_argument("--two-issuer-trial", action="store_true", help="Execute bounded 2-issuer recurring SEC trial")
+    parser.add_argument("--historical-backfill", action="store_true", help="Execute bounded one-time JPM HISTORICAL_BACKFILL")
     parser.add_argument("--single-cycle", action="store_true", help="Execute a single worker cycle and terminate")
     parser.add_argument("--telemetry-probe", action="store_true", help="Emit safe nonfatal diagnostic telemetry probe and exit")
     parser.add_argument("--probe-uuid", type=str, default=None, help="Explicit UUID for telemetry probe")
@@ -1219,6 +1282,10 @@ def main():
     if args.two_issuer_trial:
         os.environ["ARX_CONTINUOUS_AUTH_SCOPE"] = "RECURRING_2_ISSUER_FORM4_TRIAL"
         os.environ["ARX_SMART_MONEY_INGESTION_ONLY"] = "true"
+    elif args.historical_backfill:
+        os.environ["ARX_CONTINUOUS_AUTH_SCOPE"] = SCOPE_HISTORICAL_BACKFILL
+        os.environ["ARX_SMART_MONEY_INGESTION_ONLY"] = "true"
+        args.single_cycle = True
 
     worker = SmartMoneyIngestionWorker()
     try:
