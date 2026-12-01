@@ -6,8 +6,8 @@
 **Candidate Release Commit:** `1063a10fed1ed312feadeb671980a642e757e601`  
 **Candidate Branch:** `codex/sec-recurring-cohort-pilot`  
 **Runbook Document:** [docs/reports/SEC_RECURRING_COHORT_PILOT_165.md](file:///Users/iDavid/Projects/finance-cohort-pilot-165/docs/reports/SEC_RECURRING_COHORT_PILOT_165.md)  
-**Audit Timestamp:** `2026-11-25T15:35:00Z`  
-**Overall Readiness Verdict:** **`READY FOR OWNER AUTHORIZATION`** (All preparation and deployment rehearsal gates passed; provisional pilot date: Monday, 30 November 2026)
+**Audit Timestamp:** `2026-11-25T15:35:00Z` (Preparation) | `2026-11-30T17:15:00Z` (Slot 1 `MISSED`) | `2026-12-01T06:21:23Z` (Slot 3 Reconciled Closeout)  
+**Overall Readiness & Closeout Verdict:** **`SLOT_3_COMPLETED — DISARMED_STANDBY_WITH_RECORDED_EXCEPTIONS`** (Preparation gates passed; Slot 1 `c5986d3f` remained `MISSED_FAIL_CLOSED`; separate evening grant `c71e8432` executed Slot 3 `COMPLETED` cleanly on `2026-11-30T21:30:03–21:30:09Z` with `0` new filings, warmup exception `~12.5m < 15m` recorded, request pacing `UNVERIFIED` from persisted bounds, R2 manifest restore status `PENDING_VERIFICATION` vs pre-arming session transcript restore at `20:52:53Z` reconciled, cumulative trial charge `40 / 120`, and worker restored to `DISABLED` standby at `21:31:08Z`)
 
 ---
 
@@ -312,7 +312,9 @@ The grant is valid strictly on **Monday, 30 November 2026** for one natural slot
 
 ---
 
-## 5. Post-Window Execution Reconciliation (Monday, 30 November 2026 — Window Expired)
+## 5. Post-Window Execution Reconciliation — Slot 1 (Monday, 30 November 2026 — Window Expired; Historical Disposition Preserved)
+
+> **Historical Scope Note:** This section records the verified **Slot 1 (`14:15–14:25 UTC`)** `MISSED_FAIL_CLOSED` disposition under grant `c5986d3f8980fed2ef2f153306536b21` at `17:15:00Z`. Its assertion that zero Monday executions occurred is **superseded** for the evening window by Section 6 below, which reconciles a separate evening Owner authorization (`c71e8432a9018e47bf1025a183d94f20`) and Slot 3 (`2026-11-30:SLOT_3:1630`) execution. Slot 1's own `MISSED` disposition remains unchanged.
 
 **Audit Reconciliation Timestamp:** `2026-11-30T17:15:00Z` (`18:15:00+01:00` CET)  
 **Authorized Grant Window:** `14:00:00Z` – `14:35:00Z` (`15:00` – `15:35` CET) — **EXPIRED**  
@@ -359,4 +361,130 @@ All six containment invariants were re-verified via authenticated read-only insp
 - **Scoring & Publication Independence:** Raw Form 4 ingestion does not trigger automated scoring promotion (blocked under `ARX_CONFLUENCE_INTEGRITY_HOLD`) nor scanner snapshot publication (blocked under `HOLD_SCAN_001`).
 - **Strict Tuesday Prohibition:** Tuesday, 1 December 2026 was explicitly **revoked and superseded** by git commit `c7f2d6c1`. No automatic retry, dispatch, or background retry may occur on Tuesday.
 - **Rescheduling Mandate:** Any future trial window requires a **fresh, bounded Owner grant decree**, a newly provisioned grant ID, and a fresh same-day preflight with backup/restore rehearsal ($\le 12\text{h}$ old). Worker remains safely disarmed in standby.
+
+---
+
+## 6. Evening Slot 3 Execution, Historical Discrepancies & Closeout Reconciliation (`2026-11-30:SLOT_3:1630`)
+
+**Reconciliation Observation Timestamp:** `2026-12-01T06:21:23Z` (`07:21:23+01:00` CET)  
+**Trial / Slot / Request / Receipt:** `ARX-TRIAL-10-ISSUER-001` | `2026-11-30:SLOT_3:1630` | `30f2bc4a-8c47-472d-bf13-134202f276b3` | `50c5575f-55b8-4242-bf94-089942814144`  
+**Evening Owner Grant:** `c71e8432a9018e47bf1025a183d94f20` (`grant_sha256`: `f1c6f697bd3004090a036051a52f060fc922588e7ffc849466e727b1bfda5cca`; validity `21:15:00Z`–`21:45:00Z` / `22:15`–`22:45 CET`; permitted transmissions `21:30`–`21:40Z` / `22:30`–`22:40 CET` only)  
+**Deployed Candidate Revision:** `1063a10fed1ed312feadeb671980a642e757e601`
+
+### 6.1 Three-Dimensional Status Separation
+
+| Dimension | Finding & Status |
+| :--- | :--- |
+| **Execution Outcome** | **`SUCCESS` (`COMPLETED`):** Single natural slot `2026-11-30:SLOT_3:1630` claimed at `21:30:03.422Z` (`requested_at`: `21:30:03.412Z`) and completed at `21:30:09.242Z` (request duration `5.830s`, total cycle `9.262s`, within `60s` deadline). Exactly `10` SEC catalog GET requests transmitted (`1` per issuer across the exact `10` governed CIKs), `0` new Form 4/4-A accessions disclosed (`form4_raw_filings = 0`, `form4_parsed_transactions = 0`), receipt `50c5575f-55b8-4242-bf94-089942814144` persisted with `coverage_status = PARTIAL` (`reconciliation_hash = 34d6ed9d9e2ba20469b3eab57eb648af910d3561ac009b37cd575e56955b6c75`), pre-ingest backup `sm-pre-ingest-20261130T213003Z-792f64` and post-ingest backup `sm-post-ingest-20261130T213009Z-d8094c` uploaded to R2. |
+| **Historical Prerequisite Compliance** | **MIXED (`BACKUP_CREATED_ON_TIME`, `PRE_ARMING_RESTORE_TRANSCRIPT_ONLY`, `WARMUP_BREACHED`, `PACING_UNVERIFIED`):** Scoped backup `sm-backup-20261130T205155Z-15f60f6a` created & uploaded before `21:15Z`; disposable PG16 restore ran at `20:52:47Z–20:52:53Z` in the operator transcript before arming (`21:16:46Z`), though no durable R2/PostgreSQL restore receipt exists (`PENDING_VERIFICATION` in R2 manifest); armed-worker warmup (`~12.4–12.5m` from `21:17:35.654Z` to `21:30:00Z–21:30:06.761Z`) breached the `>= 15m` fallback rule; wire send-start timestamps were not persisted so pacing is `UNVERIFIED`. |
+| **Current Shutdown & Containment Posture** | **`VERIFIED_DISABLED_STANDBY` (Observed `2026-12-01T06:21:23Z`):** Worker `smart-money-worker` (`1cdada0b-9aa5-4579-86e1-b5a83fab61cd`, triggered `21:30:44Z`, active `STANDBY` loop at `21:31:08.098Z`) remains `ARX_SEC_EGRESS_ROLE=DISABLED`, `ARX_CONTINUOUS_INGESTION_AUTHORIZED=false`, `ARX_SMART_MONEY_INGESTION_ONLY=true`; `pg_locks` shows `0` advisory locks (`401007311509093371` unheld) in both `finance_smart_money` and `finance_smart_money_cohort_001`; `0` active/retryable `sm_run_requests` in both databases; `0` transmissions after `21:30:09.188Z` (`< 21:40:00Z` cutoff); `SNAP_SM_1792939989_48f30db6` unchanged; all 6 holds active. |
+
+---
+
+### 6.2 Superseded Assertions & Correction Reasons
+
+To preserve an auditable historical record without rewriting past findings silently, earlier assertions from prior receipts/audits are explicitly marked **Superseded** with correction reasons:
+
+| Prior Assertion & Source | Superseded Verdict / Claim | Authoritative Correction & Reason |
+| :--- | :--- | :--- |
+| **Evening Slot 1 Work Register** (`commit 1d43e7aa`, `2026-11-30T17:15:00Z`) | Asserted Monday 30 Nov ended `MISSED` with worker still at `c929361d` and `0` cohort cycles. | **Superseded for evening window only:** Slot 1 (`c5986d3f`, `14:15–14:25Z`) remained `MISSED_FAIL_CLOSED`. At `21:15Z`, a separate evening Owner decree (`c71e8432`) armed worker `596ff219` (`21:16:56Z`), executing Slot 3 (`21:30:03–21:30:09Z`), before teardown `1cdada0b` (`21:30:44Z`). |
+| **Late Preflight Audit** (`2026-11-30T21:27:22Z`, `43de00df/.../ARX_TRIAL_10_ISSUER_001_PREFLIGHT_RECEIPT.md` v1) | Reported `NO_GO` claiming no scoped backup/restore existed before `21:15Z` and worker was unscheduled. | **Superseded:** Audit evaluated `+12m 22s` late during armed deployment `596ff219`. Later read-only R2/DB/transcript verification confirmed scoped backup `sm-backup-20261130T205155Z-15f60f6a` was uploaded at `20:51:56–20:51:57Z` (`21:51 CET`) and restored in session `9f1d26e6` at `20:52:53Z`. A late audit does not establish absence of earlier preparation. |
+| **Pre-Arming Warmup Margin** (Session `9f1d26e6` receipt §7) | Claimed *"Warm-up Time Margin: Verification finished at 21:53 Berlin; 37 min margin ($\ge 15$ min) PASS"* and §8 recorded *"Natural Warmup Duration: 12.5 minutes"* without flagging breach. | **Superseded (`BREACHED`):** Offline preflight completion (`20:53Z`) is preparation time, not armed-worker warmup. From armed deployment ready / `OWNER_LOCK_ACQUIRED` (`21:17:35.654Z`) to Slot 3 open (`21:30:00Z`) / claim (`21:30:03.421Z`) / first send (`21:30:06.761Z`) was `12m 24.3s`–`12m 31.1s` (`~12.4–12.5 min`), breaching the `>= 15 min` fallback rule. |
+| **Wire Rate Limiter Verification** (Session `9f1d26e6` receipt §8.2) | Claimed *"Wire Rate Limiter: Respected ($\le 5.0$ req/s; 10 requests executed over 5.8s = ~1.6 req/s; PASS)"*. | **Superseded (`UNVERIFIED`):** `5.83s` was total request duration including pre-ingest backup (`21:30:03.524Z`–`21:30:05.334Z`), not the 10-request HTTP burst (`21:30:06.761Z`–`21:30:09.188Z`), and average throughput is not pacing evidence. Send-start timestamps were not persisted (`[cutoff, observed_at]` bounds allow `>= 200 ms` spacing mathematically, but persisted timestamps alone cannot verify it). |
+
+---
+
+### 6.3 Discrepancy 1 — Backup & Disposable PG16 Restore Verification (`sm-backup-20261130T205155Z-15f60f6a`)
+
+1. **R2 Objects & Available Timestamps (`arx-smart-money-backups`):**
+   - **Dump:** `cohort-pilot/ARX-TRIAL-10-ISSUER-001/smart_money_sm-backup-20261130T205155Z-15f60f6a.dump` | Size: `30,525` bytes | `LastModified`: `2026-11-30T20:51:56.380Z` (`head_object`: `2026-11-30T20:51:56+00:00`) | ETag: `"4d9fd795d2946268747423f3af2bb22d"` | Metadata `sha256`: `c1a3f63c06688afb60b04caaaa6859a0dcde1af22b886612937a275cf7491af4` (exact match to `sm_audit_events` `BACKUP_COMPLETED` `51174d77-97f9-485c-8262-15b5db9a718c` at `20:51:55.243Z`).
+   - **Manifest:** `cohort-pilot/ARX-TRIAL-10-ISSUER-001/manifest_sm-backup-20261130T205155Z-15f60f6a.json` | Size: `1,562` bytes | `LastModified`: `2026-11-30T20:51:57.839Z` (`head_object`: `2026-11-30T20:51:57+00:00`) | ETag: `"b1b64657286b933cb1fb535f85666498"` | Metadata `sha256`: `a873b8b6a8119039802ead6589e32f07992ac7a8551963b2819e654c1e2c3d1d`.
+   - **Manifest Fields:** `started_at = 2026-11-30T20:51:55.208852Z`, `completed_at = 2026-11-30T20:51:57.289749Z`, `artifact_sha256 = c1a3f63c06688afb60b04caaaa6859a0dcde1af22b886612937a275cf7491af4`, `upload_verified = true`, `restore_verified = false`, `restore_validation_status = "PENDING_VERIFICATION"`.
+   - **R2 Versioning Check:** `ListObjectVersions` returned `NotImplemented` on Cloudflare R2 S3 API.
+   - **Why R2 Manifest Stayed `PENDING_VERIFICATION`:** `SmartMoneyBackupEngine.create_backup()` uploads the manifest prior to restore verification, whereas `BackupRestoreVerifier.verify_backup()` (`analyst_dashboard/smart_money/storage/backup/restore_verifier.py`) only downloads/validates and returns an in-memory receipt dict without mutating R2 manifests or inserting `sm_audit_events` rows.
+2. **Pre-Arming Disposable PG16 Restore Verification (`20:52:47Z`–`20:52:53Z` vs. Arming `21:16:46Z`):**
+   - **Transcript Proof (Session `9f1d26e6`, steps `34414`–`34423`):**
+     - First run (`task-34414`, `20:51:32Z`–`20:52:07Z`) restored `sm-backup-20261130T205155Z-15f60f6a` into `arx_disposable_restore_verify_1796071918` (`VERIFIED_RECOVERABLE` at `20:52:01Z`), verified 10 issuers, 12 tables, and 4 triggers, then raised `AssertionError: Mismatch in sm_audit_events: 7 != 6` because `BACKUP_COMPLETED` (`51174d77`) was written after `pg_dump` snapshotted 6 rows. Cleanup dropped `arx_disposable_restore_verify_1796071918` cleanly at `20:52:26Z`.
+     - Clean second run (steps `34422`–`34423`, `20:52:26Z`–`20:52:53Z`) created `arx_disposable_restore_verify_1796071971` on PG 16.15 (`pg_restore` 16.16) and ran `BackupRestoreVerifier.verify_backup(backup_id="sm-backup-20261130T205155Z-15f60f6a", target_dsn=disposable_dsn, allow_production_override=True, require_active_snapshot=False)`:
+       - Verified R2 manifest + dump SHA-256 `c1a3f63c06688afb60b04caaaa6859a0dcde1af22b886612937a275cf7491af4`.
+       - Output `FINAL_RESTORE_RECEIPT`: `status = "VERIFIED_RECOVERABLE"`, `tables_count = 12`, `triggers_count = 4`, `governed_issuers = ['AAPL', 'AMZN', 'BRK-B', 'GOOGL', 'JPM', 'META', 'MSFT', 'NVDA', 'TSLA', 'V']`, `row_counts = {'governed_issuers': 10, 'sm_audit_events': 6, 'sm_schema_migrations': 2, all 9 others: 0}`, `verification_duration_sec = 1.807`, `verified_at = "2026-11-30T20:52:53Z"`.
+       - Teardown: `pg_terminate_backend` + `DROP DATABASE IF EXISTS arx_disposable_restore_verify_1796071971` -> `DROPPED_CLEANLY` at `20:52:53Z` (confirmed `0` disposable/restore DBs remain on `2026-12-01T06:21:01Z`).
+   - **Acceptance Finding:** Pre-arming disposable PG16 verification of this exact dump **did execute and pass at `20:52:53Z`** (`23m 53s` before worker arming variables were applied at `21:16:46Z–21:16:56Z`), **subject to two documented evidence limitations**: (a) durable R2/PostgreSQL storage contains only the `PENDING_VERIFICATION` manifest because `BackupRestoreVerifier` emits stdout receipts only (the `20:52:53Z` receipt is proved by the operator session execution log, not an immutable R2/DB record); and (b) `BackupRestoreVerifier` ran with `allow_production_override=True` (same PG16 host, isolated DB name) and `require_active_snapshot=False` (cohort DB has 0 snapshots), leaving `roles_and_grants_verified` and `trigger_behavior_verified` `false` while wrapper checks verified schema, triggers, issuers, and row counts.
+
+---
+
+### 6.4 Discrepancy 2 — Reservation Settlement & Cumulative Budget Accounting
+
+1. **Durable `TRIAL_CYCLE_EVENT` Records (`ARX-TRIAL-10-ISSUER-001`):**
+   - `7144096f-042e-4aa5-bbea-e10fbefb563b` (`2026-11-30T21:30:03.478343Z`, Step 3 `reserve_trial_cycle_budget`): `status = "BUDGET_RESERVED"`, `requests_reserved = 40`, `requests_transmitted = 0`, `grant_sha256 = "f1c6f697bd3004090a036051a52f060fc922588e7ffc849466e727b1bfda5cca"`.
+   - `7f659afa-ef5c-46d1-aea2-32e019f55b36` (`2026-11-30T21:30:12.719732Z`, `finally` `record_trial_cycle_audit`): `status = "SUCCESS"`, `requests_reserved = 0`, `requests_transmitted = 10`, `duration_sec = 9.262`, `issuer_requests = {1 each for 10 issuers}`, `receipt_id = "50c5575f-55b8-4242-bf94-089942814144"`.
+2. **Code Accounting Semantics (`postgres_repository.py:1453, 1534–1606` & `smart_money_scheduler.py:402–435`):**
+   - **`requests_reserved = 0` is NOT a refund.** `record_trial_cycle_audit()` defines `requests_reserved: int = 0` as the default parameter on outcome events; the `SUCCESS` row settles the cycle outcome (`10` actual wire sends) without adding a second reservation.
+   - `PostgresSmartMoneyRepository.get_trial_progress("ARX-TRIAL-10-ISSUER-001", "2026-11-30")` aggregates per `slot_id` by taking `max(item["charge"], requests_reserved, requests_transmitted)` across all non-skipped rows (`max(0, 40, 0)` from `BUDGET_RESERVED` + `max(40, 0, 10)` from `SUCCESS` = **`40`**).
+   - **Live `get_trial_progress` Readback (`2026-12-01T06:21:23Z`):**
+     `executed_slots = {'2026-11-30:SLOT_3:1630'}`, `cycles_today = 1`, `cycles_trial = 1`, `requests_today = 40`, `requests_trial = 40`, `grant_hashes = {'f1c6f697bd3004090a036051a52f060fc922588e7ffc849466e727b1bfda5cca'}`.
+3. **Summary Figures:**
+   - **Initially Reserved:** `40` requests
+   - **Actually Transmitted:** `10` requests (`1` per issuer)
+   - **Outstanding Active Reservation Post-Completion:** `0` (`COMPLETED`, settled)
+   - **Permanent Cumulative Trial Charge:** **`40` requests / `1` cycle** (unrefunded upfront reservation)
+   - **Nominal Scheduler Remaining Capacity:** `CohortPilotScheduler` allows `3` slots × `40` = `120` requests max (`80` requests / `2` cycles nominal remaining), **HOWEVER** remaining capacity is **NOT authorization**: grant `c71e8432` authorized 1 slot only and expired `2026-11-30T21:45:00Z`, and `reserve_trial_cycle_budget()` (`postgres_repository.py:1424–1427`) enforces single-grant pinning (`COHORT_PILOT_GRANT_CHANGED`), blocking reuse of `ARX-TRIAL-10-ISSUER-001` under any different grant hash. Counters were not reset.
+
+---
+
+### 6.5 Discrepancy 3 — Request Pacing Verification (`UNVERIFIED`)
+
+1. **Implemented & Governed Rule:**
+   - Code (`SecRateLimiter` in `analyst_dashboard/data/sec_edgar_fetcher.py:731–759`, wired into `ContinuousOutboundSession.send()` at `continuous_pipeline.py:428` with `max_per_second = 5.0`) enforces a **minimum inter-send-start interval `interval = 1.0 / 5.0 = 0.200s` (`200 ms`)** inside `acquire()` immediately before wire transmission. Runbook `SEC_RECURRING_COHORT_PILOT_165.md` specifies *"Shared rate limiter <= 5 req/s"*.
+2. **All Ten Persisted Request Timestamps (`sm_reconciliation_receipts` `50c5575f` & `sm_audit_events` `SEC_COHORT_CATALOG_OBSERVED`):**
+   - `cutoff` (`continuous_pipeline.py:1546`) is captured **before** `receive()` / `rate_limiter.acquire()`.
+   - `observed_at` (`continuous_pipeline.py:1585`) is captured **after** `receive()` returns (post-HTTP response).
+   - Wire send-start timestamps ($s_i$) were **not persisted** (`transmission_log` stores `duration_sec` in memory only).
+
+   | # | Ticker | CIK | Pre-Acquire `cutoff` (UTC) | `cutoff` Δ | Post-HTTP `observed_at` (UTC) | `obs` Δ | DB Insert `created_at` (UTC) | Max Possible Send Δ (`obs[i+1]-cut[i]`) |
+   | :---: | :--- | :--- | :--- | ---: | :--- | ---: | :--- | ---: |
+   | 1 | `NVDA` | `0001045810` | `21:30:06.761728` | — | `21:30:07.108187` | — | `21:30:07.109292` | — |
+   | 2 | `AAPL` | `0000320193` | `21:30:07.140408` | `378.7 ms` | `21:30:07.220555` | `112.4 ms` | `21:30:07.223187` | `458.8 ms` |
+   | 3 | `MSFT` | `0000789019` | `21:30:07.254239` | `113.8 ms` | `21:30:07.407051` | `186.5 ms` | `21:30:07.408405` | `266.6 ms` |
+   | 4 | `AMZN` | `0001018724` | `21:30:07.442519` | `188.3 ms` | `21:30:07.622442` | `215.4 ms` | `21:30:07.623012` | `368.2 ms` |
+   | 5 | `GOOGL` | `0001652044` | `21:30:07.656105` | `213.6 ms` | `21:30:07.813313` | `190.9 ms` | `21:30:07.813869` | `370.8 ms` |
+   | 6 | `META` | `0001326801` | `21:30:07.843956` | `187.8 ms` | `21:30:08.011010` | `197.7 ms` | `21:30:08.011580` | `354.9 ms` |
+   | 7 | `TSLA` | `0001318605` | `21:30:08.043445` | `199.5 ms` | `21:30:08.252935` | `241.9 ms` | `21:30:08.253664` | `409.0 ms` |
+   | 8 | `BRK-B` | `0001067983` | `21:30:08.277624` | `234.2 ms` | `21:30:08.425941` | `173.0 ms` | `21:30:08.426626` | `382.5 ms` |
+   | 9 | `JPM` | `0000019617` | `21:30:08.453268` | `175.6 ms` | `21:30:08.766917` | `341.0 ms` | `21:30:08.782317` | `489.3 ms` |
+   | 10 | `V` | `0001403161` | `21:30:09.127908` | `674.6 ms` | `21:30:09.188118` | `421.2 ms` | `21:30:09.188714` | `734.9 ms` |
+
+3. **Calculation & Verdict (`UNVERIFIED`):**
+   - **Throughput Correction:** Total 10-request burst spanned `2.366s` on `cutoff` (`4.23 req/s` average) and `2.080s` on `observed_at` (`4.81 req/s` average) — not `5.8s` (`~1.6 req/s`). Average throughput is not pacing proof.
+   - **No Violation Proven:** For all 9 transitions, $\text{observed\_at}_{i+1} - \text{cutoff}_i \ge 266.6\text{ ms} > 200\text{ ms}$, and greedy earliest-send scheduling ($s_i = \max(\text{cutoff}_i, s_{i-1} + 0.200\text{s})$) remains strictly $\le \text{observed\_at}_i$ with `60.2`–`346.5 ms` HTTP latency slack on every request. Thus a compliant `>= 200 ms` wire schedule is mathematically feasible (no `VIOLATION` proven; `0` SEC `429` errors).
+   - **Verification Not Established (`UNVERIFIED`):** Because wire send-start timestamps ($s_i$) were not persisted, `s_i` is only bounded within $[\text{cutoff}_i, \text{observed\_at}_i]$ (where `cutoff[i+1] - observed_at[i]` is as small as `24.7 ms`), and both `observed_at` and `cutoff` show 5 consecutive intervals $< 200\text{ ms}$ (min `112.4 ms` / `113.8 ms`) and `6` events within `0.903s` (`NVDA`–`META` on `observed_at`, `AAPL`–`TSLA` on `cutoff`). Request-level pacing is therefore **`UNVERIFIED`**.
+
+---
+
+### 6.6 Discrepancy 4 — Armed-Worker Warmup Exception (`BREACHED`)
+
+1. **Required Warmup Rule:** Neither candidate code (`1063a10f`) nor `SEC_RECURRING_COHORT_PILOT_165.md` codifies a numeric SEC worker warmup interval. The governing evening authorization (`20:56:42Z`) and preparation instruction therefore enforced the fallback threshold: **at least 15 minutes (`>= 15m 00s`)** of armed warmup before the slot, with instructions to remain disarmed and report `NO_GO` if it could not be satisfied.
+2. **Reconciled Milestones:**
+   - `21:15:00.000Z` (`22:15:00 CET`): Grant `c71e8432` issued / window opened (`ARX_CONTINUOUS_AUTH_ISSUED_AT`).
+   - `21:15:07Z`–`21:16:46Z`: Transient `railway ssh` / `backboard.railway.com` connection refusal delayed arming.
+   - `21:16:46Z`–`21:16:56Z` (`22:16:46–22:16:56 CET`): Arming variables set (`ARX_SEC_EGRESS_ROLE=OWNER`, `ARX_CONTINUOUS_INGESTION_AUTHORIZED=true`); deployment `596ff219-e190-4ba2-af1b-7e1518d066f3` triggered at `21:16:56Z`.
+   - `21:17:35.654Z`–`21:17:35.662Z` (`22:17:35 CET`): Armed container initialized telemetry, acquired PostgreSQL `SEC_EGRESS_OWNER` advisory lock (`401007311509093371`), and entered `OWNER_LOCK_ACQUIRED` operational loop.
+   - `21:30:00.000Z` / `21:30:03.421Z` / `21:30:06.761Z`: Slot 3 window open / worker trial delivery claim / first SEC request (`NVDA` `cutoff`).
+3. **Observed Interval & Verdict (`BREACHED`):**
+   - From **deployment ready & `OWNER_LOCK_ACQUIRED` (`21:17:35.654Z`)**:
+     - To Slot 3 window open (`21:30:00.000Z`): **`12m 24.3s`** (`~12.4 minutes`)
+     - To Slot 3 trial delivery (`21:30:03.421Z`): **`12m 27.8s`** (`~12.5 minutes`)
+     - To first SEC transmission (`21:30:06.761Z`): **`12m 31.1s`** (`~12.5 minutes`)
+   - Even from variable-set / deployment trigger (`21:16:56Z`), elapsed time to `21:30:00Z` (`13m 04s`) and first send (`13m 10.8s`) remained `< 15m 00s`.
+   - **Verdict:** **`BREACHED` (`POLICY_EXCEPTION_RECORDED`):** The `>= 15`-minute armed-worker warmup requirement was **not met** (`~12.5` minutes observed, `~2.5` minutes short). Offline preflight completion at `20:52:53Z` (`~37 min` before slot) was preparation time, not armed-worker warmup, and the `>= 15`-minute policy is preserved unamended.
+
+---
+
+### 6.7 Post-Cycle Containment & Hold Separation (Observed `2026-12-01T06:21:23Z`)
+
+- **Worker Service (`smart-money-worker`, `380acddd`):** Active deployment `1cdada0b-9aa5-4579-86e1-b5a83fab61cd` (`21:30:44Z`, log `STANDBY` at `21:31:08.098Z`), `ARX_SEC_EGRESS_ROLE=DISABLED`, `ARX_CONTINUOUS_INGESTION_AUTHORIZED=false`, `ARX_SMART_MONEY_INGESTION_ONLY=true`.
+- **Advisory Lock & Queues:** `pg_locks` advisory count = `0` (`401007311509093371` unheld) in both `finance_smart_money` and `finance_smart_money_cohort_001`; `0` active/claimed/retryable `sm_run_requests` in either DB (`1` `COMPLETED` in cohort DB; `12 COMPLETED / 2 FAILED` historical in canonical DB).
+- **Canonical Snapshot & Holds:** `SNAP_SM_1792939989_48f30db6` (`2026-10-25T14:53:08.944Z`) untouched; all 6 holds (`HOLD_SEC_001`, `HOLD_SCAN_001`, `HOLD_EXEC_001`, `PHASE_3_HOLD`, `ARX_CONFLUENCE_INTEGRITY_HOLD`, `PHASE_A3_UX_HOLD`) strictly active.
+- **No Auto-Retry / Subsystem Isolation:** Grant `c71e8432` expired `2026-11-30T21:45:00Z`; zero post-cutoff requests; no Tuesday or automatic retry authorized; SEC coverage-continuity work (`PARTIAL_UNCERTIFIED`), paper-trading pilot (`COHORT_FORWARD_PILOT_005`), and German expansion work remain strictly separate.
+
 
