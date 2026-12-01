@@ -1,0 +1,532 @@
+"""Offline and PostgreSQL 16 qualification tests for the 4-filing JPM HISTORICAL_BACKFILL path."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest.mock import Mock
+
+import psycopg2
+import pytest
+import requests
+from psycopg2.extras import RealDictCursor
+from requests.adapters import HTTPAdapter
+
+from analyst_dashboard.data.sec_edgar_fetcher import SecRateLimiter
+from analyst_dashboard.smart_money import continuous_authorization, worker
+from analyst_dashboard.smart_money.continuous_authorization import (
+    COHORT_CIKS,
+    HISTORICAL_BACKFILL_ALLOWLIST_SHA256,
+    HISTORICAL_BACKFILL_JPM_ACCESSIONS,
+    HISTORICAL_BACKFILL_JPM_CIK,
+    SCOPE_HISTORICAL_BACKFILL,
+    SCOPE_TRIAL_10,
+    require_continuous_authorization,
+)
+from analyst_dashboard.smart_money.historical_backfill import (
+    JPM_BACKFILL_MANIFEST_SHA256,
+    load_verified_jpm_manifest,
+)
+from analyst_dashboard.smart_money.storage.backup import freshness_authority
+from analyst_dashboard.smart_money.storage.postgres_schema import initialize_postgres_schema
+from test_smart_money_cohort_pilot import (
+    _persist_restore_receipt,
+    cohort_dsn,
+    cohort_storage,
+    generate_form4_xml,
+    trial_grant,
+)
+from test_smart_money_two_issuer_trial import (
+    MOCK_SHA as TEST_RELEASE_SHA,
+    disposable_db,
+    pg_server_instance,
+)
+
+pytestmark = [
+    pytest.mark.skipif(
+        not bool(os.environ.get("ARX_REQUIRE_LOCAL_POSTGRES_TESTS"))
+        and False,
+        reason="",
+    )
+]
+
+
+def _jpm_backfill_grant(**overrides: str) -> dict[str, str]:
+    base = {
+        "ARX_SEC_EGRESS_ROLE": "OWNER",
+        "ARX_CONTINUOUS_INGESTION_AUTHORIZED": "true",
+        "ARX_CONTINUOUS_AUTH_SCOPE": SCOPE_HISTORICAL_BACKFILL,
+        "ARX_CONTINUOUS_AUTH_UNIVERSE_ID": "UB-US-EQUITIES-20261025-001",
+        "ARX_CONTINUOUS_AUTH_ID": "b" * 32,
+        "ARX_CONTINUOUS_AUTH_RELEASE_SHA": TEST_RELEASE_SHA,
+        "ARX_RELEASE_SHA": TEST_RELEASE_SHA,
+        "ARX_CONTINUOUS_AUTH_ISSUED_AT": "2026-12-01T10:00:00Z",
+        "ARX_CONTINUOUS_AUTH_EXPIRES_AT": "2026-12-01T10:15:00Z",
+        "ARX_BACKFILL_ISSUER_TICKER": "JPM",
+        "ARX_BACKFILL_ACCESSIONS": ",".join(HISTORICAL_BACKFILL_JPM_ACCESSIONS),
+        "ARX_BACKFILL_ALLOWLIST_SHA256": HISTORICAL_BACKFILL_ALLOWLIST_SHA256,
+        "ARX_SMART_MONEY_INGESTION_ONLY": "true",
+        "SEC_USER_AGENT": "ARX Terminal Research (ops@arxterminal.com)",
+        "ARX_EMERGENCY_STOP_ACTIVE": "false",
+    }
+    base.update(overrides)
+    return base
+
+
+def _jpm_form4_xml(filing_date: str) -> str:
+    return (
+        generate_form4_xml(date=filing_date)
+        .replace("<issuerCik>0001045810</issuerCik>", "<issuerCik>0000019617</issuerCik>")
+        .replace("<issuerName>NVIDIA CORP</issuerName>", "<issuerName>JPMORGAN CHASE &amp; CO</issuerName>")
+        .replace("<issuerTradingSymbol>NVDA</issuerTradingSymbol>", "<issuerTradingSymbol>JPM</issuerTradingSymbol>")
+    )
+
+
+def _setup_cohort_db(cohort_dsn_url: str, monkeypatch) -> None:
+    conn = psycopg2.connect(cohort_dsn_url)
+    conn.autocommit = True
+    with conn.cursor() as cur:
+        cur.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
+    initialize_postgres_schema(conn)
+    conn.close()
+    monkeypatch.setenv("SMART_MONEY_COHORT_PILOT_DATABASE_URL", cohort_dsn_url)
+
+
+def _seed_backfill_restore_receipt(storage_adapter, *, verified_at: str = "2026-12-01T09:55:00Z", status: str = "VERIFIED_RECOVERABLE", tamper: bool = False) -> None:
+    backup_id = "sm-backup-20261201T095000Z-jpmbackfill"
+    dump_sha = hashlib.sha256(b"PGDMP_JPM_BACKFILL").hexdigest()
+    manifest = {
+        "backup_id": backup_id,
+        "dump_filename": f"smart_money_{backup_id}.dump",
+        "artifact_sha256": dump_sha,
+        "completed_at": "2026-12-01T09:50:00Z",
+        "upload_verified": True,
+    }
+    tmp_dir = Path(storage_adapter.base_dir)
+    manifest_path = tmp_dir / f"manifest_{backup_id}.json"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    _persist_restore_receipt(storage_adapter, backup_id, {
+        "backup_id": backup_id,
+        "dump_sha256": dump_sha,
+        "status": status,
+        "outcome": status,
+        "cleanup_status": "DROPPED_CLEANLY",
+        "verified_at": verified_at,
+    })
+    if tamper:
+        receipt_path = tmp_dir / f"restore_receipt_{backup_id}.json"
+        data = json.loads(receipt_path.read_text(encoding="utf-8"))
+        data["dump_sha256"] = "0" * 64
+        receipt_path.write_text(json.dumps(data), encoding="utf-8")
+
+
+# ── Offline unit tests (no PG server needed) ──────────────────────────────────
+
+
+def test_jpm_manifest_and_allowlist_verification(tmp_path):
+    manifest_sha, targets = load_verified_jpm_manifest()
+    assert manifest_sha == JPM_BACKFILL_MANIFEST_SHA256
+    assert tuple(targets.keys()) == HISTORICAL_BACKFILL_JPM_ACCESSIONS
+
+    bad_manifest = tmp_path / "tampered_manifest.json"
+    bad_manifest.write_text("{}", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="BACKFILL_MANIFEST_SHA_MISMATCH"):
+        load_verified_jpm_manifest(manifest_path=bad_manifest)
+
+
+def test_historical_backfill_authorization_guard_bounds():
+    now = datetime(2026, 12, 1, 10, 5, tzinfo=timezone.utc)
+    jpm_issuers = [{"ticker": "JPM", "cik": HISTORICAL_BACKFILL_JPM_CIK}]
+    require_continuous_authorization(env=_jpm_backfill_grant(), issuers=jpm_issuers, now=now)
+
+    # Rejects > 15-minute grant window
+    with pytest.raises(RuntimeError, match="BACKFILL_WINDOW_EXCEEDED"):
+        require_continuous_authorization(
+            env=_jpm_backfill_grant(ARX_CONTINUOUS_AUTH_EXPIRES_AT="2026-12-01T10:15:01Z"),
+            issuers=jpm_issuers,
+            now=now,
+        )
+
+    # Rejects expired grant
+    with pytest.raises(RuntimeError, match="CONTINUOUS_AUTH_EXPIRED"):
+        require_continuous_authorization(
+            env=_jpm_backfill_grant(),
+            issuers=jpm_issuers,
+            now=datetime(2026, 12, 1, 10, 15, tzinfo=timezone.utc),
+        )
+
+    # Rejects wrong release SHA
+    with pytest.raises(RuntimeError, match="CONTINUOUS_AUTH_RELEASE_MISMATCH"):
+        require_continuous_authorization(
+            env=_jpm_backfill_grant(ARX_CONTINUOUS_AUTH_RELEASE_SHA="f" * 40),
+            issuers=jpm_issuers,
+            now=now,
+        )
+
+    # Rejects non-JPM issuer
+    with pytest.raises(RuntimeError, match="CONTINUOUS_AUTH_ISSUER_MISMATCH"):
+        require_continuous_authorization(
+            env=_jpm_backfill_grant(),
+            issuers=[{"ticker": "AAPL", "cik": COHORT_CIKS["AAPL"]}],
+            now=now,
+        )
+
+    # Rejects out-of-scope accession
+    out_of_scope = ["0001225208-26-008974", "0001225208-26-008051", "0001225208-26-008050", "0009999999-26-000001"]
+    bad_sha = hashlib.sha256(json.dumps(out_of_scope, separators=(",", ":")).encode()).hexdigest()
+    with pytest.raises(RuntimeError, match="BACKFILL_ACCESSION_OUT_OF_SCOPE"):
+        require_continuous_authorization(
+            env=_jpm_backfill_grant(
+                ARX_BACKFILL_ACCESSIONS=",".join(out_of_scope),
+                ARX_BACKFILL_ALLOWLIST_SHA256=bad_sha,
+            ),
+            issuers=jpm_issuers,
+            now=now,
+        )
+
+    # Existing recurring 10-issuer pilot scope remains strictly unaffected
+    cohort_issuers = [{"ticker": t, "cik": c} for t, c in COHORT_CIKS.items()]
+    cohort_env = trial_grant(
+        ARX_CONTINUOUS_AUTH_SCOPE=SCOPE_TRIAL_10,
+        ARX_CONTINUOUS_AUTH_ISSUED_AT="2026-12-01T14:00:00Z",
+        ARX_CONTINUOUS_AUTH_EXPIRES_AT="2026-12-01T21:41:00Z",
+    )
+    require_continuous_authorization(
+        env=cohort_env,
+        issuers=cohort_issuers,
+        now=datetime(2026, 12, 1, 14, 16, tzinfo=timezone.utc),
+    )
+
+
+# ── Disposable PostgreSQL 16 rehearsal tests ──────────────────────────────────
+
+
+def test_pg16_jpm_backfill_confined_with_provenance_and_rate_limit(
+    disposable_db, cohort_dsn, cohort_storage, monkeypatch
+):
+    _setup_cohort_db(cohort_dsn, monkeypatch)
+    storage_adapter, _, _, _ = cohort_storage
+    _seed_backfill_restore_receipt(storage_adapter, verified_at="2026-12-01T09:55:00Z")
+    monkeypatch.setattr(freshness_authority, "get_backup_storage_adapter", lambda: storage_adapter)
+    monkeypatch.setattr(worker, "validate_storage_configuration", lambda: None)
+    monkeypatch.delenv("RAILWAY_GIT_COMMIT_SHA", raising=False)
+
+    grant = _jpm_backfill_grant()
+    for k, v in grant.items():
+        monkeypatch.setenv(k, v)
+
+    fixed_now = datetime(2026, 12, 1, 10, 5, tzinfo=timezone.utc)
+
+    class FixedClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return fixed_now.astimezone(tz) if tz else fixed_now.replace(tzinfo=None)
+
+    monkeypatch.setattr(continuous_authorization, "datetime", FixedClock)
+
+    sent_urls: list[str] = []
+    dates_by_compact = {
+        "000122520826008974": "2026-11-13",
+        "000122520826008051": "2026-10-01",
+        "000122520826008050": "2026-10-01",
+        "000122520826007727": "2026-09-10",
+    }
+
+    def fake_send(_adapter, request, **_kwargs):
+        sent_urls.append(request.url)
+        compact = request.url.split("/")[-2]
+        resp = requests.Response()
+        resp.url = request.url
+        resp.request = request
+        resp.status_code = 200
+        resp._content = _jpm_form4_xml(dates_by_compact[compact]).encode("utf-8")
+        return resp
+
+    monkeypatch.setattr(HTTPAdapter, "send", fake_send)
+
+    w = worker.SmartMoneyIngestionWorker(dsn=disposable_db, containment_gate=Mock())
+    assert w.validate_preflight() is True
+    assert w.acquire_egress_authority(max_attempts=1) is True
+    try:
+        res = w.run_historical_backfill(rate_limiter=SecRateLimiter(max_per_second=10.0))
+    finally:
+        w.release_egress_authority()
+
+    assert res["status"] == "SUCCESS"
+    assert res["provenance"] == "HISTORICAL_BACKFILL"
+    assert res["manifest_sha256"] == JPM_BACKFILL_MANIFEST_SHA256
+    assert res["allowlist_sha256"] == HISTORICAL_BACKFILL_ALLOWLIST_SHA256
+    assert res["ingested_accessions"] == list(HISTORICAL_BACKFILL_JPM_ACCESSIONS)
+    assert res["attempts_used_run"] == 4
+    assert res["pacing_status"] == "VERIFIED"
+    assert len(sent_urls) == 4
+
+    with psycopg2.connect(cohort_dsn, cursor_factory=RealDictCursor) as conn, conn.cursor() as cur:
+        cur.execute("SELECT accession_number, ticker, cik FROM form4_raw_filings ORDER BY filing_date DESC")
+        rows = cur.fetchall()
+        assert [r["accession_number"] for r in rows] == list(HISTORICAL_BACKFILL_JPM_ACCESSIONS)
+        assert all(r["ticker"] == "JPM" and r["cik"] == "0000019617" for r in rows)
+
+        cur.execute("SELECT accession_number, source FROM sm_source_availability_ledger")
+        ledger = cur.fetchall()
+        assert len(ledger) == 4
+        assert all(r["source"] == "HISTORICAL_BACKFILL" for r in ledger)
+
+        cur.execute("SELECT COUNT(*) AS n FROM form4_parsed_transactions")
+        assert cur.fetchone()["n"] == 4
+
+        cur.execute("SELECT COUNT(*) AS n FROM sm_source_gaps")
+        assert cur.fetchone()["n"] == 0
+
+    with psycopg2.connect(disposable_db, cursor_factory=RealDictCursor) as can, can.cursor() as cur:
+        for table in ("form4_raw_filings", "form4_parsed_transactions", "sm_source_availability_ledger", "sm_reconciliation_receipts", "scanner_active_snapshots"):
+            cur.execute(f"SELECT COUNT(*) AS n FROM {table}")
+            assert cur.fetchone()["n"] == 0
+        cur.execute("SELECT COUNT(*) AS n FROM pg_locks WHERE locktype = 'advisory' AND granted")
+        assert cur.fetchone()["n"] == 0
+
+
+def test_pg16_jpm_backfill_deduplicates_and_carries_12_attempt_budget_across_restarts(
+    disposable_db, cohort_dsn, cohort_storage, monkeypatch
+):
+    _setup_cohort_db(cohort_dsn, monkeypatch)
+    storage_adapter, _, _, _ = cohort_storage
+    _seed_backfill_restore_receipt(storage_adapter, verified_at="2026-12-01T09:55:00Z")
+    monkeypatch.setattr(freshness_authority, "get_backup_storage_adapter", lambda: storage_adapter)
+    monkeypatch.setattr(worker, "validate_storage_configuration", lambda: None)
+    monkeypatch.delenv("RAILWAY_GIT_COMMIT_SHA", raising=False)
+
+    grant = _jpm_backfill_grant()
+    for k, v in grant.items():
+        monkeypatch.setenv(k, v)
+
+    fixed_now = datetime(2026, 12, 1, 10, 5, tzinfo=timezone.utc)
+
+    class FixedClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return fixed_now.astimezone(tz) if tz else fixed_now.replace(tzinfo=None)
+
+    monkeypatch.setattr(continuous_authorization, "datetime", FixedClock)
+
+    # Run 1:
+    # - acc1 (008974): 200 OK (1 attempt)
+    # - acc2 (008051): 302 redirect -> 200 OK (2 attempts)
+    # - acc3 (008050): 503 -> retry 503 -> fallback 503 -> fallback retry 503 (4 attempts, fails)
+    # - acc4 (007727): 503 -> retry 503 -> fallback 503 -> fallback retry 503 (4 attempts, fails)
+    # Total Run 1 attempts = 1 + 2 + 4 + 4 = 11 attempts (1 attempt remaining out of 12!)
+    calls_run1: list[str] = []
+
+    def send_run1(_adapter, request, **_kwargs):
+        calls_run1.append(request.url)
+        resp = requests.Response()
+        resp.url = request.url
+        resp.request = request
+        if "000122520826008974" in request.url:
+            resp.status_code = 200
+            resp._content = _jpm_form4_xml("2026-11-13").encode("utf-8")
+        elif "000122520826008051" in request.url and "redirected" not in request.url:
+            resp.status_code = 302
+            resp.headers["Location"] = "https://www.sec.gov/Archives/edgar/data/19617/000122520826008051/redirected_doc4.xml"
+            resp._content = b""
+        elif "redirected_doc4.xml" in request.url:
+            resp.status_code = 200
+            resp._content = _jpm_form4_xml("2026-10-01").encode("utf-8")
+        else:
+            resp.status_code = 503
+            resp._content = b"unavailable"
+        return resp
+
+    monkeypatch.setattr(HTTPAdapter, "send", send_run1)
+    fast_limiter = SecRateLimiter(max_per_second=5.0)
+    monkeypatch.setattr(fast_limiter, "acquire", lambda: {
+        "limiter_admitted_monotonic": 1.0,
+        "limiter_admitted_utc": "2026-12-01T10:05:00+00:00",
+        "since_last_admission_monotonic_sec": 0.25,
+        "decision": "IMMEDIATE",
+        "waited_sec": 0.0,
+    })
+
+    w1 = worker.SmartMoneyIngestionWorker(dsn=disposable_db, containment_gate=Mock())
+    assert w1.validate_preflight() is True
+    assert w1.acquire_egress_authority(max_attempts=1) is True
+    try:
+        res1 = w1.run_historical_backfill(
+            rate_limiter=fast_limiter,
+            max_retries_per_accession=1,
+            fallback_urls={
+                "0001225208-26-008050": ["https://www.sec.gov/Archives/edgar/data/19617/000122520826008050/fallback.xml"],
+                "0001225208-26-007727": ["https://www.sec.gov/Archives/edgar/data/19617/000122520826007727/fallback.xml"],
+            },
+        )
+    finally:
+        w1.release_egress_authority()
+
+    assert res1["attempts_used_run"] == 11
+    assert res1["attempts_used_total"] == 11
+    assert res1["ingested_accessions"] == ["0001225208-26-008974", "0001225208-26-008051"]
+    assert len(res1["gaps"]) == 2
+
+    # Run 2 (worker restart with same grant_id):
+    # - acc1 & acc2 are deduplicated (0 HTTP calls)
+    # - Only 1 HTTP attempt remains out of 12: acc3 succeeds on 1st attempt, then acc4 is blocked at ceiling=12!
+    calls_run2: list[str] = []
+
+    def send_run2(_adapter, request, **_kwargs):
+        calls_run2.append(request.url)
+        resp = requests.Response()
+        resp.url = request.url
+        resp.request = request
+        resp.status_code = 200
+        resp._content = _jpm_form4_xml("2026-10-01").encode("utf-8")
+        return resp
+
+    monkeypatch.setattr(HTTPAdapter, "send", send_run2)
+    w2 = worker.SmartMoneyIngestionWorker(dsn=disposable_db, containment_gate=Mock())
+    assert w2.validate_preflight() is True
+    assert w2.acquire_egress_authority(max_attempts=1) is True
+    try:
+        res2 = w2.run_historical_backfill(rate_limiter=fast_limiter, max_retries_per_accession=0)
+    finally:
+        w2.release_egress_authority()
+
+    assert res2["skipped_duplicates"] == ["0001225208-26-008974", "0001225208-26-008051"]
+    assert res2["attempts_used_prior"] == 11
+    assert res2["attempts_used_run"] == 1
+    assert res2["attempts_used_total"] == 12
+    assert len(calls_run2) == 1
+    assert "000122520826008050" in calls_run2[0]
+    assert res2["ingested_accessions"] == ["0001225208-26-008050"]
+    assert len(res2["gaps"]) == 1
+    assert res2["gaps"][0]["accession_number"] == "0001225208-26-007727"
+    assert "BUDGET" in res2["gaps"][0]["reason"]
+
+
+def test_pg16_jpm_backfill_gap_preserves_watermark_and_rejects_bad_restore_receipts(
+    disposable_db, cohort_dsn, cohort_storage, monkeypatch
+):
+    _setup_cohort_db(cohort_dsn, monkeypatch)
+    storage_adapter, _, _, _ = cohort_storage
+    monkeypatch.setattr(freshness_authority, "get_backup_storage_adapter", lambda: storage_adapter)
+    monkeypatch.setattr(worker, "validate_storage_configuration", lambda: None)
+    monkeypatch.delenv("RAILWAY_GIT_COMMIT_SHA", raising=False)
+
+    grant = _jpm_backfill_grant()
+    for k, v in grant.items():
+        monkeypatch.setenv(k, v)
+
+    fixed_now = datetime(2026, 12, 1, 10, 5, tzinfo=timezone.utc)
+
+    class FixedClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return fixed_now.astimezone(tz) if tz else fixed_now.replace(tzinfo=None)
+
+    monkeypatch.setattr(continuous_authorization, "datetime", FixedClock)
+
+    # Restore receipt gate checks: missing -> stale -> tampered -> failed -> post-arming
+    w_bad = worker.SmartMoneyIngestionWorker(dsn=disposable_db, containment_gate=Mock())
+    with pytest.raises(RuntimeError, match="RESTORE_PREREQUISITE_MISSING"):
+        w_bad.validate_preflight()
+
+    _seed_backfill_restore_receipt(storage_adapter, verified_at="2026-11-30T20:00:00Z")
+    with pytest.raises(RuntimeError, match="RESTORE_PREREQUISITE_STALE"):
+        w_bad.validate_preflight()
+
+    for f in Path(storage_adapter.base_dir).glob("restore_receipt_*.json"):
+        f.unlink()
+    _seed_backfill_restore_receipt(storage_adapter, verified_at="2026-12-01T09:55:00Z", tamper=True)
+    with pytest.raises(RuntimeError, match="RESTORE_PREREQUISITE_TAMPERED"):
+        w_bad.validate_preflight()
+
+    for f in Path(storage_adapter.base_dir).glob("restore_receipt_*.json"):
+        f.unlink()
+    _seed_backfill_restore_receipt(storage_adapter, verified_at="2026-12-01T09:55:00Z", status="FAILED")
+    with pytest.raises(RuntimeError, match="RESTORE_PREREQUISITE_FAILED"):
+        w_bad.validate_preflight()
+
+    for f in Path(storage_adapter.base_dir).glob("restore_receipt_*.json"):
+        f.unlink()
+    _seed_backfill_restore_receipt(storage_adapter, verified_at="2026-12-01T10:02:00Z")
+    with pytest.raises(RuntimeError, match="RESTORE_PREREQUISITE_AFTER_ARMING"):
+        w_bad.validate_preflight()
+
+    # Replace with valid pre-arming receipt and seed an existing prior watermark
+    for f in Path(storage_adapter.base_dir).glob("restore_receipt_*.json"):
+        f.unlink()
+    _seed_backfill_restore_receipt(storage_adapter, verified_at="2026-12-01T09:55:00Z")
+
+    prior_wm = "2026-11-30T21:15:00+00:00"
+    with psycopg2.connect(cohort_dsn) as conn, conn.cursor() as cur:
+        cur.execute(
+            """INSERT INTO sm_reconciliation_receipts (
+                   receipt_id, interval_start, interval_end, certified_watermark,
+                   receipt_version, expected_count, accounted_count, missing_count,
+                   material_gap_count, coverage_status, failure_reasons,
+                   covered_ciks, covered_tickers, accession_inventory, source_hashes,
+                   reconciliation_hash, release_sha
+               ) VALUES (
+                   '50c5575f-55b8-4242-bf94-089942814144',
+                   '2026-11-30T21:15:00Z', '2026-11-30T21:30:09Z', %s,
+                   1, 0, 0, 0, 0, 'PARTIAL', '{}'::jsonb,
+                   '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, '{}'::jsonb,
+                   %s, %s
+               )""",
+            (prior_wm, "a" * 64, TEST_RELEASE_SHA),
+        )
+        conn.commit()
+
+    def send_partial_failures(_adapter, request, **_kwargs):
+        resp = requests.Response()
+        resp.url = request.url
+        resp.request = request
+        if "000122520826008974" in request.url:
+            resp.status_code = 500
+            resp._content = b"error"
+        elif "000122520826008051" in request.url:
+            resp.status_code = 200
+            resp._content = b"<invalidXml>not form4</invalidXml>"
+        elif "000122520826008050" in request.url:
+            resp.status_code = 200
+            resp._content = _jpm_form4_xml("2026-10-01").encode("utf-8")
+        else:
+            resp.status_code = 200
+            resp._content = _jpm_form4_xml("2026-09-10").encode("utf-8")
+        return resp
+
+    monkeypatch.setattr(HTTPAdapter, "send", send_partial_failures)
+    fast_limiter = SecRateLimiter(max_per_second=5.0)
+    monkeypatch.setattr(fast_limiter, "acquire", lambda: {
+        "limiter_admitted_monotonic": 1.0,
+        "limiter_admitted_utc": "2026-12-01T10:05:00+00:00",
+        "since_last_admission_monotonic_sec": 0.25,
+        "decision": "IMMEDIATE",
+        "waited_sec": 0.0,
+    })
+
+    w_ok = worker.SmartMoneyIngestionWorker(dsn=disposable_db, containment_gate=Mock())
+    assert w_ok.validate_preflight() is True
+    assert w_ok.acquire_egress_authority(max_attempts=1) is True
+    try:
+        res = w_ok.run_historical_backfill(rate_limiter=fast_limiter, max_retries_per_accession=0)
+    finally:
+        w_ok.release_egress_authority()
+
+    assert res["status"] == "PARTIAL_WITH_GAPS"
+    assert res["certified_watermark"] == prior_wm
+    assert [g["gap_type"] for g in res["gaps"]] == [
+        "HISTORICAL_BACKFILL_FETCH_FAILED",
+        "HISTORICAL_BACKFILL_PARSE_FAILED",
+    ]
+    with psycopg2.connect(cohort_dsn, cursor_factory=RealDictCursor) as conn, conn.cursor() as cur:
+        cur.execute("SELECT accession_number, gap_type, status FROM sm_source_gaps ORDER BY accession_number DESC")
+        gaps = cur.fetchall()
+        assert len(gaps) == 2
+        assert gaps[0]["accession_number"] == "0001225208-26-008974"
+        assert gaps[0]["gap_type"] == "HISTORICAL_BACKFILL_FETCH_FAILED"
+        assert gaps[0]["status"] == "OPEN"
+        assert gaps[1]["accession_number"] == "0001225208-26-008051"
+        assert gaps[1]["gap_type"] == "HISTORICAL_BACKFILL_PARSE_FAILED"
+        assert gaps[1]["status"] == "OPEN"

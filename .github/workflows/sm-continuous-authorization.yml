@@ -5,6 +5,7 @@ on:
     paths:
       - "analyst_dashboard/smart_money/continuous_authorization.py"
       - "analyst_dashboard/smart_money/continuous_pipeline.py"
+      - "analyst_dashboard/smart_money/historical_backfill.py"
       - "analyst_dashboard/smart_money/smart_money_scheduler.py"
       - "analyst_dashboard/smart_money/cohort_catalog.py"
       - "analyst_dashboard/smart_money/worker.py"
@@ -19,6 +20,7 @@ on:
       - "tests/test_smart_money_continuous_ingestion.py"
       - "tests/test_smart_money_cohort_pilot.py"
       - "tests/test_smart_money_cohort_pilot_reliability.py"
+      - "tests/test_smart_money_jpm_historical_backfill.py"
       - "tests/test_smart_money_two_issuer_trial.py"
       - ".github/workflows/sm-continuous-authorization.yml"
   workflow_dispatch:
@@ -54,6 +56,7 @@ jobs:
             tests/test_smart_money_cohort_pilot.py \
             tests/test_smart_money_cohort_pilot_reliability.py \
             tests/test_smart_money_historical_backfill.py \
+            tests/test_smart_money_jpm_historical_backfill.py \
             tests/test_smart_money_ten_issuer_pilot_runner.py \
             tests/test_smart_money_two_issuer_trial.py \
             -v -rA
