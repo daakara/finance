@@ -1,7 +1,7 @@
 {
-  "release_candidate_commit": "a48d0a43d9880a684ac0eb835187207fd17eb981",
+  "release_candidate_commit": "a8960b597a0312ec1a269bbda9cbb68f302c9b23",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 104,
+  "total_files": 107,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -836,6 +836,30 @@
       "originating_pr_number": 335,
       "originating_commit": "779ce71f3c51bcc16a3fd08e2a4f689c3d4a0036",
       "governing_requirement": "PR #335: Frontend test fixture update for integrated authority matrix (DEF-POL-CHK4-001)"
+    },
+    "frontend/lib/glossaryCatalog.ts": {
+      "operation": "M",
+      "sha256": "f5b3ed6386788a6eeda6bce7d89e65bff172cdc74b5ccb4d4efcb8fe10ce51a0",
+      "size_bytes": 21983,
+      "originating_pr_number": 338,
+      "originating_commit": "a8960b597a0312ec1a269bbda9cbb68f302c9b23",
+      "governing_requirement": "PR #338: Differentiate VCP glossary definition/formula and align Cornish-Fisher 30-return sufficiency floor copy"
+    },
+    "frontend/app/strategy/[type]/page.tsx": {
+      "operation": "M",
+      "sha256": "4d005af0af03a60be7bd39f7b3a622eb63583bbc89d3b9a6451274c0eefa4cbd",
+      "size_bytes": 14100,
+      "originating_pr_number": 338,
+      "originating_commit": "a8960b597a0312ec1a269bbda9cbb68f302c9b23",
+      "governing_requirement": "PR #338: Differentiate VCP strategy screener metadata/cross-link and align plain-language paused evaluation copy"
+    },
+    "frontend/scripts/verify-seo-phase1.mjs": {
+      "operation": "M",
+      "sha256": "ee3de54b5b6fee471f5cea90dd5f1ea4879991da4f8a5b9ea339702ccf7197dd",
+      "size_bytes": 18065,
+      "originating_pr_number": 338,
+      "originating_commit": "a8960b597a0312ec1a269bbda9cbb68f302c9b23",
+      "governing_requirement": "PR #338: Resolve outdated sitemap/stock assertions and cwd handling in Phase 1 SEO verification script"
     }
   },
   "qualification_framework_files": {
@@ -845,9 +869,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR list including PR #332, PR #333, and PR #335",
-      "sha256": "d40e1138535203e08441157aed8d91c72a92f86cd5e1c12b7f50158690fc9a45",
-      "size_bytes": 58276
+      "description": "Hardened diff integrity validation with approved PR list including PR #332, PR #333, PR #335, and PR #338",
+      "sha256": "2ce53715a5acfc08897f7b2d195e5b5e8aa9384b2664033dda084e4306bdd983",
+      "size_bytes": 58281
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher and Radar behavioral test suites (ccxt-dependent contract test run on hosted CI only)",
