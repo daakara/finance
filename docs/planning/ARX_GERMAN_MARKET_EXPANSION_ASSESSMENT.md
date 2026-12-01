@@ -466,29 +466,61 @@ All work is governed under existing ownership in **Issue #230** (*Radar discover
 
 ### 7.1 Verified scope and evidence
 
-GitHub metadata was read on 2026-12-01. PR #337 remains an open, mergeable draft at `59075def10b23d4412d01d82c51ae1bb35d21cc9`. Hosted release run [46513574519](https://github.com/daakara/finance/actions/runs/46513574519) completed successfully on **`f650269f02fa7f30725955de8e836da4807f0f66`**. The combined branch currently points to receipt commit `226e4f999cfb98ebb2d2e380eea14af8f8bfbc68`; that branch head is distinct from the tested execution SHA. Earlier full hashes sharing these abbreviated prefixes were inconsistent with current GitHub metadata; the full hashes above supersede those strings. This check confirms run metadata, not a fresh download and audit of every hosted receipt.
+GitHub metadata was read on 2026-12-01 and reconciled on `docs/german-market-expansion-assessment` at commit `a635431596b0038e2642cdb2a4160113641f365a` (preserving SEC closeout and paper-capture records). PR #337 remains an open, mergeable draft at `59075def10b23d4412d01d82c51ae1bb35d21cc9`. Hosted release run [46513574519](https://github.com/daakara/finance/actions/runs/46513574519) completed successfully on **`f650269f02fa7f30725955de8e836da4807f0f66`**. The combined branch currently points to receipt commit `226e4f999cfb98ebb2d2e380eea14af8f8bfbc68`; that branch head is distinct from the tested execution SHA. Earlier full hashes sharing these abbreviated prefixes were inconsistent with current GitHub metadata; the full hashes above supersede those strings. This check confirms run metadata, not a fresh download and audit of every hosted receipt.
 
 Production entries elsewhere in this assessment are historical deployment observations. They have not been refreshed during this documentation-only resumption. Integration must compare against the then-serving frontend and backend; ancestry and a previously successful run do not establish current deployment compatibility.
 
-### 7.2 Smallest practical next milestone
+### 7.2 Existing adapter & credential audit (2026-12-01)
 
-Resolve documentation conflicts while preserving the base branch's SEC closeout and paper-capture evidence. Keep the four-listing implementation unchanged. Prepare a provider-permissions decision for end-of-day research rather than buying a real-time feed or expanding the universe. A mergeable implementation and successful historical qualification do not by themselves authorize data acquisition or publication.
+- **Existing adapters:**
+  - `EODHDMarketFetcher` (`analyst_dashboard/data/eodhd_fetcher.py`): Implemented and dormant. Explicitly maps the four pilot listings (`GERMAN_PILOT_PROVIDER_SYMBOL_MAP`: `SAP.XETRA`, `VOW3.XETRA`, `EUNL.XETRA`, `EXSA.XETRA`) and resolves credentials via `resolve_eodhd_credential()` (`EODHD_API_KEY` > `EODHD_API_TOKEN`). Instantiated in `api/routes/analytics.py`, though historical daily-bar fetches still invoke `yf.Ticker(...)`.
+  - `yfinance` (`api/routes/analytics.py`): Active historical/analytics path for `.DE` in offline tests; blocked on public routes by `api/publication_guard.py`.
+  - `AlpacaMarketFetcher` (`analyst_dashboard/data/alpaca_fetcher.py`): US equities IEX feed only; no Xetra coverage.
+  - `OpenFIGI` (`analyst_dashboard/security_master/openfigi_adapter.py`): Reference identity/FIGI/ISIN/MIC resolution only; no OHLCV price history.
+- **Credential presence (no secrets printed):** Local environment inspection confirmed `EODHD_API_KEY`, `EODHD_API_TOKEN`, `ALPACA_API_KEY`, `ALPACA_SECRET_KEY`, `APCA_API_KEY_ID`, `APCA_API_SECRET_KEY`, `POLYGON_API_KEY`, `OPENFIGI_API_KEY`, `FRED_API_KEY`, `FINNHUB_API_KEY`, `TWELVE_DATA_API_KEY`, `ALPHA_VANTAGE_API_KEY`, `TIINGO_API_KEY`, and `DATABENTO_API_KEY` are all `UNSET`. Only `.env.example` is present in inspected worktrees.
 
-| Required use | Evidence needed before enabling | Current decision |
-| :--- | :--- | :--- |
-| Automated acquisition | Applicable account agreement permits API access to the four exact listings and requested history | UNRESOLVED; an API key alone is insufficient |
-| Retained daily history | Permitted storage, cache duration, backup and deletion obligations | UNRESOLVED |
-| Public charts | External display permission, audience restrictions, delay and attribution requirements | UNRESOLVED |
-| Derived indicators and risk results | Applicable permission for calculations and external display; any reconstructability restrictions | UNRESOLVED; removing raw quotes does not establish permission |
-| Downloadable data / downstream API | Express redistribution scope where applicable | EXCLUDED from the first delivery |
+### 7.3 Provider comparison & permissions matrix (EOD-only, 4 Xetra listings)
 
-Use the existing provider adapters first. EODHD is a candidate adapter, not an approved provider or evidence of an entitled account. Do not treat either a commercial tier name or an exchange symbol suffix as proof of the required permissions. Do not infer a research exception for Yahoo acquisition. Request a direct exchange agreement only if the selected provider's documented terms require one; there is no assumption that a direct Deutsche Börse contract is the only route.
+Three options were evaluated against current primary provider documentation on 2026-12-01:
 
-### 7.3 Quality gates and acceptance criteria
+1. **Option A — EODHD (`EODHDMarketFetcher`, existing adapter):**
+   - **Coverage & cost:** Covers all four Xetra listings (`SAP.XETRA`, `VOW3.XETRA`, `EUNL.XETRA`, `EXSA.XETRA`) with 30+ years EOD history. Self-serve *EOD Historical All-World* is **$19.99/mo** ($199.00/yr; $16.58/mo annual promo), 100,000 calls/day, 1,000 req/min (`https://eodhd.com/pricing`).
+   - **Licensing split:** Self-serve pricing packages are strictly **Non-Professional / Personal Use** (`Terms and Conditions`, modified 2026-09-04, `https://eodhd.com/financial-apis/terms-conditions`). Commercial or external/public display requires a separate **Commercial License** quote via `sales@eodhistoricaldata.com` and exchange reporting where applicable (`Commercial vs Personal license use`, modified 2024-04-24, `https://eodhd.com/financial-apis/commercial-vs-personal-license-use`).
+2. **Option B — Twelve Data (new adapter required):**
+   - **Coverage & cost:** Covers Xetra (`XETR:SAP`, `XETR:VOW3`, `XETR:EUNL`, `XETR:EXSA`). Commercial *Venture* plan starts at **$149/mo** (610 API credits/min; $124/mo annual) and includes *External display data access* (`https://twelvedata.com/pricing-business`).
+   - **Licensing caveats:** `Terms of Use` (Last updated 2026-11-28, `https://twelvedata.com/terms`) §2.2(c) permits non-reverse-engineerable derived data and §2.3(g) limits caching to documentation timeframes, while §3.1–3.3 make the customer solely responsible for third-party/exchange (Deutsche Börse) approvals, fees, and subscriber reporting. Requires building a new adapter.
+3. **Option C — Yahoo Finance / `yfinance` (existing active path):**
+   - **Licensing:** `Yahoo Terms of Service` (Last updated 2026-11-01, `https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html`) prohibits automated access/scraping without written permission and prohibits commercial reuse/display. Not viable for authorized or public delivery.
 
-1. **Documentation integration:** Merge the current docs base into this feature branch without overwriting newer SEC closeout or paper-capture records. Acceptance: PR #336 is mergeable, no conflict markers remain, and the final difference against its base is limited to German-market documentation. Run the existing backlog validator; describe its scope accurately because it validates canonical backlog JSON, not every narrative claim.
-2. **Provider decision:** Select one documented entitlement covering the four listings and intended end-of-day use. Acceptance: record the agreement/version, account entitlement, permitted acquisition/storage/display/derived uses, restrictions, and incremental cost. Missing evidence remains UNRESOLVED. Prepare questions for the owner if clarification is needed; do not contact vendors or purchase a plan in this task.
-3. **End-to-end qualification after permissions:** Only after acquisition is authorized, run a bounded four-listing check through actual acquisition, normalization, API response, and UI using the selected provider. Acceptance: exact listing identity and EUR currency; documented raw/adjusted-price and corporate-action semantics; exchange-aware finality; unavailable unsupported metrics; no executable orders. Use synthetic fixtures for any earlier UI review, without live provider requests or production access.
-4. **Integration and deployment:** Reconcile with current serving baselines and qualify changed code/build inputs before a separate production rollout. Acceptance: existing US listing behavior is preserved, the publication guard remains effective before acquisition/cache return while permissions are unresolved, and the offline override is never enabled in public production or previews. Reuse unchanged evidence; do not repeat full qualification solely for documentation changes.
+| Required use (4 listings, EOD) | EODHD Personal (*All-World*, $19.99/mo) | EODHD Commercial (Custom Quote) | Twelve Data Business (*Venture*, $149/mo+) | Yahoo / `yfinance` |
+| :--- | :---: | :---: | :---: | :---: |
+| **Automated EOD acquisition** | **`VERIFIED_PERMITTED`** *(if Non-Professional; currently no active key/account)* | **`UNRESOLVED`** *(requires written commercial quote)* | **`UNRESOLVED`** *(plan permits API; §3.1–3.3 Xetra clearance customer-borne)* | **`VERIFIED_RESTRICTED`** *(Yahoo TOS, 2026-11-01)* |
+| **Storage, caching & backups** | **`VERIFIED_PERMITTED`** *(private non-commercial only; EODHD T&C 2026-09-04)* | **`UNRESOLVED`** *(retention/backup/deletion terms require contract)* | **`UNRESOLVED`** *(§2.3(g) limits caching to doc timeframes)* | **`VERIFIED_RESTRICTED`** *(Yahoo TOS, 2026-11-01)* |
+| **Public historical charts** | **`VERIFIED_RESTRICTED`** *(EODHD T&C 2026-09-04 bans external display)* | **`UNRESOLVED`** *(requires commercial quote + Xetra display clearance)* | **`UNRESOLVED`** *(Venture allows external display, §3.1–3.3 Xetra rules apply)* | **`VERIFIED_RESTRICTED`** *(Yahoo TOS, 2026-11-01)* |
+| **Public derived indicators & risk** | **`VERIFIED_RESTRICTED`** *(external sharing/display banned; private use permitted)* | **`UNRESOLVED`** *(must confirm non-reconstructability & Xetra rules)* | **`UNRESOLVED`** *(§2.2(c) allows non-reverse-engineerable derived data; §3.1–3.3 apply)* | **`VERIFIED_RESTRICTED`** *(Yahoo TOS, 2026-11-01)* |
+| **Attribution, delay & cost** | 1 individual only; $19.99/mo ($199/yr) | **`UNRESOLVED`** *(custom quote, delay, attribution, Xetra reporting)* | $149/mo+ ($124/mo annual); attribution & Xetra terms per §2.2(e)/§3 | N/A (`PROHIBITED`) |
 
-**Current disposition:** DOCUMENTATION_RECONCILIATION_IN_PROGRESS; PROVIDER_PERMISSIONS_UNRESOLVED. No production deployment, vendor outreach, purchase, data acquisition, universe expansion, SEC grant change, scanner activation, or trading authorization is created by this plan.
+*Governing sources:* EODHD Terms and Conditions (modified 2026-09-04); EODHD Commercial vs Personal License Use (modified 2024-04-24); EODHD Pricing (`eodhd.com/pricing`); Twelve Data Terms of Use (updated 2026-11-28) & Business Pricing (`twelvedata.com/pricing-business`); Yahoo Terms of Service (updated 2026-11-01). Note: Deutsche Börse Market Data + Services delayed-data policy (`mds.deutsche-boerse.com`) waives fees for internal non-commercial use of 15-min delayed data, but commercial onward dissemination or fee-liable value-added services require a Market Data Dissemination Agreement (MDDA) unless cleared by the upstream vendor.
+
+### 7.4 Recommended provider, unresolved questions & smallest next action
+
+- **Recommended path:** **EODHD (`EODHDMarketFetcher`)**, EOD-only (`period=d`), bounded to `SAP.DE`, `VOW3.DE`, `EUNL.DE`, `EXSA.DE`, keeping `api/publication_guard.py` (`HTTP 403`) active on public routes until permissions are resolved. Reuses existing dormant adapter; no new provider/platform required.
+- **Owner decision gate:**
+  - *Path 1 (Private internal research only):* If used strictly by one Non-Professional individual for private research (no public web display), EODHD *EOD Historical All-World* ($19.99/mo) is `VERIFIED_PERMITTED`.
+  - *Path 2 (Public web charts & derived indicators on `arx.itadakimasucapital.com`):* Must request a written EODHD Commercial License quote (`sales@eodhistoricaldata.com`) before enabling public German routes.
+- **Exact unresolved questions for EODHD confirmation (do not contact or purchase yet):**
+  1. Does an EODHD Commercial License cover **public web display** of EOD-only (`1d` post-close) historical charts for `SAP.XETRA`, `VOW3.XETRA`, `EUNL.XETRA`, and `EXSA.XETRA` on a free/public research site, and what is the exact monthly/annual fee?
+  2. Does that commercial license include **Deutsche Börse / Xetra** EOD display and onward dissemination clearance, or are a separate Deutsche Börse MDDA, exchange fee, or user-inventory reporting required?
+  3. Are **publicly displayed derived indicators and risk metrics** (Cornish-Fisher VaR, ATR, moving averages, Stage classification) — without raw OHLCV downloads — permitted, and what non-reconstructability or attribution requirements apply?
+  4. What **server-side caching, database retention (SQLite/Postgres), and backup/deletion** obligations apply during and after subscription?
+  5. What **post-close delay** (relative to Xetra `17:35:30 CET` uncrossing) and **attribution text** are mandated for public EOD chart display?
+- **Smallest next implementation step (after owner selects Path 1 or obtains Path 2 written license & sets `EODHD_API_KEY`):** Wire `EODHDMarketFetcher.fetch_historical_candles()` as the authorized historical OHLCV source for German pilot symbols in `api/routes/analytics.py` (currently `eodhd_fetcher` is instantiated at line 51, while historical paths still call `yf.Ticker`), keeping `api/publication_guard.py` blocking public German routes until Path 2 commercial clearance and bounded 4-listing end-to-end checks pass.
+
+### 7.5 Quality gates and acceptance criteria
+
+1. **Documentation integration:** PR #336 preserves `a635431596b0038e2642cdb2a4160113641f365a` and SEC closeout / paper-capture records, with diff limited to German-market assessment Section 7.
+2. **Provider decision:** Account entitlement, agreement/version, permitted acquisition/storage/display/derived uses, restrictions, and incremental cost are recorded; missing commercial terms remain `UNRESOLVED`.
+3. **End-to-end qualification after permissions:** Only after acquisition is authorized, run a bounded four-listing check through actual acquisition, normalization, API response, and UI using the selected provider (`EODHD`). Reuse existing 390/34 qualification evidence for unchanged code.
+4. **Public-route guard:** `api/publication_guard.py` remains enforced (`HTTP 403`) on all public German acquisition/publication routes and `ARX_ENABLE_OFFLINE_GERMAN_RESEARCH` remains unset in public production/previews until commercial display permissions and E2E checks pass.
+
+**Current disposition:** PROVIDER_ASSESSMENT_UPDATED; PROVIDER_PERMISSIONS_UNRESOLVED. No production deployment, vendor outreach, purchase, data acquisition, universe expansion, SEC grant change, scanner activation, or trading authorization is created by this update.
