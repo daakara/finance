@@ -540,3 +540,276 @@ def test_pg16_jpm_backfill_gap_preserves_watermark_and_rejects_bad_restore_recei
         assert gaps[1]["accession_number"] == "0001225208-26-008051"
         assert gaps[1]["gap_type"] == "HISTORICAL_BACKFILL_PARSE_FAILED"
         assert gaps[1]["status"] == "OPEN"
+
+
+@pytest.mark.parametrize("denied_status", [401, 403])
+def test_pg16_jpm_backfill_sets_sec_headers_and_stops_on_terminal_access_denial(
+    denied_status, disposable_db, cohort_dsn, cohort_storage, monkeypatch
+):
+    """Verify User-Agent/Accept headers and terminal fail-closed stop on HTTP 401/403."""
+    _setup_cohort_db(cohort_dsn, monkeypatch)
+    _seed_backfill_restore_receipt(cohort_storage, Path(cohort_storage.storage_dir))
+
+    prior_wm = "2026-11-30T21:15:00+00:00"
+    with psycopg2.connect(cohort_dsn) as conn, conn.cursor() as cur:
+        cur.execute(
+            """INSERT INTO sm_reconciliation_receipts (
+                   receipt_id, interval_start, interval_end, certified_watermark,
+                   receipt_version, expected_count, accounted_count, missing_count,
+                   material_gap_count, coverage_status, failure_reasons,
+                   covered_ciks, covered_tickers, accession_inventory, source_hashes,
+                   reconciliation_hash, release_sha
+               ) VALUES (
+                   %s, %s, %s, %s, 1, 10, 10, 0, 0, 'PARTIAL', '{}'::jsonb,
+                   '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, '{}'::jsonb, %s, %s
+               )""",
+            ("50c5575f-55b8-4242-bf94-089942814144", prior_wm, prior_wm, prior_wm, "h" * 64, TEST_RELEASE_SHA),
+        )
+        conn.commit()
+
+    monkeypatch.setenv("ARX_BACKFILL_RESTORE_CUTOFF_UTC", "2026-12-01T10:00:00Z")
+    monkeypatch.setattr(worker, "validate_storage_configuration", lambda: None)
+    monkeypatch.delenv("RAILWAY_GIT_COMMIT_SHA", raising=False)
+
+    grant = _jpm_backfill_grant()
+    for k, v in grant.items():
+        monkeypatch.setenv(k, v)
+
+    fixed_now = datetime(2026, 12, 1, 10, 5, tzinfo=timezone.utc)
+
+    class FixedClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return fixed_now.astimezone(tz) if tz else fixed_now.replace(tzinfo=None)
+
+    monkeypatch.setattr(continuous_authorization, "datetime", FixedClock)
+
+    captured_requests: list[dict[str, str]] = []
+
+    def send_denied(_adapter, request, **_kwargs):
+        captured_requests.append({
+            "url": request.url,
+            "user_agent": str(request.headers.get("User-Agent", "")),
+            "accept": str(request.headers.get("Accept", "")),
+        })
+        resp = requests.Response()
+        resp.url = request.url
+        resp.request = request
+        resp.status_code = denied_status
+        resp.headers["Server"] = "AkamaiGHost"
+        resp.headers["Content-Type"] = "text/html"
+        resp.headers["X-Request-Id"] = "sec-req-abc-123"
+        resp.headers["Set-Cookie"] = "secret_session=should_not_leak"
+        resp._content = b"<html>RAW_SECRET_BODY_DO_NOT_LOG</html>"
+        return resp
+
+    monkeypatch.setattr(HTTPAdapter, "send", send_denied)
+    fast_limiter = SecRateLimiter(max_per_second=5.0)
+    monkeypatch.setattr(fast_limiter, "acquire", lambda: {
+        "limiter_admitted_monotonic": 1.0,
+        "limiter_admitted_utc": "2026-12-01T10:05:00+00:00",
+        "since_last_admission_monotonic_sec": 0.25,
+        "decision": "IMMEDIATE",
+        "waited_sec": 0.0,
+    })
+
+    w = worker.SmartMoneyIngestionWorker(dsn=disposable_db, containment_gate=Mock())
+    assert w.validate_preflight() is True
+    assert w.acquire_egress_authority(max_attempts=1) is True
+    try:
+        res = w.run_historical_backfill(
+            rate_limiter=fast_limiter,
+            max_retries_per_accession=1,
+            fallback_urls={
+                "0001225208-26-008974": ["https://www.sec.gov/Archives/edgar/data/19617/000122520826008974/fallback.xml"],
+            },
+        )
+    finally:
+        w.release_egress_authority()
+
+    # 1. Exactly 1 HTTP request sent (no retry, no fallback, no later accessions)
+    assert len(captured_requests) == 1
+    assert captured_requests[0]["user_agent"] == "ARX Terminal Research (ops@arxterminal.com)"
+    assert captured_requests[0]["accept"] == "application/json, application/xml, text/plain"
+
+    # 2. Durable attempt accounting == 1
+    assert res["attempts_used_run"] == 1
+    assert res["attempts_used_total"] == 1
+    assert res["status"] == "PARTIAL_WITH_GAPS"
+    assert res["certified_watermark"] == prior_wm
+    assert res["ingested_accessions"] == []
+
+    # 3. Gaps distinguish denied filing from unattempted filings
+    assert len(res["gaps"]) == 4
+    assert res["gaps"][0]["accession_number"] == "0001225208-26-008974"
+    assert res["gaps"][0]["gap_type"] == "HISTORICAL_BACKFILL_FETCH_FAILED"
+    assert res["gaps"][0]["reason"] == f"HTTP_{denied_status}"
+    assert res["gaps"][0]["attempted"] is True
+    assert res["gaps"][0]["diagnostic_metadata"] == {
+        "status_code": denied_status,
+        "request_id": "sec-req-abc-123",
+        "request_id_header": "x-request-id",
+        "server": "AkamaiGHost",
+        "content_type": "text/html",
+    }
+    for unattempted_gap, expected_acc in zip(res["gaps"][1:], HISTORICAL_BACKFILL_JPM_ACCESSIONS[1:]):
+        assert unattempted_gap["accession_number"] == expected_acc
+        assert unattempted_gap["gap_type"] == "HISTORICAL_BACKFILL_UNATTEMPTED_AFTER_ACCESS_DENIAL"
+        assert unattempted_gap["reason"] == f"ABORTED_AFTER_HTTP_{denied_status}"
+        assert unattempted_gap["attempted"] is False
+
+    # 4. DB state: 1 attempt event, 4 OPEN gaps, PARTIAL receipt, unchanged watermark, no leaked secrets/bodies
+    with psycopg2.connect(cohort_dsn, cursor_factory=RealDictCursor) as conn, conn.cursor() as cur:
+        cur.execute("SELECT COUNT(*) AS n FROM sm_audit_events WHERE event_type = 'SEC_HISTORICAL_BACKFILL_ATTEMPT'")
+        assert cur.fetchone()["n"] == 1
+        cur.execute("SELECT COUNT(*) AS n FROM sm_audit_events WHERE event_type = 'SEC_OUTBOUND_TIMING'")
+        assert cur.fetchone()["n"] == 1
+        cur.execute("SELECT accession_number, gap_type, description, status FROM sm_source_gaps")
+        db_gaps = {row["accession_number"]: row for row in cur.fetchall()}
+        assert len(db_gaps) == 4
+        assert db_gaps["0001225208-26-008974"]["gap_type"] == "HISTORICAL_BACKFILL_FETCH_FAILED"
+        assert "sec-req-abc-123" in db_gaps["0001225208-26-008974"]["description"]
+        for acc in HISTORICAL_BACKFILL_JPM_ACCESSIONS[1:]:
+            assert db_gaps[acc]["gap_type"] == "HISTORICAL_BACKFILL_UNATTEMPTED_AFTER_ACCESS_DENIAL"
+            assert db_gaps[acc]["status"] == "OPEN"
+        cur.execute(
+            "SELECT coverage_status, certified_watermark, failure_reasons FROM sm_reconciliation_receipts WHERE receipt_id = %s",
+            (res["receipt_id"],),
+        )
+        receipt = cur.fetchone()
+        assert receipt["coverage_status"] == "PARTIAL"
+        assert receipt["certified_watermark"].astimezone(timezone.utc).isoformat() == prior_wm
+        serialized = json.dumps(dict(receipt), default=str) + json.dumps(list(db_gaps.values()), default=str)
+        assert "RAW_SECRET_BODY_DO_NOT_LOG" not in serialized
+        assert "should_not_leak" not in serialized
+        assert "ARX Terminal Research" not in serialized
+
+
+@pytest.mark.parametrize("denied_status", [401, 403])
+def test_offline_jpm_backfill_headers_and_terminal_access_denial(denied_status, tmp_path, monkeypatch):
+    """Pure offline fixture test (no PG required) for headers, 1-request stop, gaps, and watermark."""
+    from analyst_dashboard.smart_money.historical_backfill import execute_jpm_historical_backfill
+
+    monkeypatch.delenv("RAILWAY_GIT_COMMIT_SHA", raising=False)
+    for k, v in _jpm_backfill_grant().items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.setenv("ARX_BACKFILL_RESTORE_CUTOFF_UTC", "2026-12-01T10:00:00Z")
+
+    fixed_now = datetime(2026, 12, 1, 10, 5, tzinfo=timezone.utc)
+
+    class FixedClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return fixed_now.astimezone(tz) if tz else fixed_now.replace(tzinfo=None)
+
+    monkeypatch.setattr(continuous_authorization, "datetime", FixedClock)
+
+    from analyst_dashboard.smart_money import historical_backfill as hb_mod
+
+    monkeypatch.setattr(hb_mod, "verify_cohort_backup_destination", lambda *_a, **_kw: None)
+    monkeypatch.setattr(hb_mod, "verify_cohort_database", lambda *_a, **_kw: None)
+    monkeypatch.setattr(hb_mod, "verify_cohort_restore_prerequisite", lambda *_a, **_kw: None)
+
+    class _DummyConnCtx:
+        def __enter__(self):
+            return object()
+
+        def __exit__(self, *_a):
+            return False
+
+    monkeypatch.setattr(hb_mod, "get_connection", lambda **_kw: _DummyConnCtx())
+
+    prior_wm = datetime(2026, 11, 30, 21, 15, tzinfo=timezone.utc)
+    attempts: list[dict] = []
+    timing_events: list[dict] = []
+    saved_gaps: list[dict] = []
+    saved_receipts: list[dict] = []
+
+    class _FakeRepo:
+        def count_backfill_attempts(self, _grant_id):
+            return 0
+
+        def get_backfill_completed_accessions(self, *_a):
+            return set()
+
+        def save_outbound_timing_event(self, _grant_id, payload):
+            timing_events.append(payload)
+            return "evt-timing"
+
+        def save_backfill_attempt(self, _grant_id, payload):
+            attempts.append(payload)
+            return "evt-attempt"
+
+        def get_latest_watermark(self):
+            return prior_wm
+
+        def save_source_gap(self, **kwargs):
+            saved_gaps.append(kwargs)
+            return f"gap-{len(saved_gaps)}"
+
+        def save_reconciliation_receipt(self, receipt_meta):
+            saved_receipts.append(receipt_meta)
+
+    captured_headers: list[dict[str, str]] = []
+
+    def send_denied(_adapter, request, **_kwargs):
+        captured_headers.append({
+            "user_agent": str(request.headers.get("User-Agent", "")),
+            "accept": str(request.headers.get("Accept", "")),
+        })
+        resp = requests.Response()
+        resp.url = request.url
+        resp.request = request
+        resp.status_code = denied_status
+        resp.headers["X-Request-Id"] = "req-offline-999"
+        resp.headers["Set-Cookie"] = "session=secret_cookie"
+        resp._content = b"BODY_SHOULD_NOT_BE_LOGGED"
+        return resp
+
+    monkeypatch.setattr(HTTPAdapter, "send", send_denied)
+    fast_limiter = SecRateLimiter(max_per_second=5.0)
+    monkeypatch.setattr(fast_limiter, "acquire", lambda: {
+        "limiter_admitted_monotonic": 1.0,
+        "limiter_admitted_utc": "2026-12-01T10:05:00+00:00",
+        "since_last_admission_monotonic_sec": 0.25,
+        "decision": "IMMEDIATE",
+        "waited_sec": 0.0,
+    })
+
+    gate = Mock()
+    gate.check_ingestion_eligibility.return_value = True
+
+    res = execute_jpm_historical_backfill(
+        dsn="postgresql://unused",
+        owner_conn=None,
+        storage_adapter=Mock(),
+        containment_gate=gate,
+        repository=_FakeRepo(),
+        rate_limiter=fast_limiter,
+        max_retries_per_accession=1,
+        fallback_urls={
+            "0001225208-26-008974": ["https://www.sec.gov/Archives/edgar/data/19617/000122520826008974/fallback.xml"],
+        },
+        allow_test_mode=True,
+    )
+
+    assert len(captured_headers) == 1
+    assert captured_headers[0]["user_agent"] == "ARX Terminal Research (ops@arxterminal.com)"
+    assert captured_headers[0]["accept"] == "application/json, application/xml, text/plain"
+    assert len(attempts) == 1
+    assert len(timing_events) == 1
+    assert res["attempts_used_run"] == 1
+    assert res["certified_watermark"] == prior_wm.isoformat()
+    assert len(saved_gaps) == 4
+    assert saved_gaps[0]["gap_type"] == "HISTORICAL_BACKFILL_FETCH_FAILED"
+    assert [g["gap_type"] for g in saved_gaps[1:]] == [
+        "HISTORICAL_BACKFILL_UNATTEMPTED_AFTER_ACCESS_DENIAL"
+    ] * 3
+    assert len(saved_receipts) == 1
+    assert saved_receipts[0]["coverage_status"] == "PARTIAL"
+    serialized = json.dumps(saved_receipts[0], default=str) + json.dumps(saved_gaps, default=str)
+    assert "BODY_SHOULD_NOT_BE_LOGGED" not in serialized
+    assert "secret_cookie" not in serialized
+    assert "ARX Terminal Research" not in serialized
+
+

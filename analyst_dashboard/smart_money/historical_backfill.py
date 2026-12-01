@@ -13,7 +13,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import requests
 
-from analyst_dashboard.data.sec_edgar_fetcher import SecRateLimiter
+from analyst_dashboard.data.sec_edgar_fetcher import SecRateLimiter, get_sec_user_agent
 from analyst_dashboard.smart_money.cohort_catalog import evidence_sha256
 from analyst_dashboard.smart_money.continuous_authorization import (
     HISTORICAL_BACKFILL_MAX_ATTEMPTS,
@@ -56,6 +56,32 @@ JPM_BACKFILL_ACCESSIONS: Tuple[str, ...] = (
 )
 HISTORICAL_BACKFILL_PROVENANCE = "HISTORICAL_BACKFILL"
 HISTORICAL_BACKFILL_DEFAULT_WATERMARK = datetime(2026, 9, 1, 0, 0, 0, tzinfo=timezone.utc)
+_ACCESS_DENIAL_STATUS_CODES = frozenset({401, 403})
+_ALLOWLISTED_REQUEST_ID_HEADERS: Tuple[str, ...] = (
+    "x-request-id",
+    "x-amzn-requestid",
+    "cf-ray",
+    "x-akamai-request-id",
+    "akamai-grn",
+)
+
+
+def _extract_allowlisted_response_metadata(resp: requests.Response) -> Dict[str, Any]:
+    """Extract only approved, non-sensitive response metadata (never request headers, cookies, credentials, or raw body)."""
+    raw_headers = getattr(resp, "headers", None) or {}
+    lower_headers = {str(k).lower(): str(v).strip() for k, v in raw_headers.items() if v is not None}
+    meta: Dict[str, Any] = {"status_code": int(resp.status_code)}
+    for hdr in _ALLOWLISTED_REQUEST_ID_HEADERS:
+        val = lower_headers.get(hdr)
+        if val:
+            meta["request_id"] = val[:128]
+            meta["request_id_header"] = hdr
+            break
+    for hdr, key in (("server", "server"), ("content-type", "content_type"), ("retry-after", "retry_after")):
+        val = lower_headers.get(hdr)
+        if val:
+            meta[key] = val[:128]
+    return meta
 
 
 def load_verified_jpm_manifest(
@@ -157,6 +183,10 @@ def execute_jpm_historical_backfill(
     grant_id = os.environ.get("ARX_CONTINUOUS_AUTH_ID", "")
     release_sha = resolve_release_identity()
 
+    ua = get_sec_user_agent()
+    if not ua:
+        raise RuntimeError("SEC_USER_AGENT_INVALID")
+
     limiter = rate_limiter or SecRateLimiter(max_per_second=5.0)
     if hasattr(limiter, "max_per_second") and float(limiter.max_per_second) > 5.0:
         limiter = SecRateLimiter(max_per_second=5.0)
@@ -203,17 +233,47 @@ def execute_jpm_historical_backfill(
         "release": release_sha,
         "allowlist_sha256": JPM_BACKFILL_ALLOWLIST_SHA256,
     })
+    session.headers.update({
+        "User-Agent": ua,
+        "Accept": "application/json, application/xml, text/plain",
+    })
 
     prior_watermark = repo.get_latest_watermark() or HISTORICAL_BACKFILL_DEFAULT_WATERMARK
     ingested_accessions: List[str] = []
     skipped_duplicates: List[str] = []
     gaps: List[Dict[str, Any]] = []
     max_accepted_dt: Optional[datetime] = None
+    access_denied_status: Optional[int] = None
+    access_denied_accession: Optional[str] = None
     cycle_id = f"sm-backfill-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{uuid.uuid4().hex[:8]}"
 
     for accession in allowlist:
         if accession in completed_before:
             skipped_duplicates.append(accession)
+            continue
+
+        if access_denied_status is not None:
+            gap_type = "HISTORICAL_BACKFILL_UNATTEMPTED_AFTER_ACCESS_DENIAL"
+            reason = f"ABORTED_AFTER_HTTP_{access_denied_status}"
+            gap_desc = (
+                f"Historical backfill unattempted for JPM {accession}: "
+                f"aborted after HTTP_{access_denied_status} on {access_denied_accession}"
+            )
+            gap_id = repo.save_source_gap(
+                accession_number=accession,
+                issuer_cik=JPM_BACKFILL_CIK,
+                universe_build_id=JPM_BACKFILL_UNIVERSE_ID,
+                gap_type=gap_type,
+                description=gap_desc,
+            )
+            gaps.append({
+                "gap_id": gap_id,
+                "accession_number": accession,
+                "gap_type": gap_type,
+                "reason": reason,
+                "attempted": False,
+                "aborted_by_accession": access_denied_accession,
+            })
             continue
 
         target = manifest_targets.get(accession)
@@ -226,6 +286,7 @@ def execute_jpm_historical_backfill(
 
         fetched_resp: Optional[requests.Response] = None
         last_err: Optional[str] = None
+        last_diag_meta: Optional[Dict[str, Any]] = None
         for url_idx, url in enumerate(candidate_urls):
             attempts_for_url = 1 + max(0, int(max_retries_per_accession))
             for retry_idx in range(attempts_for_url):
@@ -238,17 +299,25 @@ def execute_jpm_historical_backfill(
                         fetched_resp = resp
                         break
                     last_err = f"HTTP_{resp.status_code}"
+                    last_diag_meta = _extract_allowlisted_response_metadata(resp)
+                    if resp.status_code in _ACCESS_DENIAL_STATUS_CODES:
+                        access_denied_status = int(resp.status_code)
+                        access_denied_accession = accession
+                        break
                 except Exception as exc:
                     last_err = str(exc)
                     if "CONTINUOUS_AUTH_" in last_err or "EMERGENCY_STOP" in last_err or "CYCLE_BUDGET_EXCEEDED" in last_err:
                         break
-            if fetched_resp is not None:
+            if fetched_resp is not None or access_denied_status is not None:
                 break
             if last_err and ("CONTINUOUS_AUTH_" in last_err or "EMERGENCY_STOP" in last_err or "BACKFILL_ATTEMPT_BUDGET_EXHAUSTED" in last_err):
                 break
 
         if fetched_resp is None:
-            gap_desc = f"Historical backfill fetch failed for JPM {accession}: {last_err or 'UNKNOWN'}"
+            diag_suffix = ""
+            if last_diag_meta and last_diag_meta.get("request_id"):
+                diag_suffix = f" (request_id={last_diag_meta['request_id']})"
+            gap_desc = f"Historical backfill fetch failed for JPM {accession}: {last_err or 'UNKNOWN'}{diag_suffix}"
             gap_id = repo.save_source_gap(
                 accession_number=accession,
                 issuer_cik=JPM_BACKFILL_CIK,
@@ -256,12 +325,16 @@ def execute_jpm_historical_backfill(
                 gap_type="HISTORICAL_BACKFILL_FETCH_FAILED",
                 description=gap_desc,
             )
-            gaps.append({
+            gap_entry: Dict[str, Any] = {
                 "gap_id": gap_id,
                 "accession_number": accession,
                 "gap_type": "HISTORICAL_BACKFILL_FETCH_FAILED",
                 "reason": last_err or "UNKNOWN",
-            })
+                "attempted": True,
+            }
+            if last_diag_meta is not None:
+                gap_entry["diagnostic_metadata"] = last_diag_meta
+            gaps.append(gap_entry)
             continue
 
         xml = fetched_resp.text
