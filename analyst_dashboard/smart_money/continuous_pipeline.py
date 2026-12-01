@@ -335,12 +335,16 @@ class ContinuousOutboundSession(requests.Session):
         self.current_trial_id: Optional[str] = None
         self.current_grant_ref: Optional[str] = None
         self.telemetry_failures: List[str] = []
-        is_trial = (
-            os.environ.get("ARX_CONTINUOUS_AUTH_SCOPE") == "RECURRING_2_ISSUER_FORM4_TRIAL"
+        scope = os.environ.get("ARX_CONTINUOUS_AUTH_SCOPE", "")
+        is_backfill = scope == SCOPE_HISTORICAL_BACKFILL
+        is_trial = (not is_backfill) and (
+            scope == "RECURRING_2_ISSUER_FORM4_TRIAL"
             or (self.issuers is not None and len(self.issuers) <= 2)
         )
-        self.hard_max_total_ceiling = 8 if is_trial else 40
-        self.hard_max_issuer_ceiling = 4
+        self.hard_max_total_ceiling = (
+            HISTORICAL_BACKFILL_MAX_ATTEMPTS if is_backfill else (8 if is_trial else 40)
+        )
+        self.hard_max_issuer_ceiling = HISTORICAL_BACKFILL_MAX_ATTEMPTS if is_backfill else 4
         self.max_total_requests = min(max_total_requests, self.hard_max_total_ceiling)
         self.max_per_issuer_requests = min(max_per_issuer_requests, self.hard_max_issuer_ceiling)
         self.allow_test_mode = allow_test_mode

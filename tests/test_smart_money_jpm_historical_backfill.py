@@ -440,6 +440,9 @@ def test_pg16_jpm_backfill_gap_preserves_watermark_and_rejects_bad_restore_recei
     monkeypatch.setattr(continuous_authorization, "datetime", FixedClock)
 
     # Restore receipt gate checks: missing -> stale -> tampered -> failed -> post-arming
+    for pattern in ("restore_receipt_*.json", "manifest_*.json", "smart_money_*.dump"):
+        for f in Path(storage_adapter.base_directory).glob(pattern):
+            f.unlink()
     w_bad = worker.SmartMoneyIngestionWorker(dsn=disposable_db, containment_gate=Mock())
     with pytest.raises(RuntimeError, match="RESTORE_PREREQUISITE_MISSING"):
         w_bad.validate_preflight()
