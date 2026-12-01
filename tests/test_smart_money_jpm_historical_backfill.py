@@ -467,24 +467,26 @@ def test_pg16_jpm_backfill_gap_preserves_watermark_and_rejects_bad_restore_recei
     _seed_backfill_restore_receipt(storage_adapter, storage_dir, verified_at="2026-12-01T09:55:00Z")
 
     prior_wm = "2026-11-30T21:15:00+00:00"
-    with psycopg2.connect(cohort_dsn) as conn, conn.cursor() as cur:
-        cur.execute(
-            """INSERT INTO sm_reconciliation_receipts (
-                   receipt_id, interval_start, interval_end, certified_watermark,
-                   receipt_version, expected_count, accounted_count, missing_count,
-                   material_gap_count, coverage_status, failure_reasons,
-                   covered_ciks, covered_tickers, accession_inventory, source_hashes,
-                   reconciliation_hash, release_sha
-               ) VALUES (
-                   '50c5575f-55b8-4242-bf94-089942814144',
-                   '2026-11-30T21:15:00Z', '2026-11-30T21:30:09Z', %s,
-                   1, 0, 0, 0, 0, 'PARTIAL', '{}'::jsonb,
-                   '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, '{}'::jsonb,
-                   %s, %s
-               )""",
-            (prior_wm, "a" * 64, TEST_RELEASE_SHA),
-        )
-        conn.commit()
+    from analyst_dashboard.smart_money.storage.postgres_repository import PostgresSmartMoneyRepository
+    PostgresSmartMoneyRepository(dsn=cohort_dsn).save_reconciliation_receipt({
+        "receipt_id": "50c5575f-55b8-4242-bf94-089942814144",
+        "interval_start": "2026-11-30T21:15:00+00:00",
+        "interval_end": "2026-11-30T21:30:09+00:00",
+        "certified_watermark": prior_wm,
+        "receipt_version": 1,
+        "expected_count": 0,
+        "accounted_count": 0,
+        "missing_count": 0,
+        "material_gap_count": 0,
+        "coverage_status": "PARTIAL",
+        "failure_reasons": {},
+        "covered_ciks": [],
+        "covered_tickers": [],
+        "accession_inventory": [],
+        "source_hashes": {},
+        "reconciliation_hash": "a" * 64,
+        "release_sha": TEST_RELEASE_SHA,
+    })
 
     def send_partial_failures(_adapter, request, **_kwargs):
         resp = requests.Response()

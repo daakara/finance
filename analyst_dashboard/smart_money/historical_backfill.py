@@ -194,6 +194,7 @@ def execute_jpm_historical_backfill(
         cohort_send_guard=_guard_send,
         telemetry_sink=_record_telemetry,
     )
+    session.current_issuer = JPM_BACKFILL_TICKER
     session.current_trial_id = grant_id
     session.current_slot_id = HISTORICAL_BACKFILL_PROVENANCE
     session.current_grant_ref = evidence_sha256({
@@ -232,7 +233,7 @@ def execute_jpm_historical_backfill(
                     last_err = "BACKFILL_ATTEMPT_BUDGET_EXHAUSTED"
                     break
                 try:
-                    resp = session.get(url, issuer_ticker=JPM_BACKFILL_TICKER, timeout=15)
+                    resp = session.get(url, timeout=15)
                     if resp.status_code == 200 and resp.text:
                         fetched_resp = resp
                         break
