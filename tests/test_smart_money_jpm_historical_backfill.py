@@ -94,7 +94,20 @@ def _setup_cohort_db(cohort_dsn_url: str, monkeypatch) -> None:
     monkeypatch.setenv("SMART_MONEY_COHORT_PILOT_DATABASE_URL", cohort_dsn_url)
 
 
-def _seed_backfill_restore_receipt(storage_adapter, *, verified_at: str = "2026-12-01T09:55:00Z", status: str = "VERIFIED_RECOVERABLE", tamper: bool = False) -> None:
+def _clear_storage_artifacts(storage_dir: Path) -> None:
+    for item in storage_dir.glob("*.json"):
+        item.unlink()
+
+
+def _seed_backfill_restore_receipt(
+    storage_adapter,
+    storage_dir: Path,
+    *,
+    verified_at: str = "2026-12-01T09:55:00Z",
+    status: str = "VERIFIED_RECOVERABLE",
+    tamper: bool = False,
+) -> None:
+    _clear_storage_artifacts(storage_dir)
     backup_id = "sm-backup-20261201T095000Z-jpmbackfill"
     dump_sha = hashlib.sha256(b"PGDMP_JPM_BACKFILL").hexdigest()
     manifest = {
@@ -104,8 +117,7 @@ def _seed_backfill_restore_receipt(storage_adapter, *, verified_at: str = "2026-
         "completed_at": "2026-12-01T09:50:00Z",
         "upload_verified": True,
     }
-    tmp_dir = Path(storage_adapter.base_dir)
-    manifest_path = tmp_dir / f"manifest_{backup_id}.json"
+    manifest_path = storage_dir / f"manifest_{backup_id}.json"
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     _persist_restore_receipt(storage_adapter, backup_id, {
         "backup_id": backup_id,
@@ -116,7 +128,7 @@ def _seed_backfill_restore_receipt(storage_adapter, *, verified_at: str = "2026-
         "verified_at": verified_at,
     })
     if tamper:
-        receipt_path = tmp_dir / f"restore_receipt_{backup_id}.json"
+        receipt_path = storage_dir / f"restore_receipt_{backup_id}.json"
         data = json.loads(receipt_path.read_text(encoding="utf-8"))
         data["dump_sha256"] = "0" * 64
         receipt_path.write_text(json.dumps(data), encoding="utf-8")
@@ -207,8 +219,8 @@ def test_pg16_jpm_backfill_confined_with_provenance_and_rate_limit(
     disposable_db, cohort_dsn, cohort_storage, monkeypatch
 ):
     _setup_cohort_db(cohort_dsn, monkeypatch)
-    storage_adapter, _, _, _ = cohort_storage
-    _seed_backfill_restore_receipt(storage_adapter, verified_at="2026-12-01T09:55:00Z")
+    storage_adapter, _, _, storage_dir = cohort_storage
+    _seed_backfill_restore_receipt(storage_adapter, storage_dir, verified_at="2026-12-01T09:55:00Z")
     monkeypatch.setattr(freshness_authority, "get_backup_storage_adapter", lambda: storage_adapter)
     monkeypatch.setattr(worker, "validate_storage_configuration", lambda: None)
     monkeypatch.delenv("RAILWAY_GIT_COMMIT_SHA", raising=False)
@@ -292,8 +304,8 @@ def test_pg16_jpm_backfill_deduplicates_and_carries_12_attempt_budget_across_res
     disposable_db, cohort_dsn, cohort_storage, monkeypatch
 ):
     _setup_cohort_db(cohort_dsn, monkeypatch)
-    storage_adapter, _, _, _ = cohort_storage
-    _seed_backfill_restore_receipt(storage_adapter, verified_at="2026-12-01T09:55:00Z")
+    storage_adapter, _, _, storage_dir = cohort_storage
+    _seed_backfill_restore_receipt(storage_adapter, storage_dir, verified_at="2026-12-01T09:55:00Z")
     monkeypatch.setattr(freshness_authority, "get_backup_storage_adapter", lambda: storage_adapter)
     monkeypatch.setattr(worker, "validate_storage_configuration", lambda: None)
     monkeypatch.delenv("RAILWAY_GIT_COMMIT_SHA", raising=False)
@@ -408,7 +420,8 @@ def test_pg16_jpm_backfill_gap_preserves_watermark_and_rejects_bad_restore_recei
     disposable_db, cohort_dsn, cohort_storage, monkeypatch
 ):
     _setup_cohort_db(cohort_dsn, monkeypatch)
-    storage_adapter, _, _, _ = cohort_storage
+    storage_adapter, _, _, storage_dir = cohort_storage
+    _clear_storage_artifacts(storage_dir)
     monkeypatch.setattr(freshness_authority, "get_backup_storage_adapter", lambda: storage_adapter)
     monkeypatch.setattr(worker, "validate_storage_configuration", lambda: None)
     monkeypatch.delenv("RAILWAY_GIT_COMMIT_SHA", raising=False)
@@ -431,32 +444,24 @@ def test_pg16_jpm_backfill_gap_preserves_watermark_and_rejects_bad_restore_recei
     with pytest.raises(RuntimeError, match="RESTORE_PREREQUISITE_MISSING"):
         w_bad.validate_preflight()
 
-    _seed_backfill_restore_receipt(storage_adapter, verified_at="2026-11-30T20:00:00Z")
+    _seed_backfill_restore_receipt(storage_adapter, storage_dir, verified_at="2026-11-30T20:00:00Z")
     with pytest.raises(RuntimeError, match="RESTORE_PREREQUISITE_STALE"):
         w_bad.validate_preflight()
 
-    for f in Path(storage_adapter.base_dir).glob("restore_receipt_*.json"):
-        f.unlink()
-    _seed_backfill_restore_receipt(storage_adapter, verified_at="2026-12-01T09:55:00Z", tamper=True)
+    _seed_backfill_restore_receipt(storage_adapter, storage_dir, verified_at="2026-12-01T09:55:00Z", tamper=True)
     with pytest.raises(RuntimeError, match="RESTORE_PREREQUISITE_TAMPERED"):
         w_bad.validate_preflight()
 
-    for f in Path(storage_adapter.base_dir).glob("restore_receipt_*.json"):
-        f.unlink()
-    _seed_backfill_restore_receipt(storage_adapter, verified_at="2026-12-01T09:55:00Z", status="FAILED")
+    _seed_backfill_restore_receipt(storage_adapter, storage_dir, verified_at="2026-12-01T09:55:00Z", status="FAILED")
     with pytest.raises(RuntimeError, match="RESTORE_PREREQUISITE_FAILED"):
         w_bad.validate_preflight()
 
-    for f in Path(storage_adapter.base_dir).glob("restore_receipt_*.json"):
-        f.unlink()
-    _seed_backfill_restore_receipt(storage_adapter, verified_at="2026-12-01T10:02:00Z")
+    _seed_backfill_restore_receipt(storage_adapter, storage_dir, verified_at="2026-12-01T10:02:00Z")
     with pytest.raises(RuntimeError, match="RESTORE_PREREQUISITE_AFTER_ARMING"):
         w_bad.validate_preflight()
 
     # Replace with valid pre-arming receipt and seed an existing prior watermark
-    for f in Path(storage_adapter.base_dir).glob("restore_receipt_*.json"):
-        f.unlink()
-    _seed_backfill_restore_receipt(storage_adapter, verified_at="2026-12-01T09:55:00Z")
+    _seed_backfill_restore_receipt(storage_adapter, storage_dir, verified_at="2026-12-01T09:55:00Z")
 
     prior_wm = "2026-11-30T21:15:00+00:00"
     with psycopg2.connect(cohort_dsn) as conn, conn.cursor() as cur:

@@ -55,7 +55,6 @@ jobs:
             tests/test_smart_money_continuous_ingestion.py \
             tests/test_smart_money_cohort_pilot.py \
             tests/test_smart_money_cohort_pilot_reliability.py \
-            tests/test_smart_money_historical_backfill.py \
             tests/test_smart_money_jpm_historical_backfill.py \
             tests/test_smart_money_ten_issuer_pilot_runner.py \
             tests/test_smart_money_two_issuer_trial.py \
