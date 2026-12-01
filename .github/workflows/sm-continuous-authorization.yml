@@ -71,17 +71,21 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt pytest httpx pyyaml jsonschema pgserver psycopg2-binary
-      - name: Run Hosted PostgreSQL 16 Integration Gate
-        env:
-          PYTHONPATH: "."
-          ARX_REQUIRE_LOCAL_POSTGRES_TESTS: "true"
-        run: python scripts/run_postgres_integration_gate.py
-      - name: Run Worker Lifecycle & Restore Rehearsal Suites
+      - name: Configure pgserver PostgreSQL 16 binaries first in PATH
+        run: |
+          PG_BIN=$(python -c "import os, pgserver; print(os.path.join(os.path.dirname(pgserver.__file__), 'pginstall', 'bin'))")
+          echo "$PG_BIN" >> "$GITHUB_PATH"
+      - name: Run PostgreSQL 16 Backup, Restore, Containment & Worker Lifecycle Suites
         env:
           PYTHONPATH: "."
           ARX_REQUIRE_LOCAL_POSTGRES_TESTS: "true"
         run: |
           python -m pytest \
-            tests/test_smart_money_worker_lifecycle_and_fencing.py \
+            tests/test_smart_money_backup_automation.py \
             tests/test_smart_money_restore_rehearsal_adversarial.py \
+            tests/test_smart_money_worker_lifecycle_and_fencing.py \
+            tests/test_smart_money_backup_containment_postgres_integration.py \
+            tests/test_smart_money_worker_lease_recovery.py \
+            tests/test_smart_money_postgres_runtime_integration.py \
+            tests/test_smart_money_candidate_006_readiness_adversarial.py \
             -v -rA

@@ -59,15 +59,19 @@ def cohort_dsn(pg_server_instance):
 @pytest.fixture
 def cohort_storage(tmp_path):
     """Temporary off-host storage seeded with a valid pre-arming backup & restore receipt."""
-    adapter = LocalOffVolumeStorageAdapter(str(tmp_path))
+    src_dir = tmp_path / "src"
+    storage_dir = tmp_path / "storage"
+    src_dir.mkdir()
+    storage_dir.mkdir()
+    adapter = LocalOffVolumeStorageAdapter(str(storage_dir))
     adapter.provider_name = "cloudflare_r2"
     adapter.prefix = COHORT_PILOT_BACKUP_PREFIX
     backup_id = "sm-backup-20261120T135000Z-rehearsal"
-    dump_file = tmp_path / f"smart_money_{backup_id}.dump"
+    dump_file = src_dir / f"smart_money_{backup_id}.dump"
     dump_file.write_bytes(b"PGDMP_COHORT_REHEARSAL")
     dump_sha = compute_sha256(str(dump_file))
     adapter.upload_file(str(dump_file), f"smart_money_{backup_id}.dump")
-    manifest_file = tmp_path / f"manifest_{backup_id}.json"
+    manifest_file = src_dir / f"manifest_{backup_id}.json"
     manifest_file.write_text(json.dumps({
         "backup_id": backup_id,
         "dump_filename": f"smart_money_{backup_id}.dump",
@@ -84,7 +88,7 @@ def cohort_storage(tmp_path):
         "cleanup_status": "DROPPED_CLEANLY",
         "verified_at": "2026-11-20T13:55:00Z",
     })
-    return adapter, backup_id, dump_sha, tmp_path
+    return adapter, backup_id, dump_sha, storage_dir
 
 
 @pytest.fixture
