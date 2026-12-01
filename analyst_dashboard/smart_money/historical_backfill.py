@@ -16,6 +16,7 @@ import requests
 from analyst_dashboard.data.sec_edgar_fetcher import SecRateLimiter, get_sec_user_agent
 from analyst_dashboard.smart_money.cohort_catalog import evidence_sha256
 from analyst_dashboard.smart_money.continuous_authorization import (
+    COHORT_CIKS,
     HISTORICAL_BACKFILL_MAX_ATTEMPTS,
     SCOPE_HISTORICAL_BACKFILL,
     parse_backfill_allowlist,
@@ -87,12 +88,26 @@ def _extract_allowlisted_response_metadata(resp: requests.Response) -> Dict[str,
     return meta
 
 
-def load_verified_jpm_manifest(
-    manifest_path: Optional[Path] = None,
+def build_backfill_budget_key(cik: str, allowlist: Sequence[str]) -> str:
+    """Build stable budget key HISTORICAL_BACKFILL:<cik>:<allowlist_sha256>."""
+    allowlist_sha = hashlib.sha256(
+        json.dumps(list(allowlist), separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    return f"{HISTORICAL_BACKFILL_PROVENANCE}:{str(cik).zfill(10)}:{allowlist_sha}"
+
+
+def load_verified_manifest_issuer(
+    ticker: str,
     *,
+    manifest_path: Optional[Path] = None,
     expected_manifest_sha256: str = JPM_BACKFILL_MANIFEST_SHA256,
-) -> Tuple[str, Dict[str, Dict[str, Any]]]:
-    """Load SEC_COHORT_GAP_MANIFEST_2026_12_01.json, verify SHA-256, and bind the 4 JPM targets."""
+) -> Tuple[str, str, str, Dict[str, Dict[str, Any]]]:
+    """Load SEC_COHORT_GAP_MANIFEST_2026_12_01.json, verify SHA-256, and bind the requested issuer."""
+    norm_ticker = (ticker or "").strip().upper()
+    if not norm_ticker or norm_ticker not in COHORT_CIKS:
+        raise RuntimeError("BACKFILL_MANIFEST_ISSUER_MISMATCH")
+    expected_cik = COHORT_CIKS[norm_ticker]
+
     path = manifest_path or (Path(__file__).resolve().parents[2] / JPM_BACKFILL_MANIFEST_REL)
     raw = path.read_bytes()
     actual_sha = hashlib.sha256(raw).hexdigest()
@@ -100,17 +115,32 @@ def load_verified_jpm_manifest(
         raise RuntimeError("BACKFILL_MANIFEST_SHA_MISMATCH")
 
     data = json.loads(raw.decode("utf-8"))
-    jpm = (data.get("issuers") or {}).get(JPM_BACKFILL_TICKER)
-    if not jpm or str(jpm.get("cik", "")).zfill(10) != JPM_BACKFILL_CIK:
+    issuer_entry = (data.get("issuers") or {}).get(norm_ticker)
+    if not issuer_entry or str(issuer_entry.get("cik", "")).zfill(10) != expected_cik:
         raise RuntimeError("BACKFILL_MANIFEST_ISSUER_MISMATCH")
 
-    missing = jpm.get("missing_accessions") or []
+    missing = issuer_entry.get("missing_accessions") or []
     by_accession: Dict[str, Dict[str, Any]] = {}
     for entry in missing:
         acc = str(entry.get("accession_number") or "").strip()
         if acc:
             by_accession[acc] = dict(entry)
 
+    company_name = str(issuer_entry.get("company_name") or norm_ticker).strip() or norm_ticker
+    return actual_sha, expected_cik, company_name, by_accession
+
+
+def load_verified_jpm_manifest(
+    manifest_path: Optional[Path] = None,
+    *,
+    expected_manifest_sha256: str = JPM_BACKFILL_MANIFEST_SHA256,
+) -> Tuple[str, Dict[str, Dict[str, Any]]]:
+    """Load SEC_COHORT_GAP_MANIFEST_2026_12_01.json, verify SHA-256, and bind the 4 JPM targets."""
+    actual_sha, _, _, by_accession = load_verified_manifest_issuer(
+        JPM_BACKFILL_TICKER,
+        manifest_path=manifest_path,
+        expected_manifest_sha256=expected_manifest_sha256,
+    )
     if tuple(by_accession.keys()) != JPM_BACKFILL_ACCESSIONS:
         raise RuntimeError("BACKFILL_MANIFEST_ACCESSIONS_MISMATCH")
 
@@ -140,19 +170,66 @@ def execute_jpm_historical_backfill(
     cancellation_token: Optional[Callable[[], bool]] = None,
 ) -> Dict[str, Any]:
     """Execute the one-time bounded 4-filing JPM HISTORICAL_BACKFILL cycle."""
+    return execute_historical_backfill(
+        ticker=JPM_BACKFILL_TICKER,
+        dsn=dsn,
+        owner_conn=owner_conn,
+        storage_adapter=storage_adapter,
+        containment_gate=containment_gate,
+        repository=repository,
+        manifest_path=manifest_path,
+        rate_limiter=rate_limiter,
+        max_attempts=max_attempts,
+        max_retries_per_accession=max_retries_per_accession,
+        fallback_urls=fallback_urls,
+        max_age_sec=max_age_sec,
+        allow_test_mode=allow_test_mode,
+        cancellation_token=cancellation_token,
+    )
+
+
+def execute_historical_backfill(
+    *,
+    ticker: Optional[str] = None,
+    dsn: str,
+    owner_conn: Optional[Any],
+    storage_adapter: Any,
+    containment_gate: BackupAgeContainmentGate,
+    repository: Optional[PostgresSmartMoneyRepository] = None,
+    manifest_path: Optional[Path] = None,
+    rate_limiter: Optional[SecRateLimiter] = None,
+    max_attempts: int = HISTORICAL_BACKFILL_MAX_ATTEMPTS,
+    max_retries_per_accession: int = 1,
+    fallback_urls: Optional[Dict[str, Sequence[str]]] = None,
+    max_age_sec: Optional[float] = 43200.0,
+    allow_test_mode: bool = False,
+    cancellation_token: Optional[Callable[[], bool]] = None,
+) -> Dict[str, Any]:
+    """Execute a bounded HISTORICAL_BACKFILL cycle for a verified manifest issuer."""
     if os.environ.get("ARX_EMERGENCY_STOP_ACTIVE", "").strip().upper() in ("TRUE", "1", "YES"):
         raise RuntimeError("EMERGENCY_STOP_ACTIVE")
     if os.environ.get("ARX_CONTINUOUS_AUTH_SCOPE") != SCOPE_HISTORICAL_BACKFILL:
         raise RuntimeError("CONTINUOUS_AUTH_SCOPE_MISMATCH")
 
-    issuers = [{"ticker": JPM_BACKFILL_TICKER, "cik": JPM_BACKFILL_CIK}]
+    target_ticker = (ticker or os.environ.get("ARX_BACKFILL_ISSUER_TICKER") or "").strip().upper()
+    if not target_ticker:
+        raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+
+    manifest_sha256, target_cik, target_company_name, manifest_targets = load_verified_manifest_issuer(
+        target_ticker,
+        manifest_path=manifest_path,
+    )
+    issuers = [{"ticker": target_ticker, "cik": target_cik}]
     require_continuous_authorization(issuers=issuers)
 
     allowlist = parse_backfill_allowlist()
-    if set(allowlist) != set(JPM_BACKFILL_ACCESSIONS):
+    if not allowlist or any(acc not in manifest_targets for acc in allowlist):
         raise RuntimeError("BACKFILL_ACCESSION_OUT_OF_SCOPE")
 
-    manifest_sha256, manifest_targets = load_verified_jpm_manifest(manifest_path=manifest_path)
+    allowlist_sha256 = hashlib.sha256(
+        json.dumps(list(allowlist), separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    budget_key = build_backfill_budget_key(target_cik, allowlist)
 
     if not allow_test_mode:
         if owner_conn is None:
@@ -195,11 +272,17 @@ def execute_jpm_historical_backfill(
         limiter = SecRateLimiter(max_per_second=5.0)
 
     effective_max_attempts = min(int(max_attempts), HISTORICAL_BACKFILL_MAX_ATTEMPTS)
-    attempts_used_prior = repo.count_backfill_budget_attempts(JPM_BACKFILL_BUDGET_KEY)
+    if hasattr(repo, "check_backfill_batch_overlap"):
+        repo.check_backfill_batch_overlap(
+            budget_key=budget_key,
+            cik=target_cik,
+            accessions=allowlist,
+        )
+    attempts_used_prior = repo.count_backfill_budget_attempts(budget_key)
     remaining_attempts = max(0, effective_max_attempts - attempts_used_prior)
     completed_before = repo.get_backfill_completed_accessions(
-        JPM_BACKFILL_TICKER,
-        JPM_BACKFILL_CIK,
+        target_ticker,
+        target_cik,
         allowlist,
     )
 
@@ -214,10 +297,10 @@ def execute_jpm_historical_backfill(
             "provenance": HISTORICAL_BACKFILL_PROVENANCE,
             "grant_id": grant_id,
             "release_sha": release_sha,
-            "backfill_budget_key": JPM_BACKFILL_BUDGET_KEY,
+            "backfill_budget_key": budget_key,
         }
         repo.reserve_backfill_attempt(
-            budget_key=JPM_BACKFILL_BUDGET_KEY,
+            budget_key=budget_key,
             grant_id=grant_id,
             max_attempts=effective_max_attempts,
             payload=enriched,
@@ -229,7 +312,7 @@ def execute_jpm_historical_backfill(
             "provenance": HISTORICAL_BACKFILL_PROVENANCE,
             "grant_id": grant_id,
             "release_sha": release_sha,
-            "backfill_budget_key": JPM_BACKFILL_BUDGET_KEY,
+            "backfill_budget_key": budget_key,
         }
         repo.save_outbound_timing_event(grant_id, enriched)
 
@@ -244,14 +327,14 @@ def execute_jpm_historical_backfill(
         telemetry_sink=_record_telemetry,
         pre_send_reserve_hook=_reserve_attempt,
     )
-    session.current_issuer = JPM_BACKFILL_TICKER
+    session.current_issuer = target_ticker
     session.current_trial_id = grant_id
     session.current_slot_id = HISTORICAL_BACKFILL_PROVENANCE
     session.current_grant_ref = evidence_sha256({
         "grant_id": grant_id,
         "scope": SCOPE_HISTORICAL_BACKFILL,
         "release": release_sha,
-        "allowlist_sha256": JPM_BACKFILL_ALLOWLIST_SHA256,
+        "allowlist_sha256": allowlist_sha256,
     })
     session.headers.update({
         "User-Agent": ua,
@@ -276,12 +359,12 @@ def execute_jpm_historical_backfill(
             gap_type = "HISTORICAL_BACKFILL_UNATTEMPTED_AFTER_ACCESS_DENIAL"
             reason = f"ABORTED_AFTER_HTTP_{access_denied_status}"
             gap_desc = (
-                f"Historical backfill unattempted for JPM {accession}: "
+                f"Historical backfill unattempted for {target_ticker} {accession}: "
                 f"aborted after HTTP_{access_denied_status} on {access_denied_accession}"
             )
             gap_id = repo.save_source_gap(
                 accession_number=accession,
-                issuer_cik=JPM_BACKFILL_CIK,
+                issuer_cik=target_cik,
                 universe_build_id=JPM_BACKFILL_UNIVERSE_ID,
                 gap_type=gap_type,
                 description=gap_desc,
@@ -350,10 +433,10 @@ def execute_jpm_historical_backfill(
             diag_suffix = ""
             if last_diag_meta and last_diag_meta.get("request_id"):
                 diag_suffix = f" (request_id={last_diag_meta['request_id']})"
-            gap_desc = f"Historical backfill fetch failed for JPM {accession}: {last_err or 'UNKNOWN'}{diag_suffix}"
+            gap_desc = f"Historical backfill fetch failed for {target_ticker} {accession}: {last_err or 'UNKNOWN'}{diag_suffix}"
             gap_id = repo.save_source_gap(
                 accession_number=accession,
-                issuer_cik=JPM_BACKFILL_CIK,
+                issuer_cik=target_cik,
                 universe_build_id=JPM_BACKFILL_UNIVERSE_ID,
                 gap_type="HISTORICAL_BACKFILL_FETCH_FAILED",
                 description=gap_desc,
@@ -385,13 +468,13 @@ def execute_jpm_historical_backfill(
                 "FETCHED_NO_RELEVANT_TRANSACTIONS",
             ):
                 raise RuntimeError("SEC_FORM4_PARSE_FAILED")
-            if parsed_filing.issuer_cik != JPM_BACKFILL_CIK:
+            if parsed_filing.issuer_cik != target_cik:
                 raise RuntimeError("SEC_FORM4_ISSUER_MISMATCH")
         except Exception as parse_exc:
-            gap_desc = f"Historical backfill parse failed for JPM {accession}: {parse_exc}"
+            gap_desc = f"Historical backfill parse failed for {target_ticker} {accession}: {parse_exc}"
             gap_id = repo.save_source_gap(
                 accession_number=accession,
-                issuer_cik=JPM_BACKFILL_CIK,
+                issuer_cik=target_cik,
                 universe_build_id=JPM_BACKFILL_UNIVERSE_ID,
                 gap_type="HISTORICAL_BACKFILL_PARSE_FAILED",
                 description=gap_desc,
@@ -411,9 +494,9 @@ def execute_jpm_historical_backfill(
 
         content_hash = hashlib.sha256(xml.encode("utf-8")).hexdigest()
         filing_record = {
-            "ticker": JPM_BACKFILL_TICKER,
-            "cik": JPM_BACKFILL_CIK,
-            "company_name": JPM_BACKFILL_COMPANY_NAME,
+            "ticker": target_ticker,
+            "cik": target_cik,
+            "company_name": target_company_name,
             "accession_number": accession,
             "filing_date": target["filing_date"],
             "accepted_datetime": target["acceptance_datetime"],
@@ -426,11 +509,11 @@ def execute_jpm_historical_backfill(
         raw_tx_dicts: List[Dict[str, Any]] = []
         for tx in parsed_filing.transactions:
             if not tx.issuer_symbol:
-                tx.issuer_symbol = JPM_BACKFILL_TICKER
+                tx.issuer_symbol = target_ticker
             if not tx.issuer_cik:
-                tx.issuer_cik = JPM_BACKFILL_CIK
+                tx.issuer_cik = target_cik
             if not tx.issuer_name:
-                tx.issuer_name = JPM_BACKFILL_COMPANY_NAME
+                tx.issuer_name = target_company_name
             raw_tx_dicts.append({
                 "transaction_id": tx.record_key,
                 "accession_number": tx.accession_number,
@@ -498,11 +581,11 @@ def execute_jpm_historical_backfill(
         "coverage_status": "PARTIAL",
         "failure_reasons": {
             "provenance": HISTORICAL_BACKFILL_PROVENANCE,
-            "backfill_budget_key": JPM_BACKFILL_BUDGET_KEY,
+            "backfill_budget_key": budget_key,
             "grant_id": grant_id,
             "release_sha": release_sha,
             "manifest_sha256": manifest_sha256,
-            "allowlist_sha256": JPM_BACKFILL_ALLOWLIST_SHA256,
+            "allowlist_sha256": allowlist_sha256,
             "ingested_accessions": ingested_accessions,
             "skipped_duplicates": skipped_duplicates,
             "gaps": gaps,
@@ -511,8 +594,8 @@ def execute_jpm_historical_backfill(
             "attempts_used_total": attempts_used_prior + session.total_transmissions,
             "pacing_status": pacing_status,
         },
-        "covered_ciks": [JPM_BACKFILL_CIK],
-        "covered_tickers": [JPM_BACKFILL_TICKER],
+        "covered_ciks": [target_cik],
+        "covered_tickers": [target_ticker],
         "accession_inventory": list(allowlist),
         "source_hashes": {
             acc: manifest_targets[acc].get("sec_xml_url")
@@ -534,11 +617,13 @@ def execute_jpm_historical_backfill(
         "cycle_id": cycle_id,
         "status": "PARTIAL_WITH_GAPS" if gaps else "SUCCESS",
         "provenance": HISTORICAL_BACKFILL_PROVENANCE,
-        "backfill_budget_key": JPM_BACKFILL_BUDGET_KEY,
+        "ticker": target_ticker,
+        "cik": target_cik,
+        "backfill_budget_key": budget_key,
         "grant_id": grant_id,
         "release_sha": release_sha,
         "manifest_sha256": manifest_sha256,
-        "allowlist_sha256": JPM_BACKFILL_ALLOWLIST_SHA256,
+        "allowlist_sha256": allowlist_sha256,
         "receipt_id": receipt_id,
         "certified_watermark": certified_watermark.isoformat(),
         "ingested_accessions": ingested_accessions,

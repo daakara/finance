@@ -669,13 +669,86 @@ class PostgresSmartMoneyRepository:
             and url.startswith(cls._LEGACY_JPM_BACKFILL_URL_PREFIX)
             and any(f"/{acc}/" in url for acc in cls._LEGACY_JPM_COMPACT_ACCESSIONS)
         )
-        if budget_key == cls._LEGACY_JPM_BACKFILL_BUDGET_KEY and grant_match and scope_match:
-            return True
+        if grant_match and scope_match:
+            return budget_key == cls._LEGACY_JPM_BACKFILL_BUDGET_KEY
 
         raise RuntimeError(
             f"BACKFILL_BUDGET_ATTRIBUTION_AMBIGUOUS: Cannot unambiguously attribute unkeyed "
             f"SEC_HISTORICAL_BACKFILL_ATTEMPT row (subject_id={subject_id})"
         )
+
+    @classmethod
+    def _extract_backfill_attempt_identity(
+        cls,
+        subject_id: Optional[str],
+        payload: Any,
+    ) -> Tuple[Optional[str], Optional[str], Optional[str]]:
+        """Return (effective_budget_key, cik, compact_accession) for a persisted attempt row."""
+        if not isinstance(payload, dict):
+            return None, None, None
+        explicit_key = payload.get("backfill_budget_key")
+        eff_key = explicit_key.strip() if isinstance(explicit_key, str) and explicit_key.strip() else None
+        if eff_key is None:
+            url = str(payload.get("url") or "")
+            if (
+                str(subject_id or "") == cls._LEGACY_JPM_BACKFILL_GRANT_ID
+                and str(payload.get("grant_id") or "") == cls._LEGACY_JPM_BACKFILL_GRANT_ID
+                and payload.get("provenance") == "HISTORICAL_BACKFILL"
+                and payload.get("issuer") == "JPM"
+                and url.startswith(cls._LEGACY_JPM_BACKFILL_URL_PREFIX)
+            ):
+                eff_key = cls._LEGACY_JPM_BACKFILL_BUDGET_KEY
+        cik = None
+        if eff_key and eff_key.count(":") >= 2:
+            cik = eff_key.split(":")[1].zfill(10)
+        url = str(payload.get("url") or "")
+        compact_acc = None
+        if "/Archives/edgar/data/" in url:
+            parts = url.split("/Archives/edgar/data/", 1)[1].split("/")
+            if len(parts) >= 2:
+                if cik is None and parts[0].isdigit():
+                    cik = parts[0].zfill(10)
+                if len(parts[1]) == 18 and parts[1].isdigit():
+                    compact_acc = parts[1]
+        if compact_acc is None and payload.get("accession"):
+            compact_acc = str(payload["accession"]).replace("-", "")
+        return eff_key, cik, compact_acc
+
+    def check_backfill_batch_overlap(
+        self,
+        *,
+        budget_key: str,
+        cik: str,
+        accessions: Sequence[str],
+        cur: Optional[Any] = None,
+    ) -> None:
+        """Fail closed if any accession in allowlist was already charged under another budget_key."""
+        target_cik = str(cik).zfill(10)
+        compact_targets = {str(acc).replace("-", "") for acc in accessions}
+        if not compact_targets:
+            return
+
+        def _check(c) -> None:
+            c.execute(
+                """SELECT subject_id, payload
+                   FROM sm_audit_events
+                   WHERE event_type = 'SEC_HISTORICAL_BACKFILL_ATTEMPT'"""
+            )
+            for row in c.fetchall():
+                eff_key, row_cik, compact_acc = self._extract_backfill_attempt_identity(
+                    row["subject_id"], row["payload"]
+                )
+                if eff_key and eff_key != budget_key and row_cik == target_cik and compact_acc in compact_targets:
+                    raise RuntimeError(
+                        f"BACKFILL_OVERLAPPING_BATCH_REJECTED: Accession {compact_acc} for CIK {target_cik} "
+                        f"already charged under {eff_key}."
+                    )
+
+        if cur is not None:
+            _check(cur)
+        else:
+            with transaction(dsn=self.dsn) as c:
+                _check(c)
 
     def count_backfill_attempts(self, grant_id: str) -> int:
         """Count persisted HTTP attempts for a HISTORICAL_BACKFILL grant across restarts."""
@@ -717,8 +790,19 @@ class PostgresSmartMoneyRepository:
         from analyst_dashboard.smart_money.cohort_catalog import evidence_sha256
         from analyst_dashboard.smart_money.continuous_pipeline import ContinuousBudgetExceededError
 
+        cik = budget_key.split(":")[1].zfill(10) if budget_key.count(":") >= 2 else ""
+        lock_key = f"HISTORICAL_BACKFILL_CIK:{cik}" if cik else str(budget_key)
         with transaction(dsn=self.dsn) as cur:
-            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (str(budget_key),))
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (lock_key,))
+            if cik and payload.get("url"):
+                _, _, compact_acc = self._extract_backfill_attempt_identity(grant_id, payload)
+                if compact_acc:
+                    self.check_backfill_batch_overlap(
+                        budget_key=budget_key,
+                        cik=cik,
+                        accessions=[compact_acc],
+                        cur=cur,
+                    )
             cur.execute(
                 """SELECT subject_id, payload
                    FROM sm_audit_events

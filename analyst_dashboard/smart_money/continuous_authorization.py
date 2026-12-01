@@ -224,15 +224,19 @@ def require_continuous_authorization(
         if not issuers or len(issuers) != 1:
             raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
         item = issuers[0]
-        t = item.get("ticker")
+        t = (item.get("ticker") or "").strip().upper()
         c = str(item.get("cik", "")).strip().zfill(10)
-        if t != HISTORICAL_BACKFILL_JPM_TICKER or c != HISTORICAL_BACKFILL_JPM_CIK:
+        if not t or t not in COHORT_CIKS or c != COHORT_CIKS[t]:
+            raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+        env_ticker = (values.get("ARX_BACKFILL_ISSUER_TICKER") or "").strip().upper()
+        if env_ticker != t:
+            raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+        env_cik = (values.get("ARX_BACKFILL_ISSUER_CIK") or "").strip()
+        if env_cik and env_cik.zfill(10) != c:
             raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
         allowlist = parse_backfill_allowlist(values)
-        if set(allowlist) != set(HISTORICAL_BACKFILL_JPM_ACCESSIONS):
+        if t == HISTORICAL_BACKFILL_JPM_TICKER and set(allowlist) != set(HISTORICAL_BACKFILL_JPM_ACCESSIONS):
             raise RuntimeError("BACKFILL_ACCESSION_OUT_OF_SCOPE")
-        if (values.get("ARX_BACKFILL_ALLOWLIST_SHA256") or "").strip().lower() != HISTORICAL_BACKFILL_ALLOWLIST_SHA256:
-            raise RuntimeError("BACKFILL_ALLOWLIST_TAMPERED")
         issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
         expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
     else:

@@ -1004,6 +1004,7 @@ class SmartMoneyIngestionWorker:
     def run_historical_backfill(
         self,
         *,
+        ticker: Optional[str] = None,
         manifest_path: Optional[Any] = None,
         rate_limiter: Optional[Any] = None,
         max_retries_per_accession: int = 1,
@@ -1011,9 +1012,11 @@ class SmartMoneyIngestionWorker:
         allow_test_mode: bool = False,
     ) -> Dict[str, Any]:
         """Execute dedicated one-time HISTORICAL_BACKFILL path under verified owner lock."""
-        from analyst_dashboard.smart_money.historical_backfill import execute_jpm_historical_backfill
+        from analyst_dashboard.smart_money.historical_backfill import execute_historical_backfill
 
-        result = execute_jpm_historical_backfill(
+        resolved_ticker = ticker or os.environ.get("ARX_BACKFILL_ISSUER_TICKER") or "JPM"
+        result = execute_historical_backfill(
+            ticker=resolved_ticker,
             dsn=self.dsn,
             owner_conn=self._owner_conn,
             storage_adapter=self.freshness_authority.storage_adapter,

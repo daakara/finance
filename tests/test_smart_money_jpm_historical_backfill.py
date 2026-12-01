@@ -1051,4 +1051,269 @@ def test_pg16_jpm_backfill_cumulative_cap_12_across_grants_crash_and_concurrency
     assert repo.count_backfill_budget_attempts(JPM_BACKFILL_BUDGET_KEY) == 12
 
 
+def test_offline_generalized_manifest_backfill_validation_and_overlap(monkeypatch):
+    """Offline test for unknown/mismatched issuers, out-of-scope accessions, and overlapping batches."""
+    from analyst_dashboard.smart_money.historical_backfill import (
+        build_backfill_budget_key,
+        execute_historical_backfill,
+        load_verified_manifest_issuer,
+    )
+
+    monkeypatch.delenv("RAILWAY_GIT_COMMIT_SHA", raising=False)
+    fixed_now = datetime(2026, 12, 1, 10, 5, tzinfo=timezone.utc)
+
+    class FixedClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return fixed_now.astimezone(tz) if tz else fixed_now.replace(tzinfo=None)
+
+    monkeypatch.setattr(continuous_authorization, "datetime", FixedClock)
+
+    # 1. Unknown issuer rejected
+    with pytest.raises(RuntimeError, match="BACKFILL_MANIFEST_ISSUER_MISMATCH"):
+        load_verified_manifest_issuer("ZZZZ")
+
+    # 2. Load BRK-B from real manifest
+    _, brk_cik, _, brk_targets = load_verified_manifest_issuer("BRK-B")
+    assert brk_cik == "0001067983"
+    assert len(brk_targets) == 10
+    brk_accs = list(brk_targets.keys())
+    brk_sha = hashlib.sha256(json.dumps(brk_accs, separators=(",", ":")).encode()).hexdigest()
+
+    # 3. Cross-issuer accession (JPM accession passed under BRK-B) rejected
+    bad_accs = [HISTORICAL_BACKFILL_JPM_ACCESSIONS[0]] + brk_accs[1:3]
+    bad_sha = hashlib.sha256(json.dumps(bad_accs, separators=(",", ":")).encode()).hexdigest()
+    for k, v in _jpm_backfill_grant(
+        ARX_BACKFILL_ISSUER_TICKER="BRK-B",
+        ARX_BACKFILL_ISSUER_CIK="0001067983",
+        ARX_BACKFILL_ACCESSIONS=",".join(bad_accs),
+        ARX_BACKFILL_ALLOWLIST_SHA256=bad_sha,
+    ).items():
+        monkeypatch.setenv(k, v)
+    with pytest.raises(RuntimeError, match="BACKFILL_ACCESSION_OUT_OF_SCOPE"):
+        execute_historical_backfill(
+            ticker="BRK-B",
+            dsn="postgresql://unused",
+            owner_conn=None,
+            storage_adapter=Mock(),
+            containment_gate=Mock(),
+            repository=Mock(),
+            allow_test_mode=True,
+        )
+
+    # 4. Mismatched ARX_BACKFILL_ISSUER_CIK rejected
+    for k, v in _jpm_backfill_grant(
+        ARX_BACKFILL_ISSUER_TICKER="BRK-B",
+        ARX_BACKFILL_ISSUER_CIK="0000019617",
+        ARX_BACKFILL_ACCESSIONS=",".join(brk_accs),
+        ARX_BACKFILL_ALLOWLIST_SHA256=brk_sha,
+    ).items():
+        monkeypatch.setenv(k, v)
+    with pytest.raises(RuntimeError, match="CONTINUOUS_AUTH_ISSUER_MISMATCH"):
+        execute_historical_backfill(
+            ticker="BRK-B",
+            dsn="postgresql://unused",
+            owner_conn=None,
+            storage_adapter=Mock(),
+            containment_gate=Mock(),
+            repository=Mock(),
+            allow_test_mode=True,
+        )
+
+    # 5. Overlapping batch rejected before any SEC send
+    from analyst_dashboard.smart_money import historical_backfill as hb_mod
+
+    monkeypatch.setattr(hb_mod, "verify_cohort_backup_destination", lambda *_a, **_kw: None)
+    monkeypatch.setattr(hb_mod, "verify_cohort_database", lambda *_a, **_kw: None)
+    monkeypatch.setattr(hb_mod, "verify_cohort_restore_prerequisite", lambda *_a, **_kw: None)
+
+    class _DummyConn:
+        def __enter__(self):
+            return object()
+
+        def __exit__(self, *_a):
+            return False
+
+    monkeypatch.setattr(hb_mod, "get_connection", lambda **_kw: _DummyConn())
+
+    subset_b = brk_accs[:4]
+    subset_b_sha = hashlib.sha256(json.dumps(subset_b, separators=(",", ":")).encode()).hexdigest()
+    for k, v in _jpm_backfill_grant(
+        ARX_BACKFILL_ISSUER_TICKER="BRK-B",
+        ARX_BACKFILL_ISSUER_CIK="0001067983",
+        ARX_BACKFILL_ACCESSIONS=",".join(subset_b),
+        ARX_BACKFILL_ALLOWLIST_SHA256=subset_b_sha,
+    ).items():
+        monkeypatch.setenv(k, v)
+
+    class _OverlapRepo:
+        def check_backfill_batch_overlap(self, *, budget_key, cik, accessions):
+            raise RuntimeError(f"BACKFILL_OVERLAPPING_BATCH_REJECTED: {budget_key}")
+
+    with pytest.raises(RuntimeError, match="BACKFILL_OVERLAPPING_BATCH_REJECTED"):
+        execute_historical_backfill(
+            ticker="BRK-B",
+            dsn="postgresql://unused",
+            owner_conn=None,
+            storage_adapter=Mock(),
+            containment_gate=Mock(),
+            repository=_OverlapRepo(),
+            allow_test_mode=True,
+        )
+
+
+def test_pg16_generalized_brkb_backfill_headers_denial_overlap_and_jpm_preserved(
+    disposable_db, cohort_dsn, cohort_storage, monkeypatch
+):
+    """PG16 qualification for non-JPM manifest issuer (BRK-B), overlap rejection, 403 stop, and JPM 12/12 preservation."""
+    from analyst_dashboard.smart_money.historical_backfill import (
+        HISTORICAL_BACKFILL_PROVENANCE,
+        JPM_BACKFILL_BUDGET_KEY,
+        build_backfill_budget_key,
+        load_verified_manifest_issuer,
+    )
+    from analyst_dashboard.smart_money.storage.postgres_repository import PostgresSmartMoneyRepository
+
+    _setup_cohort_db(cohort_dsn, monkeypatch)
+    storage_adapter, _, _, storage_dir = cohort_storage
+    _seed_backfill_restore_receipt(storage_adapter, storage_dir, verified_at="2026-12-01T09:55:00Z")
+    monkeypatch.setattr(freshness_authority, "get_backup_storage_adapter", lambda: storage_adapter)
+    monkeypatch.setenv("ARX_BACKFILL_RESTORE_CUTOFF_UTC", "2026-12-01T10:00:00Z")
+    monkeypatch.setattr(worker, "validate_storage_configuration", lambda: None)
+    monkeypatch.delenv("RAILWAY_GIT_COMMIT_SHA", raising=False)
+
+    repo = PostgresSmartMoneyRepository(dsn=cohort_dsn)
+    # Seed JPM's 12/12 exhausted budget (8 legacy + 4 keyed) and verify it stays 12/12
+    legacy_grant = "2f7b990a771a47af80f4d0635fc873bc"
+    for acc in HISTORICAL_BACKFILL_JPM_ACCESSIONS:
+        compact = acc.replace("-", "")
+        for kind in ("INITIAL", "RETRY"):
+            repo.save_backfill_attempt(
+                legacy_grant,
+                {
+                    "provenance": HISTORICAL_BACKFILL_PROVENANCE,
+                    "grant_id": legacy_grant,
+                    "release_sha": "5298aeccb643ec7637fb8a58335307b214f6d089",
+                    "issuer": "JPM",
+                    "attempt_kind": kind,
+                    "url": f"https://www.sec.gov/Archives/edgar/data/19617/{compact}/doc4.xml",
+                },
+            )
+    for idx, acc in enumerate(HISTORICAL_BACKFILL_JPM_ACCESSIONS, start=1):
+        compact = acc.replace("-", "")
+        repo.reserve_backfill_attempt(
+            budget_key=JPM_BACKFILL_BUDGET_KEY,
+            grant_id="3bb1292ee4fc4f4f931b888789d67137",
+            max_attempts=12,
+            payload={
+                "provenance": HISTORICAL_BACKFILL_PROVENANCE,
+                "issuer": "JPM",
+                "seq": idx,
+                "url": f"https://www.sec.gov/Archives/edgar/data/19617/{compact}/doc4.xml",
+            },
+        )
+    assert repo.count_backfill_budget_attempts(JPM_BACKFILL_BUDGET_KEY) == 12
+
+    # Now run a 2-filing BRK-B batch: first filing 200 OK, second filing 403 -> stops immediately
+    _, brk_cik, _, brk_targets = load_verified_manifest_issuer("BRK-B")
+    brk_batch = list(brk_targets.keys())[:3]
+    brk_sha = hashlib.sha256(json.dumps(brk_batch, separators=(",", ":")).encode()).hexdigest()
+    brk_budget_key = build_backfill_budget_key(brk_cik, brk_batch)
+
+    for k, v in _jpm_backfill_grant(
+        ARX_CONTINUOUS_AUTH_ID="f" * 32,
+        ARX_BACKFILL_ISSUER_TICKER="BRK-B",
+        ARX_BACKFILL_ISSUER_CIK=brk_cik,
+        ARX_BACKFILL_ACCESSIONS=",".join(brk_batch),
+        ARX_BACKFILL_ALLOWLIST_SHA256=brk_sha,
+    ).items():
+        monkeypatch.setenv(k, v)
+
+    fixed_now = datetime(2026, 12, 1, 10, 5, tzinfo=timezone.utc)
+
+    class FixedClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return fixed_now.astimezone(tz) if tz else fixed_now.replace(tzinfo=None)
+
+    monkeypatch.setattr(continuous_authorization, "datetime", FixedClock)
+
+    brk_xml = (
+        generate_form4_xml(date="2026-11-19")
+        .replace("<issuerCik>0001045810</issuerCik>", f"<issuerCik>{brk_cik}</issuerCik>")
+        .replace("<issuerName>NVIDIA CORP</issuerName>", "<issuerName>BERKSHIRE HATHAWAY INC</issuerName>")
+        .replace("<issuerTradingSymbol>NVDA</issuerTradingSymbol>", "<issuerTradingSymbol>BRK-B</issuerTradingSymbol>")
+    )
+
+    sent_urls: list[str] = []
+
+    def send_brkb(_adapter, request, **_kwargs):
+        sent_urls.append(request.url)
+        assert request.headers.get("User-Agent") == "ARX Terminal Research (ops@arxterminal.com)"
+        resp = requests.Response()
+        resp.url = request.url
+        resp.request = request
+        if brk_batch[0].replace("-", "") in request.url:
+            resp.status_code = 200
+            resp._content = brk_xml.encode("utf-8")
+        else:
+            resp.status_code = 403
+            resp.headers["X-Request-Id"] = "brkb-403-req"
+            resp._content = b"denied"
+        return resp
+
+    monkeypatch.setattr(HTTPAdapter, "send", send_brkb)
+    fast_limiter = SecRateLimiter(max_per_second=5.0)
+    monkeypatch.setattr(fast_limiter, "acquire", lambda: {
+        "limiter_admitted_monotonic": 1.0,
+        "limiter_admitted_utc": "2026-12-01T10:05:00+00:00",
+        "since_last_admission_monotonic_sec": 0.25,
+        "decision": "IMMEDIATE",
+        "waited_sec": 0.0,
+    })
+
+    w = worker.SmartMoneyIngestionWorker(dsn=disposable_db, containment_gate=Mock())
+    assert w.validate_preflight() is True
+    assert w.acquire_egress_authority(max_attempts=1) is True
+    try:
+        res = w.run_historical_backfill(ticker="BRK-B", rate_limiter=fast_limiter, max_retries_per_accession=1)
+    finally:
+        w.release_egress_authority()
+
+    assert len(sent_urls) == 2
+    assert res["ticker"] == "BRK-B"
+    assert res["cik"] == brk_cik
+    assert res["backfill_budget_key"] == brk_budget_key
+    assert res["ingested_accessions"] == [brk_batch[0]]
+    assert res["attempts_used_prior"] == 0
+    assert res["attempts_used_run"] == 2
+    assert [g["gap_type"] for g in res["gaps"]] == [
+        "HISTORICAL_BACKFILL_FETCH_FAILED",
+        "HISTORICAL_BACKFILL_UNATTEMPTED_AFTER_ACCESS_DENIAL",
+    ]
+    assert repo.count_backfill_budget_attempts(JPM_BACKFILL_BUDGET_KEY) == 12
+    assert repo.count_backfill_budget_attempts(brk_budget_key) == 2
+
+    # Overlapping BRK-B batch sharing brk_batch[1] must be rejected before any send
+    overlap_batch = brk_batch[1:3] + [list(brk_targets.keys())[3]]
+    overlap_sha = hashlib.sha256(json.dumps(overlap_batch, separators=(",", ":")).encode()).hexdigest()
+    for k, v in _jpm_backfill_grant(
+        ARX_CONTINUOUS_AUTH_ID="a" * 32,
+        ARX_BACKFILL_ISSUER_TICKER="BRK-B",
+        ARX_BACKFILL_ISSUER_CIK=brk_cik,
+        ARX_BACKFILL_ACCESSIONS=",".join(overlap_batch),
+        ARX_BACKFILL_ALLOWLIST_SHA256=overlap_sha,
+    ).items():
+        monkeypatch.setenv(k, v)
+
+    w2 = worker.SmartMoneyIngestionWorker(dsn=disposable_db, containment_gate=Mock())
+    assert w2.acquire_egress_authority(max_attempts=1) is True
+    try:
+        with pytest.raises(RuntimeError, match="BACKFILL_OVERLAPPING_BATCH_REJECTED"):
+            w2.run_historical_backfill(ticker="BRK-B", rate_limiter=fast_limiter, max_retries_per_accession=0)
+    finally:
+        w2.release_egress_authority()
+
+
+
 
