@@ -553,21 +553,26 @@ def test_pg16_jpm_backfill_sets_sec_headers_and_stops_on_terminal_access_denial(
     monkeypatch.setattr(freshness_authority, "get_backup_storage_adapter", lambda: storage_adapter)
 
     prior_wm = "2026-11-30T21:15:00+00:00"
-    with psycopg2.connect(cohort_dsn) as conn, conn.cursor() as cur:
-        cur.execute(
-            """INSERT INTO sm_reconciliation_receipts (
-                   receipt_id, interval_start, interval_end, certified_watermark,
-                   receipt_version, expected_count, accounted_count, missing_count,
-                   material_gap_count, coverage_status, failure_reasons,
-                   covered_ciks, covered_tickers, accession_inventory, source_hashes,
-                   reconciliation_hash, release_sha
-               ) VALUES (
-                   %s, %s, %s, %s, 1, 10, 10, 0, 0, 'PARTIAL', '{}'::jsonb,
-                   '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, '{}'::jsonb, %s, %s
-               )""",
-            ("50c5575f-55b8-4242-bf94-089942814144", prior_wm, prior_wm, prior_wm, "h" * 64, TEST_RELEASE_SHA),
-        )
-        conn.commit()
+    from analyst_dashboard.smart_money.storage.postgres_repository import PostgresSmartMoneyRepository
+    PostgresSmartMoneyRepository(dsn=cohort_dsn).save_reconciliation_receipt({
+        "receipt_id": "50c5575f-55b8-4242-bf94-089942814144",
+        "interval_start": "2026-11-30T21:15:00+00:00",
+        "interval_end": "2026-11-30T21:30:09+00:00",
+        "certified_watermark": prior_wm,
+        "receipt_version": 1,
+        "expected_count": 0,
+        "accounted_count": 0,
+        "missing_count": 0,
+        "material_gap_count": 0,
+        "coverage_status": "PARTIAL",
+        "failure_reasons": {},
+        "covered_ciks": [],
+        "covered_tickers": [],
+        "accession_inventory": [],
+        "source_hashes": {},
+        "reconciliation_hash": "h" * 64,
+        "release_sha": TEST_RELEASE_SHA,
+    })
 
     monkeypatch.setenv("ARX_BACKFILL_RESTORE_CUTOFF_UTC", "2026-12-01T10:00:00Z")
     monkeypatch.setattr(worker, "validate_storage_configuration", lambda: None)
