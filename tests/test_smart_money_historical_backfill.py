@@ -237,8 +237,8 @@ def test_historical_backfill_postgres_rehearsal_allowlist_dedup_budget_and_gap_w
         c.autocommit = True
         with c.cursor() as cur:
             cur.execute("DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public")
+        initialize_postgres_schema(c)
         c.close()
-        initialize_postgres_schema(dsn)
 
     _setup_backfill_env(monkeypatch, cohort_dsn, owner_dsn)
     adapter = _make_cohort_storage(tmp_path)
@@ -258,6 +258,13 @@ def test_historical_backfill_postgres_rehearsal_allowlist_dedup_budget_and_gap_w
         if "CIK0000019617.json" in request.url:
             return _http_response(request.url, _submissions_payload(include_extra=True))
         if "000122520826008974" in request.url:
+            if "redirected=1" not in request.url:
+                return _http_response(
+                    request.url,
+                    b"",
+                    status=302,
+                    location=f"{request.url}?redirected=1",
+                )
             return _http_response(request.url, _form4_xml("0001225208-26-008974"))
         if "000122520826008051" in request.url:
             return _http_response(request.url, _form4_xml("0001225208-26-008051"))
@@ -268,11 +275,15 @@ def test_historical_backfill_postgres_rehearsal_allowlist_dedup_budget_and_gap_w
             return _http_response(request.url, b"", status=503)
         raise AssertionError(f"Unexpected non-allowlisted URL: {request.url}")
 
-    monkeypatch.setattr(requests.Session, "send", fake_send)
+    from requests.adapters import HTTPAdapter
+    monkeypatch.setattr(HTTPAdapter, "send", fake_send)
     monkeypatch.setattr(
         "analyst_dashboard.smart_money.continuous_pipeline.datetime",
         MagicMock(wraps=datetime, now=lambda tz=None: datetime(2026, 12, 1, 12, 5, tzinfo=timezone.utc)),
     )
+    monkeypatch.setattr("analyst_dashboard.smart_money.continuous_pipeline.time.monotonic", lambda: mono[0])
+    monkeypatch.setattr("analyst_dashboard.smart_money.continuous_pipeline.time.time", lambda: wall[0])
+    monkeypatch.setattr("analyst_dashboard.smart_money.continuous_pipeline.time.sleep", lambda s: (mono.__setitem__(0, mono[0] + s), wall.__setitem__(0, wall[0] + s)))
 
     pipeline = SmartMoneyContinuousPipeline(
         dsn=cohort_dsn,
@@ -322,7 +333,7 @@ def test_historical_backfill_postgres_rehearsal_allowlist_dedup_budget_and_gap_w
             return _http_response(request.url, _form4_xml("0001225208-26-007727"))
         raise AssertionError(f"Should not re-fetch already-ingested accession: {request.url}")
 
-    monkeypatch.setattr(requests.Session, "send", fake_send_retry)
+    monkeypatch.setattr(HTTPAdapter, "send", fake_send_retry)
     pipeline.run_cycle(trigger_type="HISTORICAL_BACKFILL")
 
     cc = psycopg2.connect(cohort_dsn)
