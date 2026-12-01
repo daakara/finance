@@ -22,6 +22,7 @@ from analyst_dashboard.smart_money.cohort_catalog import (
 )
 from analyst_dashboard.smart_money.continuous_authorization import COHORT_CIKS, COHORT_PILOT_ID, SCOPE_TRIAL_10
 from analyst_dashboard.data.sec_edgar_fetcher import SecRateLimiter
+_ORIG_SEC_RATE_LIMITER_ACQUIRE = SecRateLimiter.acquire
 from analyst_dashboard.smart_money.storage.backup import freshness_authority
 from analyst_dashboard.smart_money.storage.backup.restore_verifier import _persist_restore_receipt
 from analyst_dashboard.smart_money.storage.backup.storage_adapter import LocalOffVolumeStorageAdapter, compute_sha256
@@ -637,10 +638,8 @@ def test_postgres_outbound_timing_and_restart_continuity(rehearsal, monkeypatch)
     monkeypatch.setattr("analyst_dashboard.smart_money.continuous_pipeline.time.time", lambda: wall[0])
     monkeypatch.setattr("analyst_dashboard.smart_money.continuous_pipeline.time.sleep", adv_sleep)
 
-    orig_acquire = SecRateLimiter.acquire
-
     def acquire_and_simulate_guard_lag(self_lim):
-        res = orig_acquire(self_lim)
+        res = _ORIG_SEC_RATE_LIMITER_ACQUIRE(self_lim)
         # Simulate real pre-socket / advisory-lock work shifting socket send after limiter admission
         mono[0] += 0.005
         wall[0] += 0.005
