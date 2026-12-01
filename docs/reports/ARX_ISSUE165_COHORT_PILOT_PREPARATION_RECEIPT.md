@@ -487,4 +487,27 @@ To preserve an auditable historical record without rewriting past findings silen
 - **Canonical Snapshot & Holds:** `SNAP_SM_1792939989_48f30db6` (`2026-10-25T14:53:08.944Z`) untouched; all 6 holds (`HOLD_SEC_001`, `HOLD_SCAN_001`, `HOLD_EXEC_001`, `PHASE_3_HOLD`, `ARX_CONFLUENCE_INTEGRITY_HOLD`, `PHASE_A3_UX_HOLD`) strictly active.
 - **No Auto-Retry / Subsystem Isolation:** Grant `c71e8432` expired `2026-11-30T21:45:00Z`; zero post-cutoff requests; no Tuesday or automatic retry authorized; SEC coverage-continuity work (`PARTIAL_UNCERTIFIED`), paper-trading pilot (`COHORT_FORWARD_PILOT_005`), and German expansion work remain strictly separate.
 
+---
+
+### 6.8 Offline Reliability Patch (PR #339 — `fix/sec-coverage-continuity-165`, `2026-12-01`)
+
+Preserving November 30's reconciled Slot 3 closeout unchanged (execution `SUCCESS`, shutdown `VERIFIED_STANDBY`, warmup `BREACHED` at `~12.5m`, pacing `UNVERIFIED`, permanent trial charge `40 / 120`), an offline reliability patch was implemented on `fix/sec-coverage-continuity-165` (PR [#339](https://github.com/daakara/finance/pull/339), base `codex/sec-recurring-cohort-pilot` @ `1063a10f`, commits `64019e9d` + `076e8d22`):
+
+1. **Durable Restore Receipts (`analyst_dashboard/smart_money/storage/backup/restore_verifier.py`):**
+   - `BackupRestoreVerifier.verify_backup()` now persists a SHA-256-hashed `restore_receipt_<backup_id>.json` (with `backup_id`, `dump_sha256`, `verified_at`, sanitized `disposable_target`, `schema_checks`, `trigger_checks`, `data_checks`, `outcome`, and `cleanup_status`) without modifying original `manifest_<backup_id>.json` or audit history.
+   - `verify_restore_prerequisite()` fails closed on missing, failed, tampered, SHA-mismatched, stale, or post-arming (`verified_at > as_of_utc`) receipts; `update_restore_cleanup_status()` updates cleanup disposition while preserving integrity hashing.
+2. **Outbound Timing Evidence (`analyst_dashboard/data/sec_edgar_fetcher.py`, `continuous_pipeline.py`, `postgres_repository.py`):**
+   - `SecRateLimiter.acquire()` now enforces spacing via `time.monotonic()` and returns structured limiter decisions (`IMMEDIATE` / `THROTTLED`, `waited_sec`, `request_start_monotonic`, `request_start_utc`).
+   - `ContinuousOutboundSession.send()` persists `SEC_OUTBOUND_TIMING` events via `telemetry_sink` across initial sends, redirects, retries, and fallbacks, stripping query strings/credentials/headers and linking `request_id` to `slot_id`, `trial_id`, `grant_ref`, and `consumed_budget`.
+   - `evaluate_outbound_pacing()` fails closed to `UNVERIFIED` whenever telemetry fails or monotonic/limiter fields are absent.
+3. **Explicit Readiness Requirements (`analyst_dashboard/smart_money/smart_money_scheduler.py`):**
+   - `CohortPilotScheduler.evaluate_readiness()` explicitly separates `preparation_ok`, `worker_ready_ok` (measuring optional `min_readiness_lead_sec` strictly from `worker_ready_at`, never from offline preparation time, with zero artificial sleep and zero late-start fallback), `authorization_ok`, and `slot_eligible`.
+4. **Coverage Continuity (`analyst_dashboard/smart_money/cohort_catalog.py`, `continuous_pipeline.py`, `postgres_repository.py`):**
+   - `resolve_cohort_coverage_start()` decouples filing acceptance start from `authorization_issued_at` so inter-grant filings are never skipped; `cohort_certified_watermark` stays at `cohort_interval_start` when any issuer has an unresolved gap; single-grant pinning (`COHORT_PILOT_GRANT_CHANGED`) and `40/slot` budget rules remain intact.
+
+**Verification & Limitations:**
+- **Local Offline Tests Passed (`76 passed, 0 failed`):** `tests/test_smart_money_cohort_pilot_reliability.py` (`5 passed`), `tests/test_config_security.py` (`4 passed`), `tests/test_smart_money_ten_issuer_pilot_runner.py` (`25 passed`), `tests/test_smart_money_cohort_pilot.py` non-`pgserver` unit filter (`2 passed`), `tests/test_sec_ingestion_evidence_integrity.py` non-`pgserver` tests (`40 passed`).
+- **Local Environment Limitation:** `pgserver`-backed PostgreSQL fixture tests (`11` in `test_smart_money_cohort_pilot.py`, `32` in `test_sec_ingestion_evidence_integrity.py`) error locally on macOS `initdb` due to `kern.sysv.shmall: 1024` (`shmget` limit) and are queued for Linux CI on PR #339.
+- **Posture Unchanged:** Offline branch only; zero SEC requests, zero production writes/deployments, worker remains `DISABLED` standby, all 6 holds active.
+
 
