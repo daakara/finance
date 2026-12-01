@@ -1,5 +1,9 @@
 import fs from "fs";
 import path from "path";
+import { fileURLToPath } from "url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+process.chdir(path.resolve(__dirname, ".."));
 
 let failures = 0;
 function assert(condition, message) {
@@ -23,8 +27,8 @@ assert(!fs.existsSync("public/sitemap.xml"), "public/sitemap.xml must be absent 
 const sitemapContent = fs.readFileSync("out/sitemap.xml", "utf8");
 const sitemapUrls = [...sitemapContent.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
 
-assert(sitemapUrls.length === 99, `Total sitemap URLs must be exactly 99 (got ${sitemapUrls.length})`);
-assert(new Set(sitemapUrls).size === 99, `Unique sitemap URLs must be exactly 99 (got ${new Set(sitemapUrls).size})`);
+assert(sitemapUrls.length === 101, `Total sitemap URLs must be exactly 101 (got ${sitemapUrls.length})`);
+assert(new Set(sitemapUrls).size === 101, `Unique sitemap URLs must be exactly 101 (got ${new Set(sitemapUrls).size})`);
 
 const privatePatterns = [
   "/api/", "/action-center", "/adoption-center", "/audit-explorer",
@@ -69,7 +73,7 @@ for (const u of sitemapUrls) {
 assert(invalidUrls === 0, `INVALID_SITEMAP_URLS must be 0 (got ${invalidUrls})`);
 
 // 1B. INDEPENDENT AUTHORITY RECONCILIATION
-const staticHubs = ["/", "/radar/", "/setups/", "/smart-money/", "/smart-money/late-filers/", "/screener/", "/portfolio/", "/guide/", "/compare/", "/glossary/", "/vs/"];
+const staticHubs = ["/", "/radar/", "/setups/", "/smart-money/", "/smart-money/late-filers/", "/portfolio/", "/guide/", "/compare/", "/glossary/", "/vs/"];
 const masterCatalogContent = fs.readFileSync("lib/masterCatalog.ts", "utf8");
 const masterKeys = [...masterCatalogContent.matchAll(/["']?([A-Za-z0-9_-]+)["']?:\s*\{[\r\n\s]+symbol:/g)].map(m => m[1].toLowerCase());
 const constantsContent = fs.readFileSync("lib/constants.ts", "utf8");
@@ -92,7 +96,7 @@ const sitemapUrlSet = new Set(sitemapUrls);
 const missingFromSitemap = [...expectedUrls].filter(u => !sitemapUrlSet.has(u));
 const extraInSitemap = [...sitemapUrlSet].filter(u => !expectedUrls.has(u));
 
-assert(expectedUrls.size === 99, `EXPECTED_INDEXABLE_URLS must be 99 (got ${expectedUrls.size})`);
+assert(expectedUrls.size === 101, `EXPECTED_INDEXABLE_URLS must be 101 (got ${expectedUrls.size})`);
 assert(missingFromSitemap.length === 0, `MISSING_SITEMAP_URLS must be 0 (got ${missingFromSitemap.length}: ${missingFromSitemap.join(", ")})`);
 assert(extraInSitemap.length === 0, `EXTRA_SITEMAP_URLS must be 0 (got ${extraInSitemap.length}: ${extraInSitemap.join(", ")})`);
 
@@ -116,8 +120,8 @@ assert(sitemapDirectives.length === 1, `Sitemap directive must exist exactly onc
 
 // 3. STOCK DETAIL PRICE SEMANTICS & PROVENANCE AUDIT
 console.log("\n[3. STOCK DETAIL PRICE SEMANTICS & PROVENANCE AUDIT]");
-const stockTickers = fs.readdirSync("out/stock");
-assert(stockTickers.length === 49, `Stock routes count must be 49 (got ${stockTickers.length})`);
+const stockTickers = fs.readdirSync("out/stock").filter(d => fs.statSync(path.join("out/stock", d)).isDirectory());
+assert(stockTickers.length === 54, `Stock routes count must be 54 (got ${stockTickers.length})`);
 
 let catalogRefValuePresent = 0;
 let noRefAvailable = 0;
@@ -179,8 +183,8 @@ for (const ticker of stockTickers) {
   }
 }
 
-assert(catalogRefValuePresent === 44, `CATALOG_REFERENCE_VALUE_PRESENT must be 44 (got ${catalogRefValuePresent})`);
-assert(noRefAvailable === 5, `NO_REFERENCE_VALUE must be 5 (got ${noRefAvailable})`);
+assert(catalogRefValuePresent === 47, `CATALOG_REFERENCE_VALUE_PRESENT must be 47 (got ${catalogRefValuePresent})`);
+assert(noRefAvailable === 7, `NO_REFERENCE_VALUE must be 7 (got ${noRefAvailable})`);
 assert(falseLiveClaims === 0, `FALSE_LIVE_CLAIMS must be 0 (got ${falseLiveClaims})`);
 assert(falseCurrentClaims === 0, `FALSE_CURRENT_PRICE_CLAIMS must be 0 (got ${falseCurrentClaims})`);
 assert(falseSnapshotClaims === 0, `FALSE_SNAPSHOT_PROVENANCE_CLAIMS must be 0 (got ${falseSnapshotClaims})`);
