@@ -197,6 +197,7 @@ export interface PriceChartProps {
     ema_20?: number | null;
     atr_14?: number | null;
   };
+  currency?: string;
 }
 
 // ⚡ Dedicated Day Trader Timeframes (Intraday Momentum & Execution)
@@ -241,6 +242,7 @@ export default function PriceChart({
   loading = false,
   tradeMarkers,
   technicals,
+  currency,
 }: PriceChartProps) {
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -249,6 +251,9 @@ export default function PriceChart({
   const priceLinesRef = useRef<IPriceLine[]>([]);
   const prevDatasetKeyRef = useRef<string>("");
   const userHasInteractedRef = useRef<boolean>(false);
+
+  const resolvedCurrency = (currency || "").toUpperCase().trim();
+  const currencySymbol = resolvedCurrency === "EUR" ? "€" : (resolvedCurrency === "USD" ? "$" : (resolvedCurrency ? `${resolvedCurrency} ` : ""));
 
   const [initEpoch, setInitEpoch] = useState<number>(0);
   const [renderError, setRenderError] = useState<string | null>(null);
@@ -682,7 +687,7 @@ export default function PriceChart({
             lineStyle: LineStyle.Dashed,
             axisLabelVisible: showInlineAxisLabels,
             title: showInlineAxisLabels
-              ? (entryMin === entryMax ? `Entry: $${entryMin.toFixed(2)}` : `Entry: $${entryMin.toFixed(2)}-$${entryMax.toFixed(2)}`)
+              ? (entryMin === entryMax ? `Entry: ${currencySymbol}${entryMin.toFixed(2)}` : `Entry: ${currencySymbol}${entryMin.toFixed(2)}-${currencySymbol}${entryMax.toFixed(2)}`)
               : "",
           })
         );
@@ -823,8 +828,8 @@ export default function PriceChart({
 
             {typeof liveSpotPrice === "number" && Number.isFinite(liveSpotPrice) && liveSpotPrice > 0 ? (
               <div className="flex flex-wrap items-center gap-1.5">
-                <span aria-label={`Live spot price: $${liveSpotPrice.toFixed(2)}`} className="text-base sm:text-xl font-bold text-emerald-400 tabular-nums">
-                  ${liveSpotPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                <span aria-label={`Live spot price: ${currencySymbol}${liveSpotPrice.toFixed(2)}`} className="text-base sm:text-xl font-bold text-emerald-400 tabular-nums">
+                  {currencySymbol}{liveSpotPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
                 <span
                   className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border ${
@@ -838,14 +843,14 @@ export default function PriceChart({
                 </span>
                 {typeof (analysisReferencePrice ?? currentPrice) === "number" && (
                   <span className="text-[11px] font-mono text-slate-400 sm:border-l sm:border-slate-700 sm:pl-1.5 sm:ml-0.5" title="Completed session baseline for technical indicators">
-                    Analysis Ref: ${(analysisReferencePrice ?? currentPrice)!.toFixed(2)} (Prior Close)
+                    Analysis Ref: {currencySymbol}${(analysisReferencePrice ?? currentPrice)!.toFixed(2)} (Prior Close)
                   </span>
                 )}
               </div>
             ) : typeof currentPrice === "number" && Number.isFinite(currentPrice) && currentPrice > 0 ? (
               <div className="flex items-center gap-1.5">
-                <span aria-label={`Reference price: $${currentPrice.toFixed(2)}`} className="text-base sm:text-xl font-bold text-slate-100 tabular-nums">
-                  ${currentPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                <span aria-label={`Reference price: ${currencySymbol}${currentPrice.toFixed(2)}`} className="text-base sm:text-xl font-bold text-slate-100 tabular-nums">
+                  {currencySymbol}{currentPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
                 {!isIntraday && (
                   <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#162030] text-slate-400 border border-[#243044]" title="Evaluated against last completed session close">
@@ -1137,11 +1142,11 @@ export default function PriceChart({
                     <span>
                       Entry:{" "}
                       <strong className="tabular-nums">
-                        ${optimalExecution.optimal_entry_min.toFixed(2)}
+                        {currencySymbol}{optimalExecution.optimal_entry_min.toFixed(2)}
                         {typeof optimalExecution.optimal_entry_max === "number" &&
                         optimalExecution.optimal_entry_max > 0 &&
                         optimalExecution.optimal_entry_max !== optimalExecution.optimal_entry_min
-                          ? `–$${optimalExecution.optimal_entry_max.toFixed(2)}`
+                          ? `–${currencySymbol}${optimalExecution.optimal_entry_max.toFixed(2)}`
                           : ""}
                       </strong>
                     </span>
@@ -1152,7 +1157,7 @@ export default function PriceChart({
                     <span className={`w-2 h-0.5 inline-block ${optimalExecution.execution_stop_visible !== false ? "bg-rose-400" : "bg-slate-400"}`} aria-hidden="true" />
                     <span>
                       {optimalExecution.execution_stop_visible !== false ? "Stop:" : "Invalidation:"}{" "}
-                      <strong className="tabular-nums">${optimalExecution.stop_loss.toFixed(2)}</strong>
+                      <strong className="tabular-nums">{currencySymbol}{optimalExecution.stop_loss.toFixed(2)}</strong>
                     </span>
                   </span>
                 )}
@@ -1160,7 +1165,7 @@ export default function PriceChart({
                   <span className="inline-flex items-center gap-1 text-emerald-300">
                     <span className="w-2 h-0.5 bg-emerald-400 inline-block" aria-hidden="true" />
                     <span>
-                      T1: <strong className="tabular-nums">${optimalExecution.take_profit_1.toFixed(2)}</strong>
+                      T1: <strong className="tabular-nums">{currencySymbol}{optimalExecution.take_profit_1.toFixed(2)}</strong>
                     </span>
                   </span>
                 )}
@@ -1168,7 +1173,7 @@ export default function PriceChart({
                   <span className="inline-flex items-center gap-1 text-emerald-400">
                     <span className="w-2 h-0.5 bg-emerald-500 inline-block" aria-hidden="true" />
                     <span>
-                      T2: <strong className="tabular-nums">${optimalExecution.take_profit_2.toFixed(2)}</strong>
+                      T2: <strong className="tabular-nums">{currencySymbol}{optimalExecution.take_profit_2.toFixed(2)}</strong>
                     </span>
                   </span>
                 )}
@@ -1176,7 +1181,7 @@ export default function PriceChart({
                   <span className="inline-flex items-center gap-1 text-sky-300">
                     <span className="w-2 h-0.5 bg-sky-400 inline-block" aria-hidden="true" />
                     <span>
-                      20 EMA: <strong className="tabular-nums">${technicals.ema_20.toFixed(2)}</strong>
+                      20 EMA: <strong className="tabular-nums">{currencySymbol}{technicals.ema_20.toFixed(2)}</strong>
                     </span>
                   </span>
                 )}

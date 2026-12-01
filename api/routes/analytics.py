@@ -24,7 +24,11 @@ from analyst_dashboard.analyzers.catalysts import CatalystEngine
 from analyst_dashboard.corporate_events import normalize_corporate_event
 from analyst_dashboard.analyzers.smart_money import SmartMoneyEngine
 from analyst_dashboard.data.fred_fetcher import FredMacroFetcher, normalize_macro_payload
-from analyst_dashboard.data.eodhd_fetcher import EODHDMarketFetcher
+from analyst_dashboard.data.eodhd_fetcher import (
+    EODHDMarketFetcher,
+    GERMAN_PILOT_PROVIDER_SYMBOL_MAP,
+    resolve_eodhd_credential,
+)
 from analyst_dashboard.analyzers.optimal_execution import OptimalExecutionEngine, ACTIONABLE_EXECUTION_STATUSES
 from analyst_dashboard.provenance.evidence_contract import evaluate_factor_provenance
 from analyst_dashboard.data.market_db import MarketDatabaseEngine
@@ -38,6 +42,7 @@ from analyst_dashboard.data.market_price_state import resolve_dual_price_state, 
 from analyst_dashboard.security_master import get_security_master_service
 from api.routes.screener import CONFIRMED_CORPORATE_ACTIONS
 from api.routes.smart_money import sec_fetcher
+from api.publication_guard import enforce_publication_guard
 
 router = APIRouter()
 risk_analyzer = AdvancedRiskAnalyzer()
@@ -613,10 +618,66 @@ _refresh_in_flight: Set[str] = set()
 _refresh_lock = threading.Lock()
 
 
+_PERIOD_TO_DAYS = {
+    "1d": 5,
+    "5d": 10,
+    "1mo": 35,
+    "3mo": 95,
+    "6mo": 185,
+    "1y": 365,
+    "2y": 730,
+    "5y": 1825,
+}
+
+
+def _is_german_pilot_listing(symbol: str) -> bool:
+    """Return True only for the four bounded German Xetra pilot listings."""
+    return symbol.upper().strip() in GERMAN_PILOT_PROVIDER_SYMBOL_MAP
+
+
+def _resolve_active_eodhd_fetcher() -> EODHDMarketFetcher:
+    """Return configured module fetcher, or resolve dynamically from env if set after import."""
+    if eodhd_fetcher.is_configured():
+        return eodhd_fetcher
+    dynamic_cred = resolve_eodhd_credential()
+    if dynamic_cred:
+        return EODHDMarketFetcher(api_key=dynamic_cred)
+    return eodhd_fetcher
+
+
+def _fetch_daily_history_for_symbol(
+    symbol: str,
+    period: str = "6mo",
+    interval: str = "1d",
+    timeout: int = 5,
+) -> Tuple[Optional[pd.DataFrame], Optional[Any], str]:
+    """Fetch OHLCV history, routing the 4 German pilot listings exclusively through EODHD (EOD-only)."""
+    upper = symbol.upper().strip()
+    if _is_german_pilot_listing(upper):
+        if interval != "1d":
+            return None, None, "eodhd_eod_only"
+        active_fetcher = _resolve_active_eodhd_fetcher()
+        if not active_fetcher.is_configured():
+            return None, None, "eodhd_unconfigured"
+        period_days = _PERIOD_TO_DAYS.get(period, 365)
+        try:
+            hist = active_fetcher.fetch_historical_candles(upper, period_days=period_days)
+        except Exception as fetch_err:
+            logger.warning(f"EODHD historical fetch failed for {upper}: {fetch_err}")
+            return None, None, "eodhd_unavailable"
+        if hist is None or hist.empty:
+            return None, None, "eodhd_unavailable"
+        return hist, None, "eodhd"
+
+    ticker_obj = yf.Ticker(upper)
+    hist = ticker_obj.history(period=period, interval=interval, timeout=timeout)
+    return hist, ticker_obj, "yfinance"
+
+
 def _background_refresh_symbol(sym: str) -> None:
     try:
-        hist_fetch = yf.Ticker(sym).history(period="6mo", interval="1d", timeout=5)
-        if not hist_fetch.empty and len(hist_fetch) >= 15:
+        hist_fetch, _, _ = _fetch_daily_history_for_symbol(sym, period="6mo", interval="1d", timeout=5)
+        if hist_fetch is not None and not hist_fetch.empty and len(hist_fetch) >= 15:
             market_db.save_daily_candles(sym, hist_fetch)
             logger.info(f"Background candle refresh completed for {sym}")
     except Exception as e:
@@ -705,11 +766,20 @@ def _compute_single_setup(
         db_candles = market_db.get_daily_candles(sym, limit=252)
         is_stale = _is_history_stale(db_candles)
 
-        if not db_candles or len(db_candles) < 15:
+        if _is_german_pilot_listing(sym):
+            # German pilot listings use EODHD exclusively; never fall back to yfinance or stale cache on missing/error
+            hist_fetch, _, _ = _fetch_daily_history_for_symbol(sym, period="6mo", interval="1d", timeout=3)
+            if hist_fetch is not None and not hist_fetch.empty and len(hist_fetch) >= 15:
+                market_db.save_daily_candles(sym, hist_fetch)
+                db_candles = market_db.get_daily_candles(sym, limit=252)
+                is_stale = _is_history_stale(db_candles)
+            else:
+                return None
+        elif not db_candles or len(db_candles) < 15:
             # Cold cache miss with zero stored candles: bounded synchronous attempt
             try:
-                hist_fetch = yf.Ticker(sym).history(period="6mo", interval="1d", timeout=3)
-                if not hist_fetch.empty and len(hist_fetch) >= 15:
+                hist_fetch, _, _ = _fetch_daily_history_for_symbol(sym, period="6mo", interval="1d", timeout=3)
+                if hist_fetch is not None and not hist_fetch.empty and len(hist_fetch) >= 15:
                     market_db.save_daily_candles(sym, hist_fetch)
                     db_candles = market_db.get_daily_candles(sym, limit=252)
                     is_stale = _is_history_stale(db_candles)
@@ -746,7 +816,10 @@ def get_tactical_setups(
         clean_role = "LONG_TERM"
 
     if tickers is not None and isinstance(tickers, str) and tickers.strip():
-        symbols = [t.strip().upper() for t in tickers.replace(",", " ").split() if t.strip() and SYMBOL_REGEX.match(t.strip().upper())]
+        raw_list = [t.strip() for t in tickers.replace(",", " ").split() if t.strip()]
+        for t in raw_list:
+            enforce_publication_guard(t, response=response)
+        symbols = [t.upper() for t in raw_list if SYMBOL_REGEX.match(t.upper())]
     else:
         symbols = DAY_TRADER_CANDIDATES if clean_role == "DAY_TRADER" else LONG_TERM_CANDIDATES
 
@@ -848,6 +921,8 @@ def get_tactical_setup_for_symbol(
 ):
     """Fetch authoritative tactical trade setup calculated specifically for a single symbol.
     Returns authentic technical evaluation, execution status, and explicit rejection rationale if suppressed."""
+    enforce_publication_guard(symbol, response=response)
+
     if response is not None and hasattr(response, "headers"):
         response.headers["Cache-Control"] = "public, max-age=15, s-maxage=30, must-revalidate"
 
@@ -871,7 +946,38 @@ def get_tactical_setup_for_symbol(
     is_stale = _is_history_stale(db_candles)
 
     # Perform a single on-demand fetch if missing, insufficient, or stale
-    if not db_candles or len(db_candles) < 15 or is_stale:
+    if _is_german_pilot_listing(upper):
+        hist_fetch, _, source_tag = _fetch_daily_history_for_symbol(upper, period="6mo", interval="1d", timeout=5)
+        if hist_fetch is None or hist_fetch.empty:
+            raise HTTPException(
+                status_code=503,
+                detail=f"Market data unavailable for {upper} via EODHD ({source_tag}).",
+            )
+        pruned_hist, prune_meta = validate_and_prune_daily_history(
+            hist_fetch, is_crypto=False, exchange="XETR", require_provider_finalization=True
+        )
+        if not prune_meta["valid"]:
+            bars_count = prune_meta.get("bars_count", 0)
+            raise HTTPException(
+                status_code=422,
+                detail=f"Asset {upper} has only {bars_count} completed daily sessions on record. Minimum 15 required.",
+            )
+        market_db.save_daily_candles(upper, pruned_hist)
+        db_candles = market_db.get_daily_candles(upper, limit=252)
+        if not db_candles and not pruned_hist.empty:
+            db_candles = [
+                {
+                    "time": idx.strftime("%Y-%m-%d") if hasattr(idx, "strftime") else str(idx)[:10],
+                    "open": float(r["Open"]),
+                    "high": float(r["High"]),
+                    "low": float(r["Low"]),
+                    "close": float(r["Close"]),
+                    "volume": int(r.get("Volume", 0)),
+                }
+                for idx, r in pruned_hist.iterrows()
+            ]
+        is_stale = False
+    elif not db_candles or len(db_candles) < 15 or is_stale:
         try:
             ticker_obj = yf.Ticker(upper)
             hist_fetch = ticker_obj.history(period="6mo", interval="1d", timeout=5)
@@ -945,19 +1051,24 @@ def get_tactical_setup_for_symbol(
         )
 
 
-_XNYS_CALENDAR = None
+_EXCHANGE_CALENDARS: Dict[str, Any] = {}
 
 
 def get_exchange_calendar(exchange: str = "XNYS"):
-    """Cached accessor for exchange calendar instance."""
-    global _XNYS_CALENDAR
-    if _XNYS_CALENDAR is None:
+    """Cached accessor for exchange calendar instance. Supports multi-exchange caching."""
+    clean_ex = (exchange or "XNYS").upper().strip()
+    if clean_ex in ("XETRA", "FRA", "GER"):
+        clean_ex = "XETR"
+    elif clean_ex in ("NYSE", "NASDAQ", "BATS", "ARCA"):
+        clean_ex = "XNYS"
+
+    if clean_ex not in _EXCHANGE_CALENDARS:
         try:
-            _XNYS_CALENDAR = xcals.get_calendar(exchange)
+            _EXCHANGE_CALENDARS[clean_ex] = xcals.get_calendar(clean_ex)
         except Exception as e:
-            logger.warning(f"Could not load exchange calendar {exchange}: {e}")
-            _XNYS_CALENDAR = None
-    return _XNYS_CALENDAR
+            logger.warning(f"Could not load exchange calendar {clean_ex}: {e}")
+            _EXCHANGE_CALENDARS[clean_ex] = None
+    return _EXCHANGE_CALENDARS.get(clean_ex)
 
 
 def is_valid_daily_bar(open_val: Any, high_val: Any = None, low_val: Any = None, close_val: Any = None, volume_val: Any = None) -> bool:
@@ -1005,7 +1116,14 @@ def is_valid_daily_bar(open_val: Any, high_val: Any = None, low_val: Any = None,
     return True
 
 
-def get_daily_bar_session_state(bar_timestamp: Any, now_utc: Optional[datetime] = None, exchange: str = "XNYS", is_crypto: bool = False) -> str:
+def get_daily_bar_session_state(
+    bar_timestamp: Any,
+    now_utc: Optional[datetime] = None,
+    exchange: str = "XNYS",
+    is_crypto: bool = False,
+    require_provider_finalization: bool = False,
+    provider_finalized: Optional[bool] = None,
+) -> str:
     """Evaluates the market session state of a daily bar timestamp.
 
     Returns:
@@ -1024,35 +1142,90 @@ def get_daily_bar_session_state(bar_timestamp: Any, now_utc: Optional[datetime] 
     else:
         now_utc = now_utc.astimezone(timezone.utc)
 
+    cal = get_exchange_calendar(exchange)
+    cal_tz = getattr(cal, "tz", None) if cal is not None else None
+
     try:
         ts = pd.Timestamp(bar_timestamp)
-        if ts.tz is not None:
-            ts_utc = ts.tz_convert("UTC")
-            bar_date = ts_utc.date()
+        if ts.tz is not None and cal_tz is not None:
+            # Convert timezone-aware bar timestamp to exchange-local timezone
+            # to preserve authoritative session date (e.g. 00:00:00 CET on Nov 30 is Nov 30, not Nov 29)
+            ts_local = ts.tz_convert(cal_tz)
+            bar_date = ts_local.date()
         else:
             bar_date = ts.date()
     except Exception:
         return "INVALID_SESSION"
 
-    today_utc = now_utc.date()
+    # Evaluate current date in exchange-local time if calendar is known, else UTC
+    if cal_tz is not None:
+        try:
+            today_eval = now_utc.astimezone(cal_tz).date()
+        except Exception:
+            today_eval = now_utc.date()
+    else:
+        today_eval = now_utc.date()
 
-    if bar_date > today_utc:
+    if bar_date > today_eval:
         return "FUTURE_SESSION"
 
     if is_crypto:
-        if bar_date < today_utc:
+        if bar_date < today_eval:
             return "COMPLETED_EXCHANGE_SESSION"
         return "CURRENT_OPEN_SESSION"
 
-    cal = get_exchange_calendar(exchange)
     if cal is not None:
         try:
             date_str = bar_date.strftime("%Y-%m-%d")
+            # Scheduled Closure Check (Weekends & Exchange Holidays):
+            # If the exchange calendar designates the date as a non-session day,
+            # any daily bar asserting this date is INVALID_SESSION.
             if not cal.is_session(date_str):
                 return "INVALID_SESSION"
 
             session_close = cal.session_close(date_str)
+            # Deutsche Börse Cash Market Trading Architecture (Xetra T7):
+            # 1. Calendar Close (Continuous Trading): concludes at 17:30:00 Europe/Berlin (CET/CEST).
+            # 2. Closing Auction (Schlussauktion): begins at 17:30:00 with scheduled price determination
+            #    at 17:35:00 plus randomized uncrossing end (Zufallsendung) of up to 30 seconds
+            #    (17:35:00–17:35:30 Europe/Berlin).
+            # 3. Post-Trading (Nachhandel): runs 17:35:30 to 20:00:00 Europe/Berlin for order maintenance
+            #    and trade reporting, but continuous order matching is closed.
+            # 4. ARX Daily-Bar Completion Policy (ARX_XETRA_AUCTION_BUFFER):
+            #    Daily OHLCV bars incorporate the official closing auction price. Because randomized
+            #    uncrossing can continue until 17:35:30 Europe/Berlin, marking bars complete at 17:35:00
+            #    is premature. Under ARX conservative policy (not an official exchange guarantee),
+            #    daily bars are marked COMPLETED_EXCHANGE_SESSION only after the 30-second uncrossing
+            #    window concludes (17:30:00 + 5 minutes 30 seconds = 17:35:30 Europe/Berlin).
+            # 5. Downstream Provider Finalization vs Exchange Auction Completion:
+            #    The auction uncrossing at 17:35:30 Europe/Berlin establishes exchange matching conclusion,
+            #    but does NOT establish that downstream market data providers (e.g. yfinance, EODHD)
+            #    have finalized their daily OHLCV bars. Under conservative policy, when provider finalization
+            #    is required, same-day bars (bar_date == today_eval) remain unfinalized (CURRENT_OPEN_SESSION)
+            #    until explicit provider settlement verification or until the next trading day commences.
+            clean_ex = exchange.upper().strip()
+            if clean_ex in ("XETR", "XETRA", "FRA", "GER"):
+                session_close = session_close + pd.Timedelta(minutes=5, seconds=30)
+
             if now_utc >= session_close:
+                if require_provider_finalization:
+                    if provider_finalized is True:
+                        return "COMPLETED_EXCHANGE_SESSION"
+                    elif provider_finalized is False:
+                        return "CURRENT_OPEN_SESSION"
+                    else:
+                        # Conservative default: without explicit provider confirmation,
+                        # unverified daily bar remains excluded until the next scheduled exchange session opens
+                        try:
+                            next_session_ts = cal.next_session(date_str)
+                            next_session_open = cal.session_open(next_session_ts)
+                            if now_utc < next_session_open:
+                                return "CURRENT_OPEN_SESSION"
+                            return "COMPLETED_EXCHANGE_SESSION"
+                        except Exception as e:
+                            logger.warning(f"Error checking next session open for {date_str}: {e}")
+                            if bar_date >= today_eval:
+                                return "CURRENT_OPEN_SESSION"
                 return "COMPLETED_EXCHANGE_SESSION"
 
             session_open = cal.session_open(date_str)
@@ -1062,27 +1235,116 @@ def get_daily_bar_session_state(bar_timestamp: Any, now_utc: Optional[datetime] 
             return "CURRENT_OPEN_SESSION"
         except Exception as e:
             logger.warning(f"Error evaluating exchange calendar session for {bar_date}: {e}")
-            if bar_date < today_utc:
+            if bar_date < today_eval:
                 return "COMPLETED_EXCHANGE_SESSION"
             return "CURRENT_OPEN_SESSION"
     else:
-        if bar_date < today_utc:
+        if bar_date < today_eval:
             return "COMPLETED_EXCHANGE_SESSION"
         return "CURRENT_OPEN_SESSION"
+
+
+def verify_daily_bar_provider_finalization(
+    bar_date: Any,
+    now_utc: Optional[datetime] = None,
+    exchange: str = "XETR",
+    provider_timestamp: Optional[datetime] = None,
+) -> Tuple[bool, str]:
+    """Audits daily bar provider finalization against exchange session close and EOD settlement SLA.
+
+    Distinguishes:
+    1. Calendar close (17:30:00 Europe/Berlin on Xetra)
+    2. Auction buffer completion (17:35:30 Europe/Berlin)
+    3. Provider finalization (EOD settlement / overnight freeze / next trading session open)
+
+    Returns:
+    (is_finalized, reason_or_status)
+    """
+    if now_utc is None:
+        now_utc = datetime.now(timezone.utc)
+    elif now_utc.tzinfo is None:
+        now_utc = now_utc.replace(tzinfo=timezone.utc)
+
+    cal = get_exchange_calendar(exchange)
+    cal_tz = getattr(cal, "tz", None) if cal is not None else None
+
+    try:
+        ts = pd.Timestamp(bar_date)
+        if ts.tz is not None and cal_tz is not None:
+            b_date = ts.tz_convert(cal_tz).date()
+        else:
+            b_date = ts.date()
+    except Exception:
+        return False, "INVALID_BAR_DATE"
+
+    if cal_tz is not None:
+        try:
+            today_eval = now_utc.astimezone(cal_tz).date()
+        except Exception:
+            today_eval = now_utc.date()
+    else:
+        today_eval = now_utc.date()
+
+    if b_date > today_eval:
+        return False, "FUTURE_SESSION_UNFINALIZED"
+
+    date_str = b_date.strftime("%Y-%m-%d")
+    clean_ex = exchange.upper().strip()
+
+    # Scheduled closures (weekends, holidays): non-session date is invalid
+    if cal is not None and not cal.is_session(date_str):
+        return False, "INVALID_SESSION"
+
+    # Explicit verified provider timestamp check
+    if provider_timestamp is not None:
+        p_ts = provider_timestamp if provider_timestamp.tzinfo else provider_timestamp.replace(tzinfo=timezone.utc)
+        if p_ts > now_utc:
+            return False, "FUTURE_DATED_PROVIDER_TIMESTAMP"
+        if cal is not None:
+            s_close = cal.session_close(date_str)
+            if clean_ex in ("XETR", "XETRA", "FRA", "GER"):
+                s_close = s_close + pd.Timedelta(minutes=5, seconds=30)
+            if p_ts >= s_close:
+                return True, "PROVIDER_TIMESTAMP_POST_AUCTION_VERIFIED"
+            return False, "PROVIDER_TIMESTAMP_PRE_AUCTION_INCOMPLETE"
+
+    # Conservative default policy under ARX German expansion:
+    # Without documented provider finality evidence, exclude the bar until the next exchange trading session opens.
+    if cal is not None:
+        try:
+            next_session_ts = cal.next_session(date_str)
+            next_session_open = cal.session_open(next_session_ts)
+            if now_utc >= next_session_open:
+                return True, "NEXT_TRADING_SESSION_COMMENCED"
+            return False, "CONSERVATIVELY_EXCLUDED_UNTIL_NEXT_TRADING_SESSION"
+        except Exception as e:
+            logger.warning(f"Error checking next trading session for {b_date}: {e}")
+
+    # Fallback if no exchange calendar available:
+    if b_date < today_eval:
+        return True, "PRIOR_CALENDAR_DAY_ELAPSED"
+
+    return False, "CONSERVATIVELY_EXCLUDED_UNTIL_NEXT_TRADING_SESSION"
 
 
 def validate_and_prune_daily_history(
     df: Optional[pd.DataFrame],
     is_crypto: bool = False,
-    now_utc: Optional[datetime] = None
+    now_utc: Optional[datetime] = None,
+    exchange: str = "XNYS",
+    require_provider_finalization: bool = True,
+    provider_finalized: Optional[bool] = None,
 ) -> Tuple[Optional[pd.DataFrame], Dict[str, Any]]:
     """Prunes trailing invalid or open session bars and enforces interior numeric integrity.
 
     Invariants:
     1. CURRENT_OPEN_SESSION_DAILY_BAR is excluded from daily decision analytics.
-    2. Trailing bars with NaN/null/non-positive close or open session state are trimmed back
+    2. Conservative provider-finalization policy: same-day daily bars without documented
+       provider settlement guarantee (provider_finalized=True) remain excluded until the next
+       trading session begins.
+    3. Trailing bars with NaN/null/non-positive close or open session state are trimmed back
        to the last COMPLETED_EXCHANGE_SESSION.
-    3. Interior corruption (NaN/null/invalid rows in the middle) is strictly rejected
+    4. Interior corruption (NaN/null/invalid rows in the middle) is strictly rejected
        (NEVER silently dropped, to avoid time-series and indicator distortion).
     """
     meta = {
@@ -1113,7 +1375,14 @@ def validate_and_prune_daily_history(
         is_bar_valid = is_valid_daily_bar(
             last_row["Open"], last_row["High"], last_row["Low"], last_row["Close"], last_row.get("Volume", 0)
         )
-        session_state = get_daily_bar_session_state(last_idx, now_utc=now_utc, is_crypto=is_crypto)
+        session_state = get_daily_bar_session_state(
+            last_idx,
+            now_utc=now_utc,
+            exchange=exchange,
+            is_crypto=is_crypto,
+            require_provider_finalization=require_provider_finalization,
+            provider_finalized=provider_finalized,
+        )
 
         if is_bar_valid and session_state == "COMPLETED_EXCHANGE_SESSION":
             break
@@ -1176,6 +1445,8 @@ def get_asset_analytics(
     response: Response = None,
 ):
     """Fetch live market data, calculate intraday technicals, Cornish-Fisher risk, Self-Healing Audit & Market Graph."""
+    enforce_publication_guard(symbol, response=response)
+
     if response is not None and hasattr(response, "headers"):
         response.headers["Cache-Control"] = "public, max-age=15, s-maxage=60, stale-while-revalidate=86400"
         response.headers["CDN-Cache-Control"] = "max-age=60, stale-while-revalidate=86400"
@@ -1232,15 +1503,30 @@ def get_asset_analytics(
             clean_period = "1mo" if clean_period not in ["1d", "5d", "1mo"] else clean_period
 
         provider_source = "yfinance_crypto" if is_crypto_sym else "yfinance"
-        ticker_obj = yf.Ticker(fetch_sym)
-        try:
-            hist = ticker_obj.history(period=clean_period, interval=clean_interval)
-        except Exception as fetch_err:
-            logger.warning(f"Live market data fetch failed for {fetch_sym}: {fetch_err}")
-            hist = None
+        is_german_sym = _is_german_pilot_listing(upper_sym) or upper_sym.endswith(".DE")
+        resolved_exchange = "24/7" if is_crypto_sym else ("XETR" if is_german_sym else "XNYS")
+
+        if _is_german_pilot_listing(upper_sym):
+            hist, ticker_obj, provider_source = _fetch_daily_history_for_symbol(
+                upper_sym, period=clean_period, interval=clean_interval
+            )
+            if provider_source in ("eodhd_unconfigured", "eodhd_unavailable", "eodhd_eod_only"):
+                raise HTTPException(
+                    status_code=503,
+                    detail=f"Market data unavailable for German pilot listing {upper_sym} ({provider_source}).",
+                )
+        else:
+            ticker_obj = yf.Ticker(fetch_sym)
+            try:
+                hist = ticker_obj.history(period=clean_period, interval=clean_interval)
+            except Exception as fetch_err:
+                logger.warning(f"Live market data fetch failed for {fetch_sym}: {fetch_err}")
+                hist = None
 
         if clean_interval == "1d":
-            pruned_hist, prune_meta = validate_and_prune_daily_history(hist, is_crypto=is_crypto_sym)
+            pruned_hist, prune_meta = validate_and_prune_daily_history(
+                hist, is_crypto=is_crypto_sym, exchange=resolved_exchange, require_provider_finalization=True
+            )
             if prune_meta["valid"]:
                 hist = pruned_hist
             else:
@@ -1251,7 +1537,7 @@ def get_asset_analytics(
                 ticker_obj = yf.Ticker(f"{upper_sym}-USD")
                 try:
                     crypto_hist = ticker_obj.history(period=clean_period, interval=clean_interval)
-                    c_pruned, c_meta = validate_and_prune_daily_history(crypto_hist, is_crypto=True)
+                    c_pruned, c_meta = validate_and_prune_daily_history(crypto_hist, is_crypto=True, exchange="24/7")
                     if c_meta["valid"]:
                         hist = c_pruned
                         provider_source = "yfinance_crypto"
@@ -1273,7 +1559,9 @@ def get_asset_analytics(
                             "Volume": c["volume"],
                         })
                     db_df = pd.DataFrame(hist_data, index=pd.to_datetime([c["time"] for c in db_candles]))
-                    db_pruned, db_meta = validate_and_prune_daily_history(db_df, is_crypto=is_crypto_sym)
+                    db_pruned, db_meta = validate_and_prune_daily_history(
+                        db_df, is_crypto=is_crypto_sym, exchange=resolved_exchange, require_provider_finalization=True
+                    )
                     if db_meta["valid"]:
                         hist = db_pruned
                         provider_source = "sqlite_cache"
@@ -1401,6 +1689,18 @@ def get_asset_analytics(
             instrument_obj = sec_master_service.get_or_resolve_instrument(upper_sym)
             sec_type_val = instrument_obj.security_type
             asset_class_val = instrument_obj.asset_class
+            resolved_inst_currency = getattr(instrument_obj, "currency", None)
+            if not resolved_inst_currency and ticker_obj is not None:
+                fast_info = getattr(ticker_obj, "fast_info", None)
+                if fast_info and hasattr(fast_info, "currency") and fast_info.currency:
+                    resolved_inst_currency = str(fast_info.currency).upper().strip()
+                elif hasattr(ticker_obj, "history_metadata") and isinstance(ticker_obj.history_metadata, dict):
+                    meta_curr = ticker_obj.history_metadata.get("currency")
+                    if meta_curr:
+                        resolved_inst_currency = str(meta_curr).upper().strip()
+            if resolved_inst_currency:
+                resolved_inst_currency = str(resolved_inst_currency).upper().strip()
+
             instrument_envelope = {
                 "symbol": instrument_obj.symbol,
                 "provider_symbol": instrument_obj.provider_symbol,
@@ -1411,6 +1711,13 @@ def get_asset_analytics(
                 "classification_status": instrument_obj.classification_status.value if hasattr(instrument_obj.classification_status, "value") else str(instrument_obj.classification_status),
                 "execution_eligibility": instrument_obj.execution_eligibility.value if hasattr(instrument_obj.execution_eligibility, "value") else str(instrument_obj.execution_eligibility),
                 "classification_authority": instrument_obj.classification_authority,
+                "isin": getattr(instrument_obj, "isin", None),
+                "mic": getattr(instrument_obj, "mic", None),
+                "share_class": getattr(instrument_obj, "share_class", None),
+                "currency": resolved_inst_currency,
+                "exchange_timezone": getattr(instrument_obj, "exchange_timezone", None),
+                "country_of_listing": getattr(instrument_obj, "country_of_listing", None),
+                "stable_identifiers": instrument_obj.stable_identifiers,
             }
         except Exception as e:
             logger.warning(f"Security Master resolution failed for {upper_sym}: {e}")
@@ -1426,6 +1733,10 @@ def get_asset_analytics(
                 "classification_status": "UNVERIFIED",
                 "execution_eligibility": "FAIL_CLOSED",
                 "classification_authority": "ARX_SERVER_SECURITY_MASTER",
+                "currency": None,
+                "exchange_timezone": None,
+                "country_of_listing": None,
+                "stable_identifiers": {},
             }
 
         # Resolve authoritative exchange calendar and timezone metadata
@@ -1469,7 +1780,7 @@ def get_asset_analytics(
             info = INFO_CACHE[upper_sym][1]
         else:
             try:
-                info = ticker_obj.info or {}
+                info = (ticker_obj.info or {}) if ticker_obj is not None else {}
                 if info:
                     INFO_CACHE[upper_sym] = (now_ts, info)
             except Exception:
@@ -1581,7 +1892,7 @@ def get_asset_analytics(
         # Extract and normalize corporate events & earnings schedule
         cal_data = None
         try:
-            cal_data = ticker_obj.calendar
+            cal_data = ticker_obj.calendar if ticker_obj is not None else None
         except Exception:
             pass
         corporate_event = normalize_corporate_event(
@@ -1942,6 +2253,7 @@ def get_asset_analytics(
             "interval": clean_interval,
             "userRole": clean_role,
             "currentPrice": effective_display_price,
+            "currency": instrument_envelope.get("currency"),
             "liveSpotPrice": live_spot_price,
             "liveObservedAt": market_price_state.live_observed_at,
             "liveSource": market_price_state.live_source,

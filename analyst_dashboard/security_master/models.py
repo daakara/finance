@@ -99,6 +99,30 @@ class CanonicalInstrument(BaseModel):
         default="",
         description="ISO 8601 UTC timestamp of when classification was resolved"
     )
+    isin: Optional[str] = Field(
+        default=None,
+        description="International Securities Identification Number (e.g. DE0007164600)"
+    )
+    mic: Optional[str] = Field(
+        default=None,
+        description="Market Identifier Code (e.g. XETR, XNYS)"
+    )
+    share_class: Optional[str] = Field(
+        default=None,
+        description="Share class designation (e.g. Preferred, Ordinary)"
+    )
+    currency: Optional[str] = Field(
+        default=None,
+        description="Trading and quotation currency (e.g. USD, EUR)"
+    )
+    exchange_timezone: str = Field(
+        default="America/New_York",
+        description="Operating exchange timezone (e.g. America/New_York, Europe/Berlin)"
+    )
+    country_of_listing: Optional[str] = Field(
+        default=None,
+        description="Country of primary listing venue (e.g. US, DE)"
+    )
     stable_identifier: Optional[str] = Field(
         default=None,
         description="Primary provider-stable identifier (FIGI)"

@@ -346,6 +346,7 @@ describe("Gate 1: Trade-Marker Classification, Venue Claims & Date Provenance Tr
         interval="1y_hist"
         onIntervalChange={vi.fn()}
         tradeMarkers={markers}
+        currency="USD"
       />
     );
 
@@ -425,6 +426,7 @@ describe("Gate 2: Mobile Chart Readability, Grouping Access, Control Separation 
         interval="1y_hist"
         onIntervalChange={handleIntervalChange}
         tradeMarkers={sampleMarkers}
+        currency="USD"
         optimalExecution={{
           optimal_entry_min: 164.41,
           optimal_entry_max: 179.17,

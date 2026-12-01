@@ -48,6 +48,7 @@ export default function PreFlightChecklistModal({
   assetClass,
   securityType,
   verdict,
+  currency,
 }: PreFlightChecklistModalProps) {
   const [copied, setCopied] = useState<boolean>(false);
   const [vernacularMode, setVernacularMode] = useState<"PLAIN_ENGLISH" | "PRO_QUANT">(isDayTrader ? "PRO_QUANT" : "PLAIN_ENGLISH");
@@ -179,6 +180,9 @@ export default function PreFlightChecklistModal({
   const isCleared = isActionableGranted && evalResult.isCleared;
   const isCatalystConfirmed = catalystEvidence?.confirmationStatus === "CONFIRMED";
 
+  const resolvedCurrency = (currency || "").toUpperCase().trim();
+  const currencySymbol = resolvedCurrency === "EUR" ? "€" : (resolvedCurrency === "USD" ? "$" : (resolvedCurrency ? `${resolvedCurrency} ` : ""));
+
   const cleanSym = (symbol || "ASSET").toUpperCase().replace("-USD", "");
   const catalogItem = MASTER_ASSET_CATALOG[cleanSym];
   const isPriceValid = typeof currentPrice === "number" && !isNaN(currentPrice) && currentPrice > 0;
@@ -222,29 +226,29 @@ export default function PreFlightChecklistModal({
   const renderCheck2Detail = () => {
     if (isStage4) {
       return isPlain
-        ? `⚠️ Watchlist Only: Readiness input price ($${safePrice.toFixed(2)}) is in Stage 4 correction below 50-day average. Await base formation.`
-        : `Stage 4 correction structure: Readiness input ($${safePrice.toFixed(2)}) requires 50-day breakout pivot ${safePivot !== null ? `above $${safePivot.toFixed(2)}` : "(pivot uncalculated)"}.`;
+        ? `⚠️ Watchlist Only: Readiness input price (${currencySymbol}${safePrice.toFixed(2)}) is in Stage 4 correction below 50-day average. Await base formation.`
+        : `Stage 4 correction structure: Readiness input (${currencySymbol}${safePrice.toFixed(2)}) requires 50-day breakout pivot ${safePivot !== null ? `above ${currencySymbol}${safePivot.toFixed(2)}` : "(pivot uncalculated)"}.`;
     }
     if (safeEntryMin === null || safeEntryMax === null) {
       return "Optimal buy zone levels uncalculated. Awaiting technical structure.";
     }
     if (isExtendedAboveZone) {
       return isPlain
-        ? `⚠️ Extended: Price is above ideal buy zone ($${safeEntryMin.toFixed(2)} - $${safeEntryMax.toFixed(2)}). Wait for pullback.`
+        ? `⚠️ Extended: Price is above ideal buy zone (${currencySymbol}${safeEntryMin.toFixed(2)} - ${currencySymbol}${safeEntryMax.toFixed(2)}). Wait for pullback.`
         : "Extended structure: Readiness input is above value area. Chasing creates negative R:R risk.";
     }
     if (isWithinTolerance) {
       return isPlain
-        ? `Readiness input price ($${safePrice.toFixed(2)}) is slightly above preferred buying range ($${safeEntryMin.toFixed(2)} - $${safeEntryMax.toFixed(2)}), within allowable extension tolerance (+2%). Defending key support.`
-        : `Readiness input price ($${safePrice.toFixed(2)}) is above corridor ceiling ($${safeEntryMax.toFixed(2)}) within +2% extension tolerance. Defending key moving average support (20 EMA / 50 SMA).`;
+        ? `Readiness input price (${currencySymbol}${safePrice.toFixed(2)}) is slightly above preferred buying range (${currencySymbol}${safeEntryMin.toFixed(2)} - ${currencySymbol}${safeEntryMax.toFixed(2)}), within allowable extension tolerance (+2%). Defending key support.`
+        : `Readiness input price (${currencySymbol}${safePrice.toFixed(2)}) is above corridor ceiling (${currencySymbol}${safeEntryMax.toFixed(2)}) within +2% extension tolerance. Defending key moving average support (20 EMA / 50 SMA).`;
     }
     if (isBelowCorridor) {
       return isPlain
-        ? `Readiness input price ($${safePrice.toFixed(2)}) is below preferred buying range ($${safeEntryMin.toFixed(2)} - $${safeEntryMax.toFixed(2)}).`
-        : `Readiness input price ($${safePrice.toFixed(2)}) is below preferred accumulation corridor ($${safeEntryMin.toFixed(2)}–$${safeEntryMax.toFixed(2)}).`;
+        ? `Readiness input price (${currencySymbol}${safePrice.toFixed(2)}) is below preferred buying range (${currencySymbol}${safeEntryMin.toFixed(2)} - ${currencySymbol}${safeEntryMax.toFixed(2)}).`
+        : `Readiness input price (${currencySymbol}${safePrice.toFixed(2)}) is below preferred accumulation corridor (${currencySymbol}${safeEntryMin.toFixed(2)}–${currencySymbol}${safeEntryMax.toFixed(2)}).`;
     }
     return isPlain
-      ? `Readiness input price ($${safePrice.toFixed(2)}) is inside the verified buying range defending key support.`
+      ? `Readiness input price (${currencySymbol}${safePrice.toFixed(2)}) is inside the verified buying range defending key support.`
       : "Defending key moving average support (20 EMA / 50 SMA).";
   };
 
@@ -353,12 +357,12 @@ export default function PreFlightChecklistModal({
     ? `${exportHeaderNotice}### 📋 ARX Terminal Trade Plan: ${symbol}
 - **Date**: ${new Date().toISOString().split("T")[0]}
 - **Asset**: ${symbol} | **Mode**: ${isDayTrader ? "⚡ Day Trader" : "🏛️ Swing / Long-Term Compounder"}
-- **Current Price**: $${safePrice.toFixed(2)}
+- **Current Price**: ${currencySymbol}${safePrice.toFixed(2)}
 - **Buy Zone**: ${entryZoneStr}
 - **Stop Loss**: ${stopLossStr}
 - **Profit Goal 1 (TP1)**: ${target1Str}
 - **Profit Goal 2 (TP2 Runner)**: ${target2Str}
-- **Tactical Rule (Protected Trailing Transition)**: ${safeTarget !== null ? `When Profit Goal 1 ($${safeTarget.toFixed(2)}) is hit, sell 50% of position and immediately move Stop Loss on remaining 50% to purchase price ($${safePrice.toFixed(2)}) to lock in a protected trade.` : "Establish verified target levels before executing tactical scaling rules."}
+- **Tactical Rule (Protected Trailing Transition)**: ${safeTarget !== null ? `When Profit Goal 1 (${currencySymbol}${safeTarget.toFixed(2)}) is hit, sell 50% of position and immediately move Stop Loss on remaining 50% to purchase price (${currencySymbol}${safePrice.toFixed(2)}) to lock in a protected trade.` : "Establish verified target levels before executing tactical scaling rules."}
 - **Setup**: ${setupPattern || "Minervini VCP Pattern"}
 - **Pre-Flight Score**: ${passedCount}/${totalCount} Checks Passed (${convictionPct}% Checklist · ${failedCount} Failed · ${unavailableCount} Unavailable · Evidence: ${availableCount}/${totalCount} available) · ${clearanceExportLabelPlain}
 
@@ -367,11 +371,11 @@ export default function PreFlightChecklistModal({
     : `${exportHeaderNotice}### 📋 ARX Institutional Execution Brief: ${symbol}
 - **Date**: ${new Date().toISOString().split("T")[0]}
 - **Asset**: ${symbol} | **Mode**: ${isDayTrader ? "Intraday Momentum Pullback" : "Swing / Compounder Accumulation"}
-- **Readiness input**: $${safePrice.toFixed(2)} | **Optimal Entry**: ${entryZoneStr}
+- **Readiness input**: ${currencySymbol}${safePrice.toFixed(2)} | **Optimal Entry**: ${entryZoneStr}
 - **Hard Stop / Invalidation**: ${stopLossStr}
 - **Target 1 (TP1)**: ${target1Str}
 - **Target 2 (TP2 Runner)**: ${target2Str}
-- **Execution Rule (Protected Trailing Ratchet)**: ${safeTarget !== null ? `Scale 0.50x tranche @ TP1 ($${safeTarget.toFixed(2)}). Ratchet trailing stop to cost basis ($${safePrice.toFixed(2)}) to ensure protected runner convexity.` : "Establish verified target levels before executing tactical scaling rules."}
+- **Execution Rule (Protected Trailing Ratchet)**: ${safeTarget !== null ? `Scale 0.50x tranche @ TP1 (${currencySymbol}${safeTarget.toFixed(2)}). Ratchet trailing stop to cost basis (${currencySymbol}${safePrice.toFixed(2)}) to ensure protected runner convexity.` : "Establish verified target levels before executing tactical scaling rules."}
 - **Risk/Reward**: ${isRRValid && hasExecutionLevels && isLevelDirectionValid ? `${safeRR.toFixed(2)}:1 (${PREFLIGHT_CONFIG.REQUIRED_RR_LABEL})` : `Unavailable (${PREFLIGHT_CONFIG.REQUIRED_RR_LABEL})`}
 - **Setup Pattern**: ${setupPattern || "Minervini VCP"}
 - **Pre-Flight Clearance**: ${passedCount}/${totalCount} Checks Passed (${convictionPct}% Checklist · ${failedCount} Failed · ${unavailableCount} Unavailable · Evidence: ${availableCount}/${totalCount} available) — ${clearanceExportLabelPro}

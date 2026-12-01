@@ -453,6 +453,7 @@ function TerminalContent() {
       securityType: (data as any)?.securityType ?? (data?.canonicalInstrument as any)?.security_type,
       verdict: (data?.factorScores as any)?.verdict ?? (data?.dnaScores as any)?.verdict,
       factorScores: (data as any)?.factorScores,
+      currency: data?.currency,
     };
   }, [selectedSymbol, data, macroData, userRole]);
 
@@ -811,6 +812,7 @@ function TerminalContent() {
                     }
                     loading={loading}
                     technicals={data?.symbol?.toUpperCase() === selectedSymbol.toUpperCase() ? data?.technicals : undefined}
+                    currency={data?.currency}
                   />
                 </div>
               }
@@ -834,7 +836,9 @@ function TerminalContent() {
                         }
                         return String(raw);
                       };
-                      return `Readiness input: $${canonicalPreflightInputs.currentPrice.toFixed(2)}. Setup reference: ${data?.analysisReferencePrice ?? "unavailable"} (${data?.analysisReferenceSource ?? "source unavailable"}; ${data?.analysisReferenceDate ?? "timestamp unavailable"}). Market observation: ${data?.liveSpotPrice ?? "unavailable"} (${data?.liveFreshness ?? "unavailable"}; observed ${formatObservedAt(data?.liveObservedAt)}). Plan evaluation: ${data?.optimalExecution?.eval_price ?? "unavailable"}. Prices can have different observation times; no shared snapshot is certified here.`;
+                      const sym = data?.currency === "EUR" ? "€" : (data?.currency === "USD" ? "$" : (data?.currency ? `${data.currency} ` : ""));
+                      const formattedPrice = canonicalPreflightInputs.currentPrice != null && Number.isFinite(canonicalPreflightInputs.currentPrice) ? `${sym}${canonicalPreflightInputs.currentPrice.toFixed(2)}` : "unavailable";
+                      return `Readiness input: ${formattedPrice}. Setup reference: ${data?.analysisReferencePrice ?? "unavailable"} (${data?.analysisReferenceSource ?? "source unavailable"}; ${data?.analysisReferenceDate ?? "timestamp unavailable"}). Market observation: ${data?.liveSpotPrice ?? "unavailable"} (${data?.liveFreshness ?? "unavailable"}; observed ${formatObservedAt(data?.liveObservedAt)}). Plan evaluation: ${data?.optimalExecution?.eval_price ?? "unavailable"}. Prices can have different observation times; no shared snapshot is certified here.`;
                     })()}
                     isDrawerExpanded={isPreflightDrawerExpanded}
                     onToggleDrawer={setIsPreflightDrawerExpanded}
@@ -888,6 +892,7 @@ function TerminalContent() {
                     corporateEvent={data?.corporateEvent}
                     preflightCleared={preflightEvaluation.isCleared}
                     activeBlocker={preflightEvaluation.activeBlocker}
+                    currency={data?.currency}
                   />
                 ) : (
                   <div className="bg-[#111722] border border-[#243044] rounded-xl p-5 shadow-xl space-y-2 font-mono text-slate-300">
