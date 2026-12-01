@@ -52,6 +52,7 @@ from analyst_dashboard.smart_money.cohort_catalog import (
     build_issuer_receipt,
     evidence_sha256,
     inventory_from_catalog,
+    resolve_cohort_coverage_start,
 )
 from analyst_dashboard.smart_money.storage.postgres_coordination import (
     acquire_sec_owner_lock,
@@ -1574,6 +1575,17 @@ class SmartMoneyContinuousPipeline:
         body = catalog.content
         catalog_digest = hashlib.sha256(body).hexdigest()
         self._guard_cohort_send()
+        prior_watermark, _, prior_interval_start = self.repository.get_cohort_issuer_state(
+            self.trial_scheduler.trial_id, ticker, cik, None,
+        )
+        raw_bootstrap = os.environ.get("ARX_PROSPECTIVE_START_UTC")
+        bootstrap_start = parse_sec_datetime_utc(raw_bootstrap) if raw_bootstrap else None
+        coverage_start = resolve_cohort_coverage_start(
+            previous_watermark=prior_watermark,
+            previous_interval_start=prior_interval_start,
+            authorization_issued_at=self.trial_scheduler.issued_at,
+            bootstrap_start=bootstrap_start,
+        )
         observation = {
             "cycle_id": self.cohort_cycle_id,
             "slot_id": self.current_slot_id,
@@ -1583,7 +1595,7 @@ class SmartMoneyContinuousPipeline:
             "request_url": catalog_url,
             "response_url": catalog.url,
             "observed_at": datetime.now(timezone.utc).isoformat(),
-            "interval_start": self.trial_scheduler.issued_at.isoformat(),
+            "interval_start": coverage_start.isoformat(),
             "cutoff": cutoff.isoformat(),
             "catalog_sha256": catalog_digest,
         }
@@ -1591,8 +1603,8 @@ class SmartMoneyContinuousPipeline:
             self.trial_scheduler.trial_id,
             {**observation, "body_base64": base64.b64encode(body).decode("ascii")},
         )
-        inventory, gaps = inventory_from_catalog(body, cik, self.trial_scheduler.issued_at, cutoff)
-        watermark, known_hashes = self.repository.get_cohort_issuer_state(
+        inventory, gaps = inventory_from_catalog(body, cik, coverage_start, cutoff)
+        watermark, known_hashes, _ = self.repository.get_cohort_issuer_state(
             self.trial_scheduler.trial_id, ticker, cik, [row["accession"] for row in inventory],
         )
         self.cohort_observations[ticker] = ({
@@ -1952,10 +1964,13 @@ class SmartMoneyContinuousPipeline:
         }
         # Legacy consumers get PARTIAL and no new certified history. Poll
         # cutoffs and per-issuer accounting checkpoints live in the evidence.
+        cohort_interval_start = min(issuer["interval_start"] for issuer in issuers.values())
+        watermarks = [issuer["accounted_through"] for issuer in issuers.values() if issuer.get("accounted_through")]
+        cohort_certified_watermark = min(watermarks) if len(watermarks) == len(issuers) else self.trial_scheduler.issued_at.isoformat()
         receipt.update(
-            interval_start=self.trial_scheduler.issued_at.isoformat(),
+            interval_start=cohort_interval_start,
             interval_end=max(issuer["cutoff"] for issuer in issuers.values()),
-            certified_watermark=self.trial_scheduler.issued_at.isoformat(),
+            certified_watermark=cohort_certified_watermark,
             expected_count=len(inventory),
             accounted_count=accounted,
             missing_count=missing,

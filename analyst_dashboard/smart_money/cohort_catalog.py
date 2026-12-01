@@ -62,6 +62,47 @@ def inventory_from_catalog(body: bytes, cik: str, start: datetime, cutoff: datet
     return sorted(inventory.values(), key=lambda row: (row["accepted_at"], row["accession"])), gaps
 
 
+def resolve_cohort_coverage_start(
+    previous_watermark: str | None,
+    previous_interval_start: str | None,
+    authorization_issued_at: datetime,
+    bootstrap_start: datetime | None = None,
+) -> datetime:
+    """Determine the filing acceptance scan start independently of the current grant window.
+
+    Continuity invariant: authorization grants are short-lived security leases
+    (issued_at <= now < expires_at), NOT filing acceptance boundaries.
+    - When a prior checkpoint (`previous_watermark`) or interval (`previous_interval_start`)
+      exists from an earlier grant (< `authorization_issued_at`), resume from that prior
+      boundary so inter-grant filings are never skipped.
+    - Within the same grant (`prior >= authorization_issued_at`), keep
+      `authorization_issued_at` so late-appearing filings inside the current grant
+      horizon are still discovered and deduplicated.
+    - On initial bootstrap with no prior receipt, an explicit `bootstrap_start`
+      may be supplied; otherwise falls back to `authorization_issued_at`.
+    """
+    issued_utc = (
+        authorization_issued_at.replace(tzinfo=timezone.utc)
+        if authorization_issued_at.tzinfo is None
+        else authorization_issued_at.astimezone(timezone.utc)
+    )
+    raw = previous_watermark or previous_interval_start
+    if raw:
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00") if raw.endswith("Z") else raw)
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        prior_utc = parsed.astimezone(timezone.utc)
+        return min(prior_utc, issued_utc)
+    if bootstrap_start is not None:
+        boot_utc = (
+            bootstrap_start.replace(tzinfo=timezone.utc)
+            if bootstrap_start.tzinfo is None
+            else bootstrap_start.astimezone(timezone.utc)
+        )
+        return min(boot_utc, issued_utc)
+    return issued_utc
+
+
 def build_issuer_receipt(observation, stored_hashes, fetched_hashes, unresolved, previous_watermark):
     """Bind the retained catalog, exact accession dispositions and poll checkpoint."""
     gaps = list(observation["catalog_gaps"])
@@ -82,8 +123,8 @@ def build_issuer_receipt(observation, stored_hashes, fetched_hashes, unresolved,
         **observation,
         "inventory": entries,
         "gaps": gaps,
-        # Reconcile the full one-day grant horizon on every poll so a filing
-        # that appeared late cannot be skipped by the last checkpoint.
+        # Reconcile the issuer's full coverage horizon continuously from its prior
+        # checkpoint/interval start so late or inter-grant filings are never skipped.
         "previous_watermark": previous_watermark,
         "accounted_through": previous_watermark if gaps else observation["cutoff"],
         "status": "PARTIAL" if gaps else "CATALOG_ACCOUNTED",

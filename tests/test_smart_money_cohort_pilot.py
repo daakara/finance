@@ -15,7 +15,11 @@ import requests
 from requests.adapters import HTTPAdapter
 
 from analyst_dashboard.smart_money import continuous_authorization, continuous_pipeline, smart_money_scheduler, worker
-from analyst_dashboard.smart_money.cohort_catalog import evidence_sha256, inventory_from_catalog
+from analyst_dashboard.smart_money.cohort_catalog import (
+    evidence_sha256,
+    inventory_from_catalog,
+    resolve_cohort_coverage_start,
+)
 from analyst_dashboard.smart_money.continuous_authorization import COHORT_CIKS, COHORT_PILOT_ID, SCOPE_TRIAL_10
 from analyst_dashboard.smart_money.storage.backup import freshness_authority
 from analyst_dashboard.smart_money.storage.config import COHORT_PILOT_BACKUP_PREFIX, COHORT_PILOT_DATABASE
@@ -338,3 +342,115 @@ def test_catalog_without_verified_start_or_historical_traversal():
     inventory, gaps = inventory_from_catalog(json.dumps(body).encode(), cik, start, cutoff)
     assert inventory == []
     assert gaps == ["HISTORICAL_PAGE_MAY_OVERLAP", "RECENT_CATALOG_START_UNVERIFIED"]
+
+
+def test_coverage_start_decoupled_from_grant_issued_at():
+    """Inter-grant filings are preserved when authorization renews on a later day."""
+    cik = COHORT_CIKS["NVDA"]
+    new_grant_issued = datetime(2026, 12, 1, 14, 0, tzinfo=timezone.utc)
+    prior_watermark = "2026-11-30T21:30:06.761728+00:00"
+    start = resolve_cohort_coverage_start(
+        previous_watermark=prior_watermark,
+        previous_interval_start="2026-11-30T21:15:00+00:00",
+        authorization_issued_at=new_grant_issued,
+    )
+    assert start == datetime(2026, 11, 30, 21, 30, 6, 761728, tzinfo=timezone.utc)
+
+    # A filing accepted after the prior slot cutoff but BEFORE the new grant's issued_at
+    # must be included in inventory and accounted for rather than silently dropped.
+    inter_grant_row = (
+        "4", "0001045810-26-000099", "2026-12-01", "2026-12-01T01:45:00Z", "owner.xml",
+    )
+    body = submissions(cik, [inter_grant_row]).encode()
+    cutoff = datetime(2026, 12, 1, 14, 16, tzinfo=timezone.utc)
+    inventory, gaps = inventory_from_catalog(body, cik, start, cutoff)
+    assert gaps == []
+    assert [row["accession"] for row in inventory] == ["0001045810-26-000099"]
+
+    # When prior run ended with a gap (accounted_through=None), resume from previous_interval_start.
+    fallback_start = resolve_cohort_coverage_start(
+        previous_watermark=None,
+        previous_interval_start="2026-11-30T21:15:00+00:00",
+        authorization_issued_at=new_grant_issued,
+    )
+    assert fallback_start == datetime(2026, 11, 30, 21, 15, 0, tzinfo=timezone.utc)
+
+    # Initial bootstrap honors explicit bootstrap boundary before grant issuance.
+    bootstrap = datetime(2026, 11, 25, 0, 0, tzinfo=timezone.utc)
+    assert resolve_cohort_coverage_start(
+        previous_watermark=None,
+        previous_interval_start=None,
+        authorization_issued_at=new_grant_issued,
+        bootstrap_start=bootstrap,
+    ) == bootstrap
+
+
+def test_cross_grant_continuity_captures_inter_grant_filing_and_deduplicates(rehearsal, monkeypatch):
+    """Prior grant receipt watermark carries across to a new grant on a later day and captures inter-grant filings."""
+    pilot, clock, rows, documents, requests_seen = rehearsal
+    prior_watermark = "2026-11-19T21:30:06+00:00"
+    prior_issuers = {
+        ticker: {
+            "ticker": ticker,
+            "cik": cik,
+            "interval_start": "2026-11-19T21:15:00+00:00",
+            "cutoff": prior_watermark,
+            "accounted_through": prior_watermark,
+            "status": "CATALOG_ACCOUNTED",
+        }
+        for ticker, cik in COHORT_CIKS.items()
+    }
+    pilot.repository.save_reconciliation_receipt({
+        "receipt_id": "00000000-0000-0000-0000-000000000165",
+        "interval_start": "2026-11-19T21:15:00+00:00",
+        "interval_end": prior_watermark,
+        "certified_watermark": prior_watermark,
+        "receipt_version": 1,
+        "expected_count": 0,
+        "accounted_count": 0,
+        "missing_count": 0,
+        "material_gap_count": 0,
+        "coverage_status": "PARTIAL",
+        "failure_reasons": ["TRIAL_INTERVAL_PARTIAL_COVERAGE"],
+        "covered_ciks": list(COHORT_CIKS.values()),
+        "covered_tickers": list(COHORT_CIKS.keys()),
+        "accession_inventory": [],
+        "source_hashes": {},
+        "reconciliation_hash": "0" * 64,
+        "release_sha": "a" * 40,
+        "trial_id": "ARX-TRIAL-10-ISSUER-000",
+        "slot_id": "2026-11-19:SLOT_3:1630",
+        "cohort_evidence": {
+            "version": 1,
+            "trial_id": "ARX-TRIAL-10-ISSUER-000",
+            "slot_id": "2026-11-19:SLOT_3:1630",
+            "issuers": prior_issuers,
+        },
+    })
+
+    # Filing accepted on 2026-11-20T02:00:00Z — strictly after prior watermark (2026-11-19T21:30:06Z)
+    # and strictly BEFORE the current grant's issued_at (2026-11-20T14:00:00Z).
+    inter_grant_acc = "0001045810-26-000055"
+    rows.append(("4", inter_grant_acc, "2026-11-20", "2026-11-20T02:00:00Z", "owner.xml"))
+    documents[inter_grant_acc.replace("-", "")] = (200, generate_form4_xml(date="2026-11-20"))
+
+    pilot.run_cycle()
+    receipt = latest_receipt(pilot)
+    nvda = verify_retained_evidence(pilot, receipt)["NVDA"]
+    assert nvda["interval_start"] == prior_watermark
+    assert nvda["previous_watermark"] == prior_watermark
+    assert [row["accession"] for row in nvda["inventory"]] == [inter_grant_acc]
+    assert nvda["inventory"][0]["disposition"] == "INGESTED"
+    assert nvda["accounted_through"] == nvda["cutoff"]
+    assert len(requests_seen) == 11
+
+    # Second slot in the same grant resumes from issued_at (since Slot 1 already
+    # advanced accounted_through past issued_at) and does not re-fetch inter_grant_acc.
+    clock[0] = datetime(2026, 11, 20, 18, 1, tzinfo=timezone.utc)
+    pilot.run_cycle()
+    slot2_receipt = latest_receipt(pilot)
+    slot2_nvda = verify_retained_evidence(pilot, slot2_receipt)["NVDA"]
+    assert slot2_nvda["interval_start"] == "2026-11-20T14:00:00+00:00"
+    assert slot2_nvda["inventory"] == []
+    assert slot2_nvda["accounted_through"] == slot2_nvda["cutoff"]
+    assert len(requests_seen) == 21

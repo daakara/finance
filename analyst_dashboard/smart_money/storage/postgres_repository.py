@@ -535,36 +535,46 @@ class PostgresSmartMoneyRepository:
             )
             return {row["accession_number"] for row in cur.fetchall()}
 
-    def get_cohort_issuer_state(self, trial_id: str, ticker: str, cik: str, accessions: list[str]):
-        """Read the issuer's durable checkpoint and exact eligible document hashes."""
+    def get_cohort_issuer_state(
+        self, trial_id: str, ticker: str, cik: str, accessions: Optional[list[str]] = None,
+    ):
+        """Read the issuer's durable checkpoint, initial coverage start, and eligible hashes."""
         with transaction(dsn=self.dsn) as cur:
             cur.execute(
                 """SELECT failure_reasons -> 'cohort_evidence' -> 'issuers' -> %s
-                          ->> 'accounted_through' AS watermark
+                          ->> 'accounted_through' AS watermark,
+                          failure_reasons -> 'cohort_evidence' -> 'issuers' -> %s
+                          ->> 'interval_start' AS interval_start
                    FROM sm_reconciliation_receipts
-                   WHERE failure_reasons ->> 'trial_id' = %s
+                   WHERE failure_reasons ? 'cohort_evidence'
                      AND failure_reasons -> 'cohort_evidence' -> 'issuers' -> %s
                          ->> 'cik' = %s
-                   ORDER BY interval_end DESC, created_at DESC LIMIT 1""",
-                (ticker, trial_id, ticker, cik),
+                   ORDER BY (failure_reasons ->> 'trial_id' = %s) DESC,
+                            interval_end DESC, created_at DESC
+                   LIMIT 1""",
+                (ticker, ticker, ticker, cik, trial_id),
             )
             checkpoint = cur.fetchone()
-            cur.execute(
-                """SELECT f.accession_number, f.content_hash FROM form4_raw_filings f
-                   JOIN sm_source_availability_ledger av USING (accession_number)
-                   WHERE f.ticker = %s AND f.cik = %s AND f.accession_number = ANY(%s)
-                     AND NOT EXISTS (
-                         SELECT 1 FROM sm_amendments a
-                         WHERE a.amendment_accession = f.accession_number
-                           AND a.resolution_status NOT IN (
-                               'RESOLVED', 'FULL_REPLACEMENT', 'PARTIAL_CORRECTION',
-                               'ADDITIONAL_TRANSACTION'
-                           )
-                     )""",
-                (ticker, cik, accessions),
-            )
-            hashes = {row["accession_number"]: row["content_hash"] for row in cur.fetchall()}
-        return checkpoint["watermark"] if checkpoint else None, hashes
+            hashes: Dict[str, str] = {}
+            if accessions:
+                cur.execute(
+                    """SELECT f.accession_number, f.content_hash FROM form4_raw_filings f
+                       JOIN sm_source_availability_ledger av USING (accession_number)
+                       WHERE f.ticker = %s AND f.cik = %s AND f.accession_number = ANY(%s)
+                         AND NOT EXISTS (
+                             SELECT 1 FROM sm_amendments a
+                             WHERE a.amendment_accession = f.accession_number
+                               AND a.resolution_status NOT IN (
+                                   'RESOLVED', 'FULL_REPLACEMENT', 'PARTIAL_CORRECTION',
+                                   'ADDITIONAL_TRANSACTION'
+                               )
+                         )""",
+                    (ticker, cik, accessions),
+                )
+                hashes = {row["accession_number"]: row["content_hash"] for row in cur.fetchall()}
+        watermark = checkpoint["watermark"] if checkpoint else None
+        interval_start = checkpoint["interval_start"] if checkpoint else None
+        return watermark, hashes, interval_start
 
     def save_cohort_catalog_observation(self, trial_id: str, payload: Dict[str, Any]) -> str:
         """Keep the source artifact even when a subsequent filing transaction rolls back."""
