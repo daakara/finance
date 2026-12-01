@@ -1,9 +1,17 @@
-# ARX Terminal — Active Work Register and Backlog Reconciliation Matrix
+# ARX Terminal — Historical Work Register (2026-11-17)
+
+> **HISTORICAL ARCHIVE / SUPERSEDED RECORD**  
+> This register is retained for historical audit provenance and baseline reconciliation evidence as of November 17, 2026.  
+> It is **SUPERSEDED** by the sole authoritative active work register:  
+> ➡️ **[`docs/planning/ARX_ACTIVE_WORK_REGISTER_2026_11_24.md`](ARX_ACTIVE_WORK_REGISTER_2026_11_24.md)**
 
 **Document ID:** `PLN-REG-WORK-2026-11-17`  
-**Effective Date:** 2026-11-17  
-**Authoritative Production Baseline:** `release/production` @ SHA `c6e3c03b88a0729d18284fbf9786135d2a7d4a81`
-**Classification:** Canonical Backlog & Sprint Portfolio Register  
+**Effective Date:** 2026-11-17 (Historical Record)  
+**Status:** **`HISTORICAL_SUPERSEDED`**  
+**Successor Document:** [`docs/planning/ARX_ACTIVE_WORK_REGISTER_2026_11_24.md`](ARX_ACTIVE_WORK_REGISTER_2026_11_24.md)  
+**Historical Production Baseline:** `release/production` @ SHA `c6e3c03b88a0729d18284fbf9786135d2a7d4a81`  
+**Classification:** Historical Sprint Portfolio Register  
+**Superseded By:** [`docs/planning/ARX_ACTIVE_WORK_REGISTER_2026_11_24.md`](ARX_ACTIVE_WORK_REGISTER_2026_11_24.md)  
 **Supersedes:** `docs/planning/ARX_ACTIVE_WORK_REGISTER_2026_11_14.md`
 
 ---

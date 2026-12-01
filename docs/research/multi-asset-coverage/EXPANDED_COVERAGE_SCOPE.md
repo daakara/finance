@@ -252,6 +252,16 @@ The scoping document captures legal structures objectively without prematurely e
    - Instead, they are represented explicitly with status `PENDING_POLICY_DETERMINATION` [PROPOSED] or `UNRESOLVED_CLASSIFICATION` [PROPOSED].
    - Distinguish technical inability to assess from a policy decision awaiting determination. A pending policy is not evidence that an assessment is technically unsupported.
 
+##### 3.2.6 German Market Expansion — Assessment & Delivery Specification (2026-11-30)
+
+In accordance with Product Owner decision `DEC-EXP-01` (Xetra-First Delivery for German-Listed ETFs and Equities), a technical assessment and smallest evidence-supported delivery plan has been formulated in [docs/planning/ARX_GERMAN_MARKET_EXPANSION_ASSESSMENT.md](file:///Users/iDavid/Projects/finance-docs-german-expansion/docs/planning/ARX_GERMAN_MARKET_EXPANSION_ASSESSMENT.md) (`PLN-EXP-GERMAN-XETRA-001`).
+
+Key findings include:
+1. **Four Contrasting Listings Evidenced:** SAP SE (`DE0007164600`, Ordinary), Volkswagen AG Vz (`DE0007664039`, Preferred), iShares Core MSCI World UCITS ETF (`IE00B4L5Y983`, Accumulating), and iShares Core STOXX Europe 600 UCITS ETF (`DE0002635307`, Distributing) verified on Xetra (`XETR`) in `EUR`.
+2. **Infrastructure Feasibility:** The existing stack (`yfinance`, `EODHD`, `openfigi_adapter`, and native `exchange_calendars` `XETR` calendar in `Europe/Berlin`) is technically capable of supporting a research workstation slice without a new provider or broad directory ingestion. Contractual redistribution rights are marked `NOT_CHECKED`.
+3. **Calendar Alignment Requirement:** Callers must query `exchange_calendars.get_calendar("XETR")` to avoid US holiday mismatches and prevent premature pruning of completed German daily bars between 17:30 and 22:00 CET.
+4. **Epistemic Honesty:** SEC Form 4 insider flow, FINRA short interest, and US-centric macro multipliers must remain strictly `UNAVAILABLE` for German listings. German insider tracking (MAR Article 19) is a separate future capability, not an extension of the SEC Form 4 pilot.
+
 ---
 
 #### 3.3 Cryptocurrency Track (Dedicated Continuous Track)
