@@ -1276,3 +1276,195 @@ def test_german_market_publication_guard_enforcement(monkeypatch):
     enforce_publication_guard("SAP.DE")
     enforce_publication_guard("VOW3.DE")
 
+
+# ─── 9. EODHD OFFLINE WIRING & FIXTURE-BASED E2E QUALIFICATION ─────────────────
+
+def _build_eodhd_fixture_rows(num_completed: int = 45, include_unfinished_date: str | None = None):
+    """Build deterministic XETR daily OHLCV fixture rows for EODHD JSON responses."""
+    import exchange_calendars as xcals
+    xetr = xcals.get_calendar("XETR")
+    # Use a fixed historical window well in the past for completed sessions
+    sessions = xetr.sessions_in_range("2026-01-05", "2026-03-20")[-num_completed:]
+    rows = []
+    price = 100.0
+    for i, sess in enumerate(sessions):
+        d_str = sess.strftime("%Y-%m-%d")
+        price = round(price * (1.002 if i % 2 == 0 else 0.999), 2)
+        rows.append({
+            "date": d_str,
+            "open": round(price - 0.5, 2),
+            "high": round(price + 1.0, 2),
+            "low": round(price - 1.0, 2),
+            "close": price,
+            "adjusted_close": price,
+            "volume": 1500000 + i * 1000,
+        })
+    if include_unfinished_date:
+        rows.append({
+            "date": include_unfinished_date,
+            "open": round(price, 2),
+            "high": round(price + 2.0, 2),
+            "low": round(price - 0.5, 2),
+            "close": round(price + 1.2, 2),
+            "adjusted_close": round(price + 1.2, 2),
+            "volume": 500000,
+        })
+    return rows
+
+
+def test_eodhd_four_listing_fixture_e2e_and_unfinished_bar_exclusion(monkeypatch, tmp_path):
+    """Fixture-based E2E check for all 4 listings via EODHD: symbol routing, EUR currency, and unfinished bar exclusion."""
+    from unittest.mock import MagicMock
+    from datetime import datetime, timezone
+    import exchange_calendars as xcals
+    import api.routes.analytics as analytics_mod
+    from analyst_dashboard.data.market_db import MarketDatabaseEngine
+
+    monkeypatch.setenv("ARX_ENABLE_OFFLINE_GERMAN_RESEARCH", "1")
+    monkeypatch.setenv("EODHD_API_KEY", "test-eodhd-offline-key")
+    monkeypatch.setattr(analytics_mod, "market_db", MarketDatabaseEngine(db_path=str(tmp_path / "mkt.db")))
+    monkeypatch.setattr(analytics_mod, "eodhd_fetcher", EODHDMarketFetcher(api_key="test-eodhd-offline-key"))
+
+    # Forbid any yfinance fallback for German pilot listings
+    def _forbid_yfinance(*args, **kwargs):
+        raise AssertionError(f"yfinance fallback is forbidden for German pilot listings: {args}")
+
+    monkeypatch.setattr(analytics_mod.yf, "Ticker", _forbid_yfinance)
+
+    # Determine a currently-open / unfinalized XETR session date to test unfinished bar exclusion
+    xetr = xcals.get_calendar("XETR")
+    now_utc = datetime.now(timezone.utc)
+    recent_sessions = xetr.sessions_in_range("2026-01-05", now_utc.strftime("%Y-%m-%d"))
+    unfinished_date = recent_sessions[-1].strftime("%Y-%m-%d")
+    fixture_rows = _build_eodhd_fixture_rows(num_completed=45, include_unfinished_date=unfinished_date)
+
+    requested_urls = []
+
+    def _mock_requests_get(url, params=None, timeout=None):
+        requested_urls.append(url)
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.json.return_value = fixture_rows
+        return resp
+
+    monkeypatch.setattr("analyst_dashboard.data.eodhd_fetcher.requests.get", _mock_requests_get)
+
+    expected_pairs = [
+        ("SAP.DE", "SAP.XETRA"),
+        ("VOW3.DE", "VOW3.XETRA"),
+        ("EUNL.DE", "EUNL.XETRA"),
+        ("EXSA.DE", "EXSA.XETRA"),
+    ]
+    for sym, xetra_sym in expected_pairs:
+        res = analytics_mod.get_asset_analytics(sym, period="6mo", interval="1d")
+        assert any(u.endswith(f"/eod/{xetra_sym}") for u in requested_urls), f"Expected /eod/{xetra_sym} call"
+        assert res["symbol"] == sym
+        assert res["instrument"]["currency"] == "EUR"
+        candle_dates = [c["time"] for c in res["candles"]]
+        assert unfinished_date not in candle_dates, f"Unfinished bar {unfinished_date} leaked for {sym}"
+        assert len(candle_dates) == 45
+
+
+def test_eodhd_missing_credentials_and_provider_error_fail_closed(monkeypatch, tmp_path):
+    """Missing EODHD credentials or provider errors report data unavailable without yfinance fallback."""
+    from unittest.mock import MagicMock
+    from fastapi import HTTPException
+    import api.routes.analytics as analytics_mod
+    from analyst_dashboard.data.market_db import MarketDatabaseEngine
+
+    monkeypatch.setenv("ARX_ENABLE_OFFLINE_GERMAN_RESEARCH", "1")
+    monkeypatch.setattr(analytics_mod, "market_db", MarketDatabaseEngine(db_path=str(tmp_path / "mkt.db")))
+
+    def _forbid_yfinance(*args, **kwargs):
+        raise AssertionError("yfinance fallback must not run when EODHD credentials are missing or fail")
+
+    monkeypatch.setattr(analytics_mod.yf, "Ticker", _forbid_yfinance)
+
+    # 1. Missing credentials
+    monkeypatch.delenv("EODHD_API_KEY", raising=False)
+    monkeypatch.delenv("EODHD_API_TOKEN", raising=False)
+    monkeypatch.setattr(analytics_mod, "eodhd_fetcher", EODHDMarketFetcher(api_key=""))
+
+    for sym in ("SAP.DE", "VOW3.DE", "EUNL.DE", "EXSA.DE"):
+        with pytest.raises(HTTPException) as exc:
+            analytics_mod.get_asset_analytics(sym, period="6mo", interval="1d")
+        assert exc.value.status_code == 503
+        assert "unavailable" in exc.value.detail.lower()
+
+        with pytest.raises(HTTPException) as setup_exc:
+            analytics_mod.get_tactical_setup_for_symbol(sym)
+        assert setup_exc.value.status_code == 503
+
+    # 2. Provider error (HTTP 500)
+    monkeypatch.setenv("EODHD_API_KEY", "test-eodhd-offline-key")
+    monkeypatch.setattr(analytics_mod, "eodhd_fetcher", EODHDMarketFetcher(api_key="test-eodhd-offline-key"))
+
+    def _mock_error_get(url, params=None, timeout=None):
+        resp = MagicMock()
+        resp.status_code = 500
+        return resp
+
+    monkeypatch.setattr("analyst_dashboard.data.eodhd_fetcher.requests.get", _mock_error_get)
+    with pytest.raises(HTTPException) as err_exc:
+        analytics_mod.get_asset_analytics("VOW3.DE", period="6mo", interval="1d")
+    assert err_exc.value.status_code == 503
+
+
+def test_public_guard_blocks_cached_german_data_with_no_store(monkeypatch, tmp_path):
+    """Public routes return HTTP 403 with Cache-Control: no-store even when cached German candles exist."""
+    import pandas as pd
+    from fastapi import HTTPException
+    from fastapi.responses import Response
+    import api.routes.analytics as analytics_mod
+    from analyst_dashboard.data.market_db import MarketDatabaseEngine
+
+    monkeypatch.delenv("ARX_ENABLE_OFFLINE_GERMAN_RESEARCH", raising=False)
+    temp_db = MarketDatabaseEngine(db_path=str(tmp_path / "cached_mkt.db"))
+    rows = _build_eodhd_fixture_rows(num_completed=20)
+    df = pd.DataFrame(rows)
+    df["Date"] = pd.to_datetime(df["date"])
+    df = df.set_index("Date").rename(columns={"open": "Open", "high": "High", "low": "Low", "close": "Close", "volume": "Volume"})
+    temp_db.save_daily_candles("SAP.DE", df[["Open", "High", "Low", "Close", "Volume"]])
+    monkeypatch.setattr(analytics_mod, "market_db", temp_db)
+
+    for sym in ("SAP.DE", "VOW3.DE", "EUNL.DE", "EXSA.DE"):
+        resp = Response()
+        with pytest.raises(HTTPException) as exc:
+            analytics_mod.get_asset_analytics(sym, response=resp)
+        assert exc.value.status_code == 403
+        assert exc.value.headers.get("Cache-Control") == "no-store, no-cache, must-revalidate"
+        assert resp.headers.get("Cache-Control") == "no-store, no-cache, must-revalidate"
+
+
+def test_us_and_adr_yfinance_behavior_preserved(monkeypatch):
+    """US equities and US ADRs (including SAP) continue routing through yfinance without EODHD."""
+    import pandas as pd
+    from unittest.mock import MagicMock
+    import api.routes.analytics as analytics_mod
+
+    monkeypatch.setattr(
+        analytics_mod.eodhd_fetcher,
+        "fetch_historical_candles",
+        MagicMock(side_effect=AssertionError("EODHD must not be called for US/ADR symbols")),
+    )
+    mock_df = pd.DataFrame(
+        {"Open": [100.0], "High": [102.0], "Low": [99.0], "Close": [101.0], "Volume": [1000000]},
+        index=pd.to_datetime(["2026-03-19"]),
+    )
+    mock_ticker = MagicMock()
+    mock_ticker.history.return_value = mock_df
+    yf_calls = []
+
+    def _mock_yf_ticker(sym):
+        yf_calls.append(sym)
+        return mock_ticker
+
+    monkeypatch.setattr(analytics_mod.yf, "Ticker", _mock_yf_ticker)
+
+    for us_sym in ("SAP", "AAPL"):
+        hist, _, source = analytics_mod._fetch_daily_history_for_symbol(us_sym, period="6mo", interval="1d")
+        assert source == "yfinance"
+        assert not hist.empty
+    assert yf_calls == ["SAP", "AAPL"]
+
+

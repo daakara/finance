@@ -24,7 +24,11 @@ from analyst_dashboard.analyzers.catalysts import CatalystEngine
 from analyst_dashboard.corporate_events import normalize_corporate_event
 from analyst_dashboard.analyzers.smart_money import SmartMoneyEngine
 from analyst_dashboard.data.fred_fetcher import FredMacroFetcher, normalize_macro_payload
-from analyst_dashboard.data.eodhd_fetcher import EODHDMarketFetcher
+from analyst_dashboard.data.eodhd_fetcher import (
+    EODHDMarketFetcher,
+    GERMAN_PILOT_PROVIDER_SYMBOL_MAP,
+    resolve_eodhd_credential,
+)
 from analyst_dashboard.analyzers.optimal_execution import OptimalExecutionEngine, ACTIONABLE_EXECUTION_STATUSES
 from analyst_dashboard.provenance.evidence_contract import evaluate_factor_provenance
 from analyst_dashboard.data.market_db import MarketDatabaseEngine
@@ -614,10 +618,66 @@ _refresh_in_flight: Set[str] = set()
 _refresh_lock = threading.Lock()
 
 
+_PERIOD_TO_DAYS = {
+    "1d": 5,
+    "5d": 10,
+    "1mo": 35,
+    "3mo": 95,
+    "6mo": 185,
+    "1y": 365,
+    "2y": 730,
+    "5y": 1825,
+}
+
+
+def _is_german_pilot_listing(symbol: str) -> bool:
+    """Return True only for the four bounded German Xetra pilot listings."""
+    return symbol.upper().strip() in GERMAN_PILOT_PROVIDER_SYMBOL_MAP
+
+
+def _resolve_active_eodhd_fetcher() -> EODHDMarketFetcher:
+    """Return configured module fetcher, or resolve dynamically from env if set after import."""
+    if eodhd_fetcher.is_configured():
+        return eodhd_fetcher
+    dynamic_cred = resolve_eodhd_credential()
+    if dynamic_cred:
+        return EODHDMarketFetcher(api_key=dynamic_cred)
+    return eodhd_fetcher
+
+
+def _fetch_daily_history_for_symbol(
+    symbol: str,
+    period: str = "6mo",
+    interval: str = "1d",
+    timeout: int = 5,
+) -> Tuple[Optional[pd.DataFrame], Optional[Any], str]:
+    """Fetch OHLCV history, routing the 4 German pilot listings exclusively through EODHD (EOD-only)."""
+    upper = symbol.upper().strip()
+    if _is_german_pilot_listing(upper):
+        if interval != "1d":
+            return None, None, "eodhd_eod_only"
+        active_fetcher = _resolve_active_eodhd_fetcher()
+        if not active_fetcher.is_configured():
+            return None, None, "eodhd_unconfigured"
+        period_days = _PERIOD_TO_DAYS.get(period, 365)
+        try:
+            hist = active_fetcher.fetch_historical_candles(upper, period_days=period_days)
+        except Exception as fetch_err:
+            logger.warning(f"EODHD historical fetch failed for {upper}: {fetch_err}")
+            return None, None, "eodhd_unavailable"
+        if hist is None or hist.empty:
+            return None, None, "eodhd_unavailable"
+        return hist, None, "eodhd"
+
+    ticker_obj = yf.Ticker(upper)
+    hist = ticker_obj.history(period=period, interval=interval, timeout=timeout)
+    return hist, ticker_obj, "yfinance"
+
+
 def _background_refresh_symbol(sym: str) -> None:
     try:
-        hist_fetch = yf.Ticker(sym).history(period="6mo", interval="1d", timeout=5)
-        if not hist_fetch.empty and len(hist_fetch) >= 15:
+        hist_fetch, _, _ = _fetch_daily_history_for_symbol(sym, period="6mo", interval="1d", timeout=5)
+        if hist_fetch is not None and not hist_fetch.empty and len(hist_fetch) >= 15:
             market_db.save_daily_candles(sym, hist_fetch)
             logger.info(f"Background candle refresh completed for {sym}")
     except Exception as e:
@@ -706,11 +766,20 @@ def _compute_single_setup(
         db_candles = market_db.get_daily_candles(sym, limit=252)
         is_stale = _is_history_stale(db_candles)
 
-        if not db_candles or len(db_candles) < 15:
+        if _is_german_pilot_listing(sym):
+            # German pilot listings use EODHD exclusively; never fall back to yfinance or stale cache on missing/error
+            hist_fetch, _, _ = _fetch_daily_history_for_symbol(sym, period="6mo", interval="1d", timeout=3)
+            if hist_fetch is not None and not hist_fetch.empty and len(hist_fetch) >= 15:
+                market_db.save_daily_candles(sym, hist_fetch)
+                db_candles = market_db.get_daily_candles(sym, limit=252)
+                is_stale = _is_history_stale(db_candles)
+            else:
+                return None
+        elif not db_candles or len(db_candles) < 15:
             # Cold cache miss with zero stored candles: bounded synchronous attempt
             try:
-                hist_fetch = yf.Ticker(sym).history(period="6mo", interval="1d", timeout=3)
-                if not hist_fetch.empty and len(hist_fetch) >= 15:
+                hist_fetch, _, _ = _fetch_daily_history_for_symbol(sym, period="6mo", interval="1d", timeout=3)
+                if hist_fetch is not None and not hist_fetch.empty and len(hist_fetch) >= 15:
                     market_db.save_daily_candles(sym, hist_fetch)
                     db_candles = market_db.get_daily_candles(sym, limit=252)
                     is_stale = _is_history_stale(db_candles)
@@ -877,7 +946,38 @@ def get_tactical_setup_for_symbol(
     is_stale = _is_history_stale(db_candles)
 
     # Perform a single on-demand fetch if missing, insufficient, or stale
-    if not db_candles or len(db_candles) < 15 or is_stale:
+    if _is_german_pilot_listing(upper):
+        hist_fetch, _, source_tag = _fetch_daily_history_for_symbol(upper, period="6mo", interval="1d", timeout=5)
+        if hist_fetch is None or hist_fetch.empty:
+            raise HTTPException(
+                status_code=503,
+                detail=f"Market data unavailable for {upper} via EODHD ({source_tag}).",
+            )
+        pruned_hist, prune_meta = validate_and_prune_daily_history(
+            hist_fetch, is_crypto=False, exchange="XETR", require_provider_finalization=True
+        )
+        if not prune_meta["valid"]:
+            bars_count = prune_meta.get("bars_count", 0)
+            raise HTTPException(
+                status_code=422,
+                detail=f"Asset {upper} has only {bars_count} completed daily sessions on record. Minimum 15 required.",
+            )
+        market_db.save_daily_candles(upper, pruned_hist)
+        db_candles = market_db.get_daily_candles(upper, limit=252)
+        if not db_candles and not pruned_hist.empty:
+            db_candles = [
+                {
+                    "time": idx.strftime("%Y-%m-%d") if hasattr(idx, "strftime") else str(idx)[:10],
+                    "open": float(r["Open"]),
+                    "high": float(r["High"]),
+                    "low": float(r["Low"]),
+                    "close": float(r["Close"]),
+                    "volume": int(r.get("Volume", 0)),
+                }
+                for idx, r in pruned_hist.iterrows()
+            ]
+        is_stale = False
+    elif not db_candles or len(db_candles) < 15 or is_stale:
         try:
             ticker_obj = yf.Ticker(upper)
             hist_fetch = ticker_obj.history(period="6mo", interval="1d", timeout=5)
@@ -1403,15 +1503,25 @@ def get_asset_analytics(
             clean_period = "1mo" if clean_period not in ["1d", "5d", "1mo"] else clean_period
 
         provider_source = "yfinance_crypto" if is_crypto_sym else "yfinance"
-        is_german_sym = upper_sym.endswith(".DE") or upper_sym in ("SAP.DE", "VOW3.DE", "EUNL.DE", "EXSA.DE")
+        is_german_sym = _is_german_pilot_listing(upper_sym) or upper_sym.endswith(".DE")
         resolved_exchange = "24/7" if is_crypto_sym else ("XETR" if is_german_sym else "XNYS")
 
-        ticker_obj = yf.Ticker(fetch_sym)
-        try:
-            hist = ticker_obj.history(period=clean_period, interval=clean_interval)
-        except Exception as fetch_err:
-            logger.warning(f"Live market data fetch failed for {fetch_sym}: {fetch_err}")
-            hist = None
+        if _is_german_pilot_listing(upper_sym):
+            hist, ticker_obj, provider_source = _fetch_daily_history_for_symbol(
+                upper_sym, period=clean_period, interval=clean_interval
+            )
+            if provider_source in ("eodhd_unconfigured", "eodhd_unavailable", "eodhd_eod_only"):
+                raise HTTPException(
+                    status_code=503,
+                    detail=f"Market data unavailable for German pilot listing {upper_sym} ({provider_source}).",
+                )
+        else:
+            ticker_obj = yf.Ticker(fetch_sym)
+            try:
+                hist = ticker_obj.history(period=clean_period, interval=clean_interval)
+            except Exception as fetch_err:
+                logger.warning(f"Live market data fetch failed for {fetch_sym}: {fetch_err}")
+                hist = None
 
         if clean_interval == "1d":
             pruned_hist, prune_meta = validate_and_prune_daily_history(
@@ -1670,7 +1780,7 @@ def get_asset_analytics(
             info = INFO_CACHE[upper_sym][1]
         else:
             try:
-                info = ticker_obj.info or {}
+                info = (ticker_obj.info or {}) if ticker_obj is not None else {}
                 if info:
                     INFO_CACHE[upper_sym] = (now_ts, info)
             except Exception:
@@ -1782,7 +1892,7 @@ def get_asset_analytics(
         # Extract and normalize corporate events & earnings schedule
         cal_data = None
         try:
-            cal_data = ticker_obj.calendar
+            cal_data = ticker_obj.calendar if ticker_obj is not None else None
         except Exception:
             pass
         corporate_event = normalize_corporate_event(
