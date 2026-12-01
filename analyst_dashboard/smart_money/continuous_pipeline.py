@@ -317,6 +317,7 @@ class ContinuousOutboundSession(requests.Session):
         cycle_deadline: Optional[float] = None,
         cohort_send_guard: Optional[Callable[[], None]] = None,
         telemetry_sink: Optional[Callable[[Dict[str, Any]], None]] = None,
+        pre_send_reserve_hook: Optional[Callable[[Dict[str, Any]], None]] = None,
     ):
         super().__init__()
         # Explicitly prohibit urllib3 adapter-managed retries, which would bypass
@@ -333,6 +334,7 @@ class ContinuousOutboundSession(requests.Session):
         self.issuers = issuers or DEFAULT_GOVERNED_ISSUERS
         self.cohort_send_guard = cohort_send_guard
         self.telemetry_sink = telemetry_sink
+        self.pre_send_reserve_hook = pre_send_reserve_hook
         self.current_slot_id: Optional[str] = None
         self.current_trial_id: Optional[str] = None
         self.current_grant_ref: Optional[str] = None
@@ -533,7 +535,22 @@ class ContinuousOutboundSession(requests.Session):
             elif os.environ.get("ARX_CONTINUOUS_AUTH_SCOPE") == SCOPE_TRIAL_10:
                 raise RuntimeError("COHORT_PILOT_SEND_REQUIRES_RESERVED_SLOT")
 
-            # 7. Record transmission count before wire transmission
+            # 7. Atomically reserve durable budget before wire transmission, then record in-memory count
+            if self.pre_send_reserve_hook is not None:
+                self.pre_send_reserve_hook({
+                    "request_id": request_id,
+                    "seq": self.total_transmissions + 1,
+                    "trial_id": self.current_trial_id,
+                    "slot_id": self.current_slot_id,
+                    "grant_ref": self.current_grant_ref,
+                    "issuer": issuer_key,
+                    "method": method_str,
+                    "url": sanitized_url,
+                    "attempt_kind": attempt_kind,
+                    "attempt_number": attempt_number,
+                    "redirect_hop_index": hop_index,
+                })
+
             self.total_transmissions += 1
             seq = self.total_transmissions
             issuer_total = count_for_issuer + 1

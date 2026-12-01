@@ -55,6 +55,9 @@ JPM_BACKFILL_ACCESSIONS: Tuple[str, ...] = (
     "0001225208-26-007727",
 )
 HISTORICAL_BACKFILL_PROVENANCE = "HISTORICAL_BACKFILL"
+JPM_BACKFILL_BUDGET_KEY = (
+    f"{HISTORICAL_BACKFILL_PROVENANCE}:{JPM_BACKFILL_CIK}:{JPM_BACKFILL_ALLOWLIST_SHA256}"
+)
 HISTORICAL_BACKFILL_DEFAULT_WATERMARK = datetime(2026, 9, 1, 0, 0, 0, tzinfo=timezone.utc)
 _ACCESS_DENIAL_STATUS_CODES = frozenset({401, 403})
 _ALLOWLISTED_REQUEST_ID_HEADERS: Tuple[str, ...] = (
@@ -191,8 +194,9 @@ def execute_jpm_historical_backfill(
     if hasattr(limiter, "max_per_second") and float(limiter.max_per_second) > 5.0:
         limiter = SecRateLimiter(max_per_second=5.0)
 
-    attempts_used_prior = repo.count_backfill_attempts(grant_id)
-    remaining_attempts = max(0, int(max_attempts) - attempts_used_prior)
+    effective_max_attempts = min(int(max_attempts), HISTORICAL_BACKFILL_MAX_ATTEMPTS)
+    attempts_used_prior = repo.count_backfill_budget_attempts(JPM_BACKFILL_BUDGET_KEY)
+    remaining_attempts = max(0, effective_max_attempts - attempts_used_prior)
     completed_before = repo.get_backfill_completed_accessions(
         JPM_BACKFILL_TICKER,
         JPM_BACKFILL_CIK,
@@ -204,15 +208,30 @@ def execute_jpm_historical_backfill(
             raise RuntimeError("EMERGENCY_STOP_ACTIVE")
         require_continuous_authorization(issuers=issuers)
 
+    def _reserve_attempt(ev: Dict[str, Any]) -> None:
+        enriched = {
+            **ev,
+            "provenance": HISTORICAL_BACKFILL_PROVENANCE,
+            "grant_id": grant_id,
+            "release_sha": release_sha,
+            "backfill_budget_key": JPM_BACKFILL_BUDGET_KEY,
+        }
+        repo.reserve_backfill_attempt(
+            budget_key=JPM_BACKFILL_BUDGET_KEY,
+            grant_id=grant_id,
+            max_attempts=effective_max_attempts,
+            payload=enriched,
+        )
+
     def _record_telemetry(ev: Dict[str, Any]) -> None:
         enriched = {
             **ev,
             "provenance": HISTORICAL_BACKFILL_PROVENANCE,
             "grant_id": grant_id,
             "release_sha": release_sha,
+            "backfill_budget_key": JPM_BACKFILL_BUDGET_KEY,
         }
         repo.save_outbound_timing_event(grant_id, enriched)
-        repo.save_backfill_attempt(grant_id, enriched)
 
     session = ContinuousOutboundSession(
         rate_limiter=limiter,
@@ -223,6 +242,7 @@ def execute_jpm_historical_backfill(
         cancellation_token=cancellation_token,
         cohort_send_guard=_guard_send,
         telemetry_sink=_record_telemetry,
+        pre_send_reserve_hook=_reserve_attempt,
     )
     session.current_issuer = JPM_BACKFILL_TICKER
     session.current_trial_id = grant_id
@@ -306,11 +326,24 @@ def execute_jpm_historical_backfill(
                         break
                 except Exception as exc:
                     last_err = str(exc)
-                    if "CONTINUOUS_AUTH_" in last_err or "EMERGENCY_STOP" in last_err or "CYCLE_BUDGET_EXCEEDED" in last_err:
+                    if "BACKFILL_BUDGET_ATTRIBUTION_AMBIGUOUS" in last_err:
+                        raise
+                    if (
+                        "CONTINUOUS_AUTH_" in last_err
+                        or "EMERGENCY_STOP" in last_err
+                        or "CYCLE_BUDGET_EXCEEDED" in last_err
+                        or "BACKFILL_BUDGET_EXHAUSTED" in last_err
+                    ):
                         break
             if fetched_resp is not None or access_denied_status is not None:
                 break
-            if last_err and ("CONTINUOUS_AUTH_" in last_err or "EMERGENCY_STOP" in last_err or "BACKFILL_ATTEMPT_BUDGET_EXHAUSTED" in last_err):
+            if last_err and (
+                "CONTINUOUS_AUTH_" in last_err
+                or "EMERGENCY_STOP" in last_err
+                or "BACKFILL_ATTEMPT_BUDGET_EXHAUSTED" in last_err
+                or "CYCLE_BUDGET_EXCEEDED" in last_err
+                or "BACKFILL_BUDGET_EXHAUSTED" in last_err
+            ):
                 break
 
         if fetched_resp is None:
@@ -465,6 +498,7 @@ def execute_jpm_historical_backfill(
         "coverage_status": "PARTIAL",
         "failure_reasons": {
             "provenance": HISTORICAL_BACKFILL_PROVENANCE,
+            "backfill_budget_key": JPM_BACKFILL_BUDGET_KEY,
             "grant_id": grant_id,
             "release_sha": release_sha,
             "manifest_sha256": manifest_sha256,
@@ -500,6 +534,7 @@ def execute_jpm_historical_backfill(
         "cycle_id": cycle_id,
         "status": "PARTIAL_WITH_GAPS" if gaps else "SUCCESS",
         "provenance": HISTORICAL_BACKFILL_PROVENANCE,
+        "backfill_budget_key": JPM_BACKFILL_BUDGET_KEY,
         "grant_id": grant_id,
         "release_sha": release_sha,
         "manifest_sha256": manifest_sha256,

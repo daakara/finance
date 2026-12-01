@@ -733,8 +733,15 @@ def test_offline_jpm_backfill_headers_and_terminal_access_denial(denied_status, 
     saved_receipts: list[dict] = []
 
     class _FakeRepo:
-        def count_backfill_attempts(self, _grant_id):
-            return 0
+        def count_backfill_budget_attempts(self, _budget_key):
+            return len(attempts)
+
+        def reserve_backfill_attempt(self, *, budget_key, grant_id, max_attempts, payload):
+            if len(attempts) >= int(max_attempts):
+                from analyst_dashboard.smart_money.continuous_pipeline import ContinuousBudgetExceededError
+                raise ContinuousBudgetExceededError("BACKFILL_BUDGET_EXHAUSTED")
+            attempts.append({**payload, "backfill_budget_key": budget_key, "grant_id": grant_id})
+            return len(attempts)
 
         def get_backfill_completed_accessions(self, *_a):
             return set()
@@ -742,10 +749,6 @@ def test_offline_jpm_backfill_headers_and_terminal_access_denial(denied_status, 
         def save_outbound_timing_event(self, _grant_id, payload):
             timing_events.append(payload)
             return "evt-timing"
-
-        def save_backfill_attempt(self, _grant_id, payload):
-            attempts.append(payload)
-            return "evt-attempt"
 
         def get_latest_watermark(self):
             return prior_wm
@@ -818,5 +821,234 @@ def test_offline_jpm_backfill_headers_and_terminal_access_denial(denied_status, 
     assert "BODY_SHOULD_NOT_BE_LOGGED" not in serialized
     assert "secret_cookie" not in serialized
     assert "ARX Terminal Research" not in serialized
+
+
+def test_pg16_jpm_backfill_cumulative_cap_12_across_grants_crash_and_concurrency(
+    disposable_db, cohort_dsn, cohort_storage, monkeypatch
+):
+    """Prove 8 legacy attempts + 4 remaining cap across replacement grant, crash, and concurrency."""
+    import concurrent.futures
+    from analyst_dashboard.smart_money.historical_backfill import (
+        JPM_BACKFILL_BUDGET_KEY,
+        HISTORICAL_BACKFILL_PROVENANCE,
+    )
+    from analyst_dashboard.smart_money.continuous_pipeline import ContinuousBudgetExceededError
+    from analyst_dashboard.smart_money.storage.postgres_repository import PostgresSmartMoneyRepository
+
+    _setup_cohort_db(cohort_dsn, monkeypatch)
+    storage_adapter, _, _, storage_dir = cohort_storage
+    _seed_backfill_restore_receipt(storage_adapter, storage_dir, verified_at="2026-12-01T09:55:00Z")
+    monkeypatch.setattr(freshness_authority, "get_backup_storage_adapter", lambda: storage_adapter)
+    monkeypatch.setenv("ARX_BACKFILL_RESTORE_CUTOFF_UTC", "2026-12-01T10:00:00Z")
+    monkeypatch.setattr(worker, "validate_storage_configuration", lambda: None)
+    monkeypatch.delenv("RAILWAY_GIT_COMMIT_SHA", raising=False)
+
+    prior_wm = "2026-11-30T21:15:00+00:00"
+    repo = PostgresSmartMoneyRepository(dsn=cohort_dsn)
+    repo.save_reconciliation_receipt({
+        "receipt_id": "cae551ec-94b6-4d73-a74a-fcdc501dfe4c",
+        "interval_start": "2026-11-30T21:15:00+00:00",
+        "interval_end": "2026-11-30T21:30:09+00:00",
+        "certified_watermark": prior_wm,
+        "receipt_version": 1,
+        "expected_count": 4,
+        "accounted_count": 0,
+        "missing_count": 4,
+        "material_gap_count": 4,
+        "coverage_status": "PARTIAL",
+        "failure_reasons": {},
+        "covered_ciks": [],
+        "covered_tickers": [],
+        "accession_inventory": [],
+        "source_hashes": {},
+        "reconciliation_hash": "h" * 64,
+        "release_sha": "5298aeccb643ec7637fb8a58335307b214f6d089",
+    })
+
+    # Seed the exact 8 legacy unkeyed attempts under grant 2f7b990a771a47af80f4d0635fc873bc
+    legacy_grant = "2f7b990a771a47af80f4d0635fc873bc"
+    for acc in HISTORICAL_BACKFILL_JPM_ACCESSIONS:
+        compact = acc.replace("-", "")
+        for kind in ("INITIAL", "RETRY"):
+            repo.save_backfill_attempt(
+                legacy_grant,
+                {
+                    "provenance": HISTORICAL_BACKFILL_PROVENANCE,
+                    "grant_id": legacy_grant,
+                    "release_sha": "5298aeccb643ec7637fb8a58335307b214f6d089",
+                    "issuer": "JPM",
+                    "attempt_kind": kind,
+                    "url": f"https://www.sec.gov/Archives/edgar/data/19617/{compact}/doc4.xml",
+                },
+            )
+
+    assert repo.count_backfill_budget_attempts(JPM_BACKFILL_BUDGET_KEY) == 8
+
+    # Ambiguous unkeyed row must fail closed
+    with psycopg2.connect(cohort_dsn) as conn, conn.cursor() as cur:
+        cur.execute(
+            """INSERT INTO sm_audit_events (event_id, event_type, subject_id, payload, event_hash)
+               VALUES ('00000000-0000-0000-0000-000000000999', 'SEC_HISTORICAL_BACKFILL_ATTEMPT', 'unknown-grant', '{"issuer":"JPM"}'::jsonb, 'abc')"""
+        )
+        conn.commit()
+    with pytest.raises(RuntimeError, match="BACKFILL_BUDGET_ATTRIBUTION_AMBIGUOUS"):
+        repo.count_backfill_budget_attempts(JPM_BACKFILL_BUDGET_KEY)
+
+    # Remove the synthetic ambiguous row (using a fresh DB or deleting? trg_audit_append_only blocks delete, so test in separate sub-check or re-setup!)
+    _setup_cohort_db(cohort_dsn, monkeypatch)
+    _seed_backfill_restore_receipt(storage_adapter, storage_dir, verified_at="2026-12-01T09:55:00Z")
+    repo.save_reconciliation_receipt({
+        "receipt_id": "cae551ec-94b6-4d73-a74a-fcdc501dfe4c",
+        "interval_start": "2026-11-30T21:15:00+00:00",
+        "interval_end": "2026-11-30T21:30:09+00:00",
+        "certified_watermark": prior_wm,
+        "receipt_version": 1,
+        "expected_count": 4,
+        "accounted_count": 0,
+        "missing_count": 4,
+        "material_gap_count": 4,
+        "coverage_status": "PARTIAL",
+        "failure_reasons": {},
+        "covered_ciks": [],
+        "covered_tickers": [],
+        "accession_inventory": [],
+        "source_hashes": {},
+        "reconciliation_hash": "h" * 64,
+        "release_sha": "5298aeccb643ec7637fb8a58335307b214f6d089",
+    })
+    for acc in HISTORICAL_BACKFILL_JPM_ACCESSIONS:
+        compact = acc.replace("-", "")
+        for kind in ("INITIAL", "RETRY"):
+            repo.save_backfill_attempt(
+                legacy_grant,
+                {
+                    "provenance": HISTORICAL_BACKFILL_PROVENANCE,
+                    "grant_id": legacy_grant,
+                    "release_sha": "5298aeccb643ec7637fb8a58335307b214f6d089",
+                    "issuer": "JPM",
+                    "attempt_kind": kind,
+                    "url": f"https://www.sec.gov/Archives/edgar/data/19617/{compact}/doc4.xml",
+                },
+            )
+
+    # Replacement grant + new release SHA: only 4 attempts remain!
+    new_release = "c" * 40
+    for k, v in _jpm_backfill_grant(
+        ARX_CONTINUOUS_AUTH_ID="d" * 32,
+        ARX_CONTINUOUS_AUTH_RELEASE_SHA=new_release,
+        ARX_RELEASE_SHA=new_release,
+    ).items():
+        monkeypatch.setenv(k, v)
+
+    fixed_now = datetime(2026, 12, 1, 10, 5, tzinfo=timezone.utc)
+
+    class FixedClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return fixed_now.astimezone(tz) if tz else fixed_now.replace(tzinfo=None)
+
+    monkeypatch.setattr(continuous_authorization, "datetime", FixedClock)
+
+    # 1. Crash after pre-send reservation leaves 1 charge counted (8 -> 9, 3 remaining)
+    wire_calls: list[str] = []
+
+    def send_crash_on_first(_adapter, request, **_kwargs):
+        wire_calls.append(request.url)
+        raise RuntimeError("SIMULATED_CRASH_AFTER_RESERVATION")
+
+    monkeypatch.setattr(HTTPAdapter, "send", send_crash_on_first)
+    fast_limiter = SecRateLimiter(max_per_second=5.0)
+    monkeypatch.setattr(fast_limiter, "acquire", lambda: {
+        "limiter_admitted_monotonic": 1.0,
+        "limiter_admitted_utc": "2026-12-01T10:05:00+00:00",
+        "since_last_admission_monotonic_sec": 0.25,
+        "decision": "IMMEDIATE",
+        "waited_sec": 0.0,
+    })
+
+    w_crash = worker.SmartMoneyIngestionWorker(dsn=disposable_db, containment_gate=Mock())
+    assert w_crash.validate_preflight() is True
+    assert w_crash.acquire_egress_authority(max_attempts=1) is True
+    try:
+        # 1 crash + 1 retry + 2 more attempts = 4 total new attempts -> 5th blocked!
+        res_crash = w_crash.run_historical_backfill(
+            rate_limiter=fast_limiter,
+            max_retries_per_accession=1,
+            fallback_urls={
+                "0001225208-26-008974": ["https://www.sec.gov/Archives/edgar/data/19617/000122520826008974/fallback.xml"],
+            },
+        )
+    finally:
+        w_crash.release_egress_authority()
+
+    assert len(wire_calls) == 4
+    assert res_crash["attempts_used_prior"] == 8
+    assert res_crash["attempts_used_run"] == 4
+    assert res_crash["attempts_used_total"] == 12
+    assert repo.count_backfill_budget_attempts(JPM_BACKFILL_BUDGET_KEY) == 12
+
+    # 2. Yet another replacement grant after restart: 0 wire calls allowed (12/12 exhausted)
+    for k, v in _jpm_backfill_grant(
+        ARX_CONTINUOUS_AUTH_ID="e" * 32,
+        ARX_CONTINUOUS_AUTH_RELEASE_SHA=new_release,
+        ARX_RELEASE_SHA=new_release,
+    ).items():
+        monkeypatch.setenv(k, v)
+
+    wire_calls_after: list[str] = []
+    monkeypatch.setattr(HTTPAdapter, "send", lambda _a, req, **_kw: wire_calls_after.append(req.url))
+
+    w_zero = worker.SmartMoneyIngestionWorker(dsn=disposable_db, containment_gate=Mock())
+    assert w_zero.validate_preflight() is True
+    assert w_zero.acquire_egress_authority(max_attempts=1) is True
+    try:
+        res_zero = w_zero.run_historical_backfill(rate_limiter=fast_limiter, max_retries_per_accession=1)
+    finally:
+        w_zero.release_egress_authority()
+
+    assert wire_calls_after == []
+    assert res_zero["attempts_used_prior"] == 12
+    assert res_zero["attempts_used_run"] == 0
+    assert res_zero["attempts_used_total"] == 12
+    assert res_zero["certified_watermark"] == prior_wm
+    assert len(res_zero["gaps"]) == 4
+
+    # 3. Concurrent reservation race on a fresh 8-attempt DB: 8 threads race for 4 remaining slots
+    _setup_cohort_db(cohort_dsn, monkeypatch)
+    for acc in HISTORICAL_BACKFILL_JPM_ACCESSIONS:
+        compact = acc.replace("-", "")
+        for kind in ("INITIAL", "RETRY"):
+            repo.save_backfill_attempt(
+                legacy_grant,
+                {
+                    "provenance": HISTORICAL_BACKFILL_PROVENANCE,
+                    "grant_id": legacy_grant,
+                    "release_sha": "5298aeccb643ec7637fb8a58335307b214f6d089",
+                    "issuer": "JPM",
+                    "attempt_kind": kind,
+                    "url": f"https://www.sec.gov/Archives/edgar/data/19617/{compact}/doc4.xml",
+                },
+            )
+
+    def _try_reserve(idx: int) -> str:
+        r = PostgresSmartMoneyRepository(dsn=cohort_dsn)
+        try:
+            r.reserve_backfill_attempt(
+                budget_key=JPM_BACKFILL_BUDGET_KEY,
+                grant_id=f"race-grant-{idx}",
+                max_attempts=12,
+                payload={"issuer": "JPM", "provenance": HISTORICAL_BACKFILL_PROVENANCE, "seq": idx},
+            )
+            return "RESERVED"
+        except ContinuousBudgetExceededError:
+            return "BLOCKED"
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        outcomes = list(pool.map(_try_reserve, range(8)))
+
+    assert outcomes.count("RESERVED") == 4
+    assert outcomes.count("BLOCKED") == 4
+    assert repo.count_backfill_budget_attempts(JPM_BACKFILL_BUDGET_KEY) == 12
+
 
 

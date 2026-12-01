@@ -628,6 +628,55 @@ class PostgresSmartMoneyRepository:
                 cur.execute(sql, params)
         return gap_id
 
+    _LEGACY_JPM_BACKFILL_GRANT_ID = "2f7b990a771a47af80f4d0635fc873bc"
+    _LEGACY_JPM_BACKFILL_BUDGET_KEY = (
+        "HISTORICAL_BACKFILL:0000019617:"
+        "364395b291a3a8fa18b9fc7e2ffbb09d719b2ce50b3a9b157543497e0cffce5a"
+    )
+    _LEGACY_JPM_BACKFILL_URL_PREFIX = "https://www.sec.gov/Archives/edgar/data/19617/"
+    _LEGACY_JPM_COMPACT_ACCESSIONS = (
+        "000122520826008974",
+        "000122520826008051",
+        "000122520826008050",
+        "000122520826007727",
+    )
+
+    @classmethod
+    def _is_backfill_attempt_attributed(
+        cls,
+        subject_id: Optional[str],
+        payload: Any,
+        budget_key: str,
+    ) -> bool:
+        """Attribute a persisted SEC_HISTORICAL_BACKFILL_ATTEMPT row to budget_key; fail closed if ambiguous."""
+        if not isinstance(payload, dict):
+            raise RuntimeError(
+                f"BACKFILL_BUDGET_ATTRIBUTION_AMBIGUOUS: Non-dict payload for subject_id={subject_id}"
+            )
+        explicit_key = payload.get("backfill_budget_key")
+        if isinstance(explicit_key, str) and explicit_key.strip():
+            return explicit_key.strip() == budget_key
+
+        # Legacy unkeyed attempt row: only unambiguous if it matches the preserved JPM run.
+        url = str(payload.get("url") or "")
+        grant_match = (
+            str(subject_id or "") == cls._LEGACY_JPM_BACKFILL_GRANT_ID
+            and str(payload.get("grant_id") or "") == cls._LEGACY_JPM_BACKFILL_GRANT_ID
+        )
+        scope_match = (
+            payload.get("provenance") == "HISTORICAL_BACKFILL"
+            and payload.get("issuer") == "JPM"
+            and url.startswith(cls._LEGACY_JPM_BACKFILL_URL_PREFIX)
+            and any(f"/{acc}/" in url for acc in cls._LEGACY_JPM_COMPACT_ACCESSIONS)
+        )
+        if budget_key == cls._LEGACY_JPM_BACKFILL_BUDGET_KEY and grant_match and scope_match:
+            return True
+
+        raise RuntimeError(
+            f"BACKFILL_BUDGET_ATTRIBUTION_AMBIGUOUS: Cannot unambiguously attribute unkeyed "
+            f"SEC_HISTORICAL_BACKFILL_ATTEMPT row (subject_id={subject_id})"
+        )
+
     def count_backfill_attempts(self, grant_id: str) -> int:
         """Count persisted HTTP attempts for a HISTORICAL_BACKFILL grant across restarts."""
         with transaction(dsn=self.dsn) as cur:
@@ -640,6 +689,66 @@ class PostgresSmartMoneyRepository:
             )
             row = cur.fetchone()
             return int(row["n"]) if row else 0
+
+    def count_backfill_budget_attempts(self, budget_key: str) -> int:
+        """Count cumulative persisted HTTP attempts attributed to a stable backfill budget key."""
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute(
+                """SELECT subject_id, payload
+                   FROM sm_audit_events
+                   WHERE event_type = 'SEC_HISTORICAL_BACKFILL_ATTEMPT'"""
+            )
+            rows = cur.fetchall()
+            return sum(
+                1
+                for row in rows
+                if self._is_backfill_attempt_attributed(row["subject_id"], row["payload"], budget_key)
+            )
+
+    def reserve_backfill_attempt(
+        self,
+        *,
+        budget_key: str,
+        grant_id: str,
+        max_attempts: int,
+        payload: Dict[str, Any],
+    ) -> int:
+        """Atomically check remaining cumulative budget and commit a pre-send charge."""
+        from analyst_dashboard.smart_money.cohort_catalog import evidence_sha256
+        from analyst_dashboard.smart_money.continuous_pipeline import ContinuousBudgetExceededError
+
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (str(budget_key),))
+            cur.execute(
+                """SELECT subject_id, payload
+                   FROM sm_audit_events
+                   WHERE event_type = 'SEC_HISTORICAL_BACKFILL_ATTEMPT'"""
+            )
+            rows = cur.fetchall()
+            used = sum(
+                1
+                for row in rows
+                if self._is_backfill_attempt_attributed(row["subject_id"], row["payload"], budget_key)
+            )
+            if used >= int(max_attempts):
+                raise ContinuousBudgetExceededError(
+                    f"PILOT_BUDGET_EXCEEDED: BACKFILL_BUDGET_EXHAUSTED: Cumulative HTTP attempts "
+                    f"({used}) reached ceiling ({max_attempts}) for {budget_key}."
+                )
+            new_total = used + 1
+            event_id = str(uuid.uuid4())
+            enriched_payload = {
+                **payload,
+                "backfill_budget_key": budget_key,
+                "cumulative_attempt_seq": new_total,
+                "phase": "RESERVED_PRE_SEND",
+            }
+            cur.execute(
+                """INSERT INTO sm_audit_events (event_id, event_type, subject_id, payload, event_hash)
+                   VALUES (%s, 'SEC_HISTORICAL_BACKFILL_ATTEMPT', %s, %s, %s)""",
+                (event_id, str(grant_id), Json(enriched_payload), evidence_sha256(enriched_payload)),
+            )
+            return new_total
 
     def save_backfill_attempt(self, grant_id: str, payload: Dict[str, Any]) -> str:
         """Persist a single HISTORICAL_BACKFILL HTTP attempt event for restart budget tracking."""
