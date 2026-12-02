@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import tempfile
+from urllib.parse import urlsplit, urlunsplit
 import uuid
 
 import pytest
@@ -81,7 +82,7 @@ def pg16_pair():
     suffix = uuid.uuid4().hex[:8]
     coh_db = f"sim_coh_{suffix}"
     can_db = f"sim_can_{suffix}"
-    base_dsn = admin_dsn.rsplit("/", 1)[0]
+    parsed = urlsplit(admin_dsn)
 
     admin_conn = psycopg2.connect(admin_dsn)
     admin_conn.autocommit = True
@@ -93,8 +94,8 @@ def pg16_pair():
         cur.execute(f"CREATE DATABASE {can_db}")
     admin_conn.close()
 
-    coh_dsn = f"{base_dsn}/{coh_db}"
-    can_dsn = f"{base_dsn}/{can_db}"
+    coh_dsn = urlunsplit((parsed.scheme, parsed.netloc, f"/{coh_db}", parsed.query, parsed.fragment))
+    can_dsn = urlunsplit((parsed.scheme, parsed.netloc, f"/{can_db}", parsed.query, parsed.fragment))
 
     for dsn in (coh_dsn, can_dsn):
         with psycopg2.connect(dsn) as conn:
