@@ -11,6 +11,8 @@ import uuid
 
 import pytest
 
+pytestmark = pytest.mark.tier2c
+
 psycopg2 = pytest.importorskip("psycopg2")
 
 from analyst_dashboard.analyzers.smart_money import SmartMoneyEngine  # noqa: E402
