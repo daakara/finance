@@ -220,6 +220,7 @@ class TestSmDataGov001EvidenceLifecycle:
         uri = pg_db["uri"]
         monkeypatch.setenv("SMART_MONEY_DATABASE_URL", uri)
         monkeypatch.setenv("ARX_STORAGE_BACKEND", "postgres")
+        monkeypatch.setenv("ARX_CONTINUOUS_INGESTION_AUTHORIZED", "true")
 
         acc_orig = "0001045810-26-900004"
         acc_amend = "0001045810-26-900004A"
@@ -305,6 +306,7 @@ class TestSmDataGov001EvidenceLifecycle:
         uri = pg_db["uri"]
         monkeypatch.setenv("SMART_MONEY_DATABASE_URL", uri)
         monkeypatch.setenv("ARX_STORAGE_BACKEND", "postgres")
+        monkeypatch.setenv("ARX_CONTINUOUS_INGESTION_AUTHORIZED", "true")
 
         acc_early = "0001045810-26-900005E"
         acc_late = "0001045810-26-900005L"
@@ -407,6 +409,7 @@ class TestSmDataGov001EvidenceLifecycle:
         uri = pg_db["uri"]
         monkeypatch.setenv("SMART_MONEY_DATABASE_URL", uri)
         monkeypatch.setenv("ARX_STORAGE_BACKEND", "postgres")
+        monkeypatch.setenv("ARX_CONTINUOUS_INGESTION_AUTHORIZED", "true")
 
         acc_weekend = "0001045810-26-900006W"
 
@@ -1198,6 +1201,7 @@ class TestSmDataGov001EvidenceLifecycle:
         uri = pg_db["uri"]
         monkeypatch.setenv("SMART_MONEY_DATABASE_URL", uri)
         monkeypatch.setenv("ARX_STORAGE_BACKEND", "postgres")
+        monkeypatch.setenv("ARX_CONTINUOUS_INGESTION_AUTHORIZED", "true")
 
         acc_orig = "0001045810-26-900060O"
         acc_amend = "0001045810-26-900060A"
