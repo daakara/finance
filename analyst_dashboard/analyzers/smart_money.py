@@ -2200,7 +2200,16 @@ class SmartMoneyEngine:
             except Exception:
                 backend = "sqlite"
 
-            if backend == "postgres":
+            pg_read_enabled = (
+                os.environ.get("ARX_SMART_MONEY_POSTGRES_READ_ENABLED", "true").strip().lower()
+                not in ("false", "0", "no")
+            )
+            hold_sec_001_active = (
+                os.environ.get("ARX_CONTINUOUS_INGESTION_AUTHORIZED", "false").strip().lower()
+                != "true"
+            )
+
+            if backend == "postgres" and pg_read_enabled and not hold_sec_001_active:
                 try:
                     from analyst_dashboard.smart_money.storage.postgres_connection import get_connection
                     from psycopg2.extras import RealDictCursor
