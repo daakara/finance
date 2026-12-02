@@ -1764,7 +1764,7 @@ def test_dated_analytics_hold_gate_and_frozen_snapshot_pg16(disposable_db, monke
 
     # 2. Frozen snapshot reader remains intact while HOLD_SEC_001 is active.
     snap_env = get_smart_money_scanner_runner().get_active_or_latest_snapshot()
-    assert snap_env.get("snapshot_id") == snap_id
+    assert snap_env["snapshot"]["snapshot_id"] == snap_id
 
     # 3. Postgres read disablement flag blocks dated reads independently even when authorized.
     monkeypatch.setenv("ARX_CONTINUOUS_INGESTION_AUTHORIZED", "true")
