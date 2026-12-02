@@ -1,0 +1,92 @@
+name: PG16 Targeted Candidate Suite
+
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Fixed PG16 candidate test suite selector
+        required: true
+        type: choice
+        options:
+          - web_hold_gate
+          - worker_transfer
+      commit_sha:
+        description: Full 40-character lowercase Git commit SHA to test
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  pg16-candidate-suite:
+    name: PG16 Candidate Suite (${{ inputs.suite }})
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate suite selector and commit SHA
+        id: validate
+        env:
+          SUITE: ${{ inputs.suite }}
+          COMMIT_SHA: ${{ inputs.commit_sha }}
+        run: |
+          if [[ ! "$COMMIT_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::commit_sha must be a 40-character lowercase hexadecimal SHA."
+            exit 1
+          fi
+          case "$SUITE" in
+            web_hold_gate)
+              TEST_FILE="tests/test_dated_smart_money_hold_gate_pg16.py"
+              ;;
+            worker_transfer)
+              TEST_FILE="tests/test_cohort_canonical_transfer_pg16.py"
+              ;;
+            *)
+              echo "::error::Unsupported suite selector: $SUITE"
+              exit 1
+              ;;
+          esac
+          echo "test_file=$TEST_FILE" >> "$GITHUB_OUTPUT"
+          echo "commit_sha=$COMMIT_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout repository (read-only)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout and verify exact candidate SHA
+        env:
+          COMMIT_SHA: ${{ steps.validate.outputs.commit_sha }}
+        run: |
+          if ! git cat-file -e "${COMMIT_SHA}^{commit}" 2>/dev/null; then
+            git fetch --no-tags origin "+refs/heads/candidate/*:refs/remotes/origin/candidate/*"
+          fi
+          git checkout --detach "$COMMIT_SHA"
+          ACTUAL_SHA="$(git rev-parse HEAD)"
+          echo "Requested SHA: $COMMIT_SHA"
+          echo "Checked-out SHA: $ACTUAL_SHA"
+          if [ "$ACTUAL_SHA" != "$COMMIT_SHA" ]; then
+            echo "::error::Checked-out SHA ($ACTUAL_SHA) does not match requested SHA ($COMMIT_SHA)."
+            exit 1
+          fi
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies (including pgserver Linux PG16)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest pytest-cov httpx starlette pyyaml pytest-asyncio pgserver psycopg2-binary jsonschema
+
+      - name: Run fixed PG16 candidate suite
+        env:
+          PYTHONPATH: "."
+          ARX_REQUIRE_LOCAL_POSTGRES_TESTS: "true"
+          TEST_FILE: ${{ steps.validate.outputs.test_file }}
+          COMMIT_SHA: ${{ steps.validate.outputs.commit_sha }}
+        run: |
+          echo "Running $TEST_FILE on verified SHA $(git rev-parse HEAD)"
+          python -m pytest "$TEST_FILE" -v -rs
