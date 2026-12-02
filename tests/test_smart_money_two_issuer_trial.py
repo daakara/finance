@@ -1665,3 +1665,124 @@ class TestRecurringTrialDispatch:
             assert result["status"] == "SKIPPED_NOT_ELIGIBLE"
             fetch.assert_not_called()
         assert p.repository.get_trial_progress(p.trial_scheduler.trial_id, "2026-11-20")["requests_trial"] == 0
+
+
+@pytest.mark.tier2c
+def test_dated_analytics_hold_gate_and_frozen_snapshot_pg16(disposable_db, monkeypatch):
+    import psycopg2
+
+    from analyst_dashboard.analyzers.smart_money import SmartMoneyEngine
+    from analyst_dashboard.smart_money.storage import get_smart_money_scanner_runner
+    from api.routes.analytics import _build_smart_money_confluence_inputs
+
+    acc = "0001140361-26-045775"
+    xml = "<ownershipDocument><issuer><issuerCik>0000320193</issuerCik><issuerTradingSymbol>AAPL</issuerTradingSymbol></issuer></ownershipDocument>"
+    ts = datetime(2026, 11, 25, 21, 0, 0, tzinfo=timezone.utc)
+    snap_id = "SNAP_SM_1792939989_48f30db6"
+
+    with psycopg2.connect(disposable_db) as conn:
+        with conn.cursor() as cur:
+            cur.execute("SHOW server_version_num")
+            assert 160000 <= int(cur.fetchone()[0]) < 170000
+            cur.execute(
+                """
+                INSERT INTO form4_raw_filings (
+                    accession_number, cik, ticker, company_name, filing_date,
+                    accepted_datetime, xml_content, content_hash, source_url
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (acc, "0000320193", "AAPL", "Apple Inc.", date(2026, 11, 25), ts, xml, hashlib.sha256(xml.encode("utf-8")).hexdigest(), f"https://www.sec.gov/Archives/{acc}.xml"),
+            )
+            cur.execute(
+                """
+                INSERT INTO form4_parsed_transactions (
+                    transaction_id, accession_number, transaction_date, transaction_code,
+                    shares, price_per_share, total_value_usd, reporting_owner_name,
+                    reporting_owner_role, ownership_type, is_derivative, signal_type,
+                    acquired_disposed, is_positive_buying_conviction, is_open_market_purchase_evidence
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (f"{acc}:NON_DERIVATIVE:0", acc, date(2026, 11, 24), "P", 100, 225, 22500, "Tim Cook", "CEO", "D", False, "OPEN_MARKET_PURCHASE", "A", True, True),
+            )
+            cur.execute(
+                """
+                INSERT INTO sm_source_availability_ledger (
+                    accession_number, public_availability_at, source, source_reference
+                )
+                VALUES (%s, %s, %s, %s)
+                """,
+                (acc, ts, "SEC_EDGAR_HISTORICAL_BACKFILL", f"https://www.sec.gov/Archives/{acc}.xml"),
+            )
+            cur.execute(
+                """
+                INSERT INTO scanner_snapshots (
+                    snapshot_id, scanner_id, run_id, api_contract_version,
+                    ruleset_version, evidence_schema_version, score_model_version,
+                    data_provenance_version, universe_version, freshness_policy_version,
+                    implementation_release_sha, semantic_fingerprint, generated_at,
+                    data_as_of, status_at_publication, universe_id, universe_size,
+                    matched_count, results_json, provenance_json, freshness_json,
+                    publication_decision
+                ) VALUES (
+                    %s, 'SMART_MONEY', 'RUN_DATED_HOLD_TEST', '1.0.0',
+                    '1.0.0', '1.0.0', '1.0.0', '1.0.0', '1.0.0', '1.0.0',
+                    %s, %s, %s, %s, 'AVAILABLE', 'UB-TEST', 1,
+                    0, '[]'::jsonb, '{}'::jsonb, '{}'::jsonb, 'PUBLISH'
+                )
+                """,
+                (snap_id, MOCK_SHA, "b" * 64, ts, ts),
+            )
+            cur.execute(
+                """
+                INSERT INTO scanner_active_snapshots (
+                    scan_type, active_snapshot_id, published_at, published_by
+                ) VALUES ('SMART_MONEY', %s, %s, 'test')
+                """,
+                (snap_id, ts),
+            )
+
+    monkeypatch.setenv("SMART_MONEY_DATABASE_URL", disposable_db)
+    monkeypatch.setenv("ARX_STORAGE_BACKEND", "postgres")
+    monkeypatch.setenv("ARX_SMART_MONEY_POSTGRES_READ_ENABLED", "true")
+    monkeypatch.setenv("ARX_CONTINUOUS_INGESTION_AUTHORIZED", "false")
+
+    # 1. Dated analytics under HOLD_SEC_001 must expose neither the newly transferred filing nor score inputs.
+    eval_res = SmartMoneyEngine.evaluate_smart_money_feeds(
+        symbol="AAPL",
+        window_days=90,
+        evaluation_date="2026-11-30",
+    )
+    assert eval_res["feeds"]["sec_form4"]["status"] == "PIPELINE_PENDING"
+    assert eval_res["feeds"]["sec_form4"]["observations"] == []
+    assert eval_res["secForm4Trades"] == []
+    assert eval_res["confluence_inputs"] is None
+
+    conf_inputs = _build_smart_money_confluence_inputs("AAPL", evaluation_date="2026-11-30")
+    assert conf_inputs is None
+
+    # 2. Frozen snapshot reader remains intact while HOLD_SEC_001 is active.
+    snap_env = get_smart_money_scanner_runner().get_active_or_latest_snapshot()
+    assert snap_env.get("snapshot_id") == snap_id
+
+    # 3. Postgres read disablement flag blocks dated reads independently even when authorized.
+    monkeypatch.setenv("ARX_CONTINUOUS_INGESTION_AUTHORIZED", "true")
+    monkeypatch.setenv("ARX_SMART_MONEY_POSTGRES_READ_ENABLED", "false")
+    disabled_res = SmartMoneyEngine.evaluate_smart_money_feeds(
+        symbol="AAPL",
+        window_days=90,
+        evaluation_date="2026-11-30",
+    )
+    assert disabled_res["feeds"]["sec_form4"]["observations"] == []
+    assert disabled_res["confluence_inputs"] is None
+
+    # Positive control: the same fixture is visible when both gates permit reading.
+    monkeypatch.setenv("ARX_SMART_MONEY_POSTGRES_READ_ENABLED", "true")
+    enabled_res = SmartMoneyEngine.evaluate_smart_money_feeds(
+        symbol="AAPL",
+        window_days=90,
+        evaluation_date="2026-11-30",
+    )
+    assert enabled_res["feeds"]["sec_form4"]["status"] == "VERIFIED"
+    assert [trade["id"] for trade in enabled_res["secForm4Trades"]] == [acc]
