@@ -30,10 +30,10 @@ assert.strictEqual(
 );
 console.log("   [OK] Wildcard /stock/* rewrite is absent (allows static HTML to serve directly)");
 
-// Must contain permanent 301 redirects for /screener to /radar
+// Must contain direct 1-hop permanent 301 redirects for /screener and /screener/ to /radar/
 assert.ok(
-  redirectsContent.includes("/screener     /radar  301") || redirectsContent.includes("/screener /radar 301"),
-  "FAIL: _redirects must contain 301 redirect from /screener to /radar"
+  redirectsContent.includes("/screener     /radar/  301") || redirectsContent.includes("/screener /radar/ 301"),
+  "FAIL: _redirects must contain direct 301 redirect from /screener to /radar/"
 );
 assert.ok(
   redirectsContent.includes("/screener/    /radar/  301") || redirectsContent.includes("/screener/ /radar/ 301"),
