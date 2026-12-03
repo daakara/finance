@@ -226,6 +226,7 @@ def _build_smart_money_confluence_inputs(
     """
     clean_sym = sym.upper().replace("-USD", "").strip() if sym else ""
     if evaluation_date is not None:
+        _, as_of_cutoff = smart_money_engine._resolve_dated_as_of_cutoff(evaluation_date)
         eval_result = smart_money_engine.evaluate_smart_money_feeds(
             symbol=clean_sym,
             window_days=90,
@@ -233,6 +234,7 @@ def _build_smart_money_confluence_inputs(
             asset_class=asset_class,
             security_type=security_type,
             evaluation_date=evaluation_date,
+            as_of=as_of_cutoff,
         )
         return eval_result.get("confluence_inputs")
 

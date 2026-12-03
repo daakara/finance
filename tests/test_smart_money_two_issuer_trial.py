@@ -1786,3 +1786,110 @@ def test_dated_analytics_hold_gate_and_frozen_snapshot_pg16(disposable_db, monke
     )
     assert enabled_res["feeds"]["sec_form4"]["status"] == "VERIFIED"
     assert [trade["id"] for trade in enabled_res["secForm4Trades"]] == [acc]
+
+
+def test_dated_read_excludes_post_cutoff_availability_pg16(disposable_db, monkeypatch):
+    """Dated reads without explicit as_of must still enforce public_availability_at <= cutoff."""
+    import hashlib
+    from datetime import date, datetime, timezone
+    import psycopg2
+
+    from analyst_dashboard.analyzers.smart_money import SmartMoneyEngine
+    from api.routes.analytics import _build_smart_money_confluence_inputs
+
+    def _sha256(text: str) -> str:
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+    pre_acc = "0001140361-26-040001"
+    post_acc = "0001140361-26-040002"
+    pre_xml = "<ownershipDocument><issuer><issuerCik>0000320193</issuerCik><issuerTradingSymbol>AAPL</issuerTradingSymbol></issuer></ownershipDocument>"
+    post_xml = "<ownershipDocument><issuer><issuerCik>0000320193</issuerCik><issuerTradingSymbol>AAPL</issuerTradingSymbol></issuer><!-- post --></ownershipDocument>"
+
+    with psycopg2.connect(disposable_db) as conn:
+        with conn.cursor() as cur:
+            for acc, f_date, avail_ts, xml, tx_date, shares in [
+                (
+                    pre_acc,
+                    date(2026, 10, 19),
+                    datetime(2026, 10, 19, 22, 32, 55, tzinfo=timezone.utc),
+                    pre_xml,
+                    date(2026, 10, 16),
+                    100,
+                ),
+                (
+                    post_acc,
+                    date(2026, 10, 28),
+                    datetime(2026, 10, 28, 21, 0, 0, tzinfo=timezone.utc),
+                    post_xml,
+                    date(2026, 10, 20),  # Inside 90d lookback window (2026-07-27..2026-10-25), but public AFTER cutoff!
+                    250,
+                ),
+            ]:
+                cur.execute(
+                    """
+                    INSERT INTO form4_raw_filings (
+                        accession_number, cik, ticker, company_name, filing_date,
+                        accepted_datetime, xml_content, content_hash, source_url
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    """,
+                    (acc, "0000320193", "AAPL", "Apple Inc.", f_date, avail_ts, xml, _sha256(xml), f"https://www.sec.gov/Archives/{acc}.xml"),
+                )
+                cur.execute(
+                    """
+                    INSERT INTO form4_parsed_transactions (
+                        transaction_id, accession_number, transaction_date, transaction_code,
+                        shares, price_per_share, total_value_usd, reporting_owner_name,
+                        reporting_owner_role, ownership_type, is_derivative, signal_type,
+                        acquired_disposed, is_positive_buying_conviction, is_open_market_purchase_evidence
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    """,
+                    (f"{acc}:NON_DERIVATIVE:0", acc, tx_date, "P", shares, 225, shares * 225, "Tim Cook", "CEO", "D", False, "OPEN_MARKET_PURCHASE", "A", True, True),
+                )
+                cur.execute(
+                    """
+                    INSERT INTO sm_source_availability_ledger (
+                        accession_number, public_availability_at, source, source_reference
+                    )
+                    VALUES (%s, %s, %s, %s)
+                    """,
+                    (acc, avail_ts, "SEC_EDGAR_HISTORICAL_BACKFILL", f"https://www.sec.gov/Archives/{acc}.xml"),
+                )
+
+    monkeypatch.setenv("SMART_MONEY_DATABASE_URL", disposable_db)
+    monkeypatch.setenv("ARX_STORAGE_BACKEND", "postgres")
+    monkeypatch.setenv("ARX_SMART_MONEY_POSTGRES_READ_ENABLED", "true")
+    monkeypatch.setenv("ARX_CONTINUOUS_INGESTION_AUTHORIZED", "true")
+
+    # Dated read with evaluation_date="2026-10-25" (and no explicit as_of) must exclude post_acc.
+    oct25_res = SmartMoneyEngine.evaluate_smart_money_feeds(
+        symbol="AAPL",
+        window_days=90,
+        evaluation_date="2026-10-25",
+    )
+    assert oct25_res["feeds"]["sec_form4"]["status"] == "VERIFIED"
+    assert [t["id"] for t in oct25_res["secForm4Trades"]] == [pre_acc]
+
+    conf_oct25 = _build_smart_money_confluence_inputs("AAPL", evaluation_date="2026-10-25")
+    assert conf_oct25 is not None
+    assert conf_oct25["insider_buy_count_90d"] == 1
+
+    # Advancing evaluation_date="2026-10-30" includes both filings.
+    oct30_res = SmartMoneyEngine.evaluate_smart_money_feeds(
+        symbol="AAPL",
+        window_days=90,
+        evaluation_date="2026-10-30",
+    )
+    assert sorted(t["id"] for t in oct30_res["secForm4Trades"]) == [
+        pre_acc,
+        post_acc,
+    ]
+
+    # Invalid evaluation_date must fail closed.
+    with pytest.raises(ValueError):
+        SmartMoneyEngine.evaluate_smart_money_feeds(
+            symbol="AAPL",
+            window_days=90,
+            evaluation_date="not-a-date",
+        )

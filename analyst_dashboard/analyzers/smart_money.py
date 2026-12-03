@@ -2084,6 +2084,28 @@ class SmartMoneyEngine:
     }
 
     @staticmethod
+    def _resolve_dated_as_of_cutoff(evaluation_date: str) -> tuple[date, str]:
+        """Resolve a dated evaluation_date to (eval_date, UTC ISO-8601 as_of cutoff) or fail closed."""
+        raw = str(evaluation_date).strip() if evaluation_date is not None else ""
+        if not raw:
+            raise ValueError("Invalid evaluation_date '': must be valid ISO 8601 date or timestamp.")
+        if len(raw) == 10 and raw[4] == "-" and raw[7] == "-":
+            try:
+                parsed_date = datetime.strptime(raw, "%Y-%m-%d").date()
+            except Exception as e:
+                raise ValueError(f"Invalid evaluation_date '{evaluation_date}': must be valid ISO 8601 date.") from e
+            return parsed_date, f"{parsed_date.isoformat()}T23:59:59.999999+00:00"
+        try:
+            parsed_dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        except Exception as e:
+            raise ValueError(f"Invalid evaluation_date '{evaluation_date}': must be valid ISO 8601 date or timestamp.") from e
+        if parsed_dt.tzinfo is None:
+            parsed_dt = parsed_dt.replace(tzinfo=timezone.utc)
+        else:
+            parsed_dt = parsed_dt.astimezone(timezone.utc)
+        return parsed_dt.date(), parsed_dt.isoformat()
+
+    @staticmethod
     def evaluate_smart_money_feeds(
         symbol: str,
         window_days: int = 90,
@@ -2143,15 +2165,13 @@ class SmartMoneyEngine:
         )
 
         # Establish analytical evaluation window and point-in-time watermark
-        as_of_watermark = as_of
-        try:
-            if as_of:
-                eval_date = datetime.strptime(str(as_of)[:10], "%Y-%m-%d").date()
-            elif evaluation_date:
-                eval_date = datetime.strptime(str(evaluation_date)[:10], "%Y-%m-%d").date()
-            else:
-                eval_date = datetime.now(timezone.utc).date()
-        except Exception:
+        if as_of is not None:
+            as_of_watermark = as_of
+            eval_date = datetime.strptime(str(as_of)[:10], "%Y-%m-%d").date()
+        elif evaluation_date is not None:
+            eval_date, as_of_watermark = SmartMoneyEngine._resolve_dated_as_of_cutoff(evaluation_date)
+        else:
+            as_of_watermark = None
             eval_date = datetime.now(timezone.utc).date()
 
         cutoff_date = eval_date - timedelta(days=window_days)
