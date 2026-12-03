@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import TerminalShell from '../../components/terminal/TerminalShell';
 import PageIntro from '../../components/PageIntro';
+import { getAssetDestinationHref } from '../../lib/canonicalRoutes';
 import {
   fetchScreenerGems,
   fetchRadarSnapshot,
@@ -1962,7 +1963,7 @@ function RadarContent() {
 
                           {isTickerQuery && (
                             <Link
-                              href={`/?symbol=${cleanQ}`}
+                              href={getAssetDestinationHref(cleanQ)}
                               className="px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-hover)] text-[var(--text-2)] text-xs font-bold font-mono border border-[var(--border-strong)] inline-flex items-center justify-center"
                             >
                               Open in Terminal →

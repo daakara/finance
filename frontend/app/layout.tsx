@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import ServiceWorkerRegister from "../components/ServiceWorkerRegister";
 import OfflineStatusBanner from "../components/OfflineStatusBanner";
 import MatomoTracker from "../components/MatomoTracker";
+import { ParameterizedNoindexGuard } from "../components/ParameterizedNoindexGuard";
 import FinancialDisclaimer from "../components/FinancialDisclaimer";
 import ObservabilityProvider from "../components/ObservabilityProvider";
 
@@ -206,6 +207,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <ServiceWorkerRegister />
             <Suspense fallback={null}>
               <MatomoTracker />
+              <ParameterizedNoindexGuard />
             </Suspense>
             <UxReviewNotice />
             {children}
