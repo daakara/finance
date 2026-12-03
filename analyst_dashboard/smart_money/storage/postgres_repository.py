@@ -2235,6 +2235,19 @@ class PostgresSmartMoneyRepository:
                 else f"{preview_snapshot_id}_ACTIVE"
             )
             prov = dict(src.get("provenance_json") or {})
+            cov_meta = prov.get("coverage_metadata") if isinstance(prov.get("coverage_metadata"), dict) else {}
+            promoted_matched = src["matched_count"]
+            if promoted_matched is None:
+                if isinstance(cov_meta.get("matched_count"), int):
+                    promoted_matched = cov_meta["matched_count"]
+                else:
+                    results_list = src.get("results_json") or []
+                    promoted_matched = sum(
+                        1 for r in results_list
+                        if isinstance(r, dict)
+                        and isinstance(r.get("scanner_evidence"), dict)
+                        and r["scanner_evidence"].get("observation_status") == "VERIFIED"
+                    )
             prov["promoted_from_preview_snapshot_id"] = preview_snapshot_id
             prov["previous_active_snapshot_id"] = prev_active_id
             prov["activated_by"] = actor
@@ -2270,7 +2283,7 @@ class PostgresSmartMoneyRepository:
                 src["status_at_publication"],
                 src["universe_id"],
                 src["universe_size"],
-                src["matched_count"],
+                promoted_matched,
                 Json(src["results_json"]),
                 Json(prov),
                 Json(src["freshness_json"]),
