@@ -1,7 +1,7 @@
 {
-  "release_candidate_commit": "7e97debee0e0176daad4744c444a015a5bd945f3",
+  "release_candidate_commit": "ebeddd68ebd8a79665718c1b434b17bb5f0f4480",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 98,
+  "total_files": 100,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -23,11 +23,11 @@
     },
     "analyst_dashboard/analyzers/smart_money.py": {
       "operation": "M",
-      "originating_pr_number": 332,
-      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
-      "governing_requirement": "PR #332: SEC Form 4 neutral transaction mapping and disclosure metadata",
-      "sha256": "0b0185a7ce1cc0fd2bf3d3c8097c61434f1124a7ae57cb561ba8133c7d6c9a16",
-      "size_bytes": 190524
+      "originating_pr_number": 345,
+      "originating_commit": "ebeddd68ebd8a79665718c1b434b17bb5f0f4480",
+      "governing_requirement": "PR #345: Hold dated Smart Money Form 4 reads on web (Issue #165)",
+      "sha256": "173b84a387fb9255afa66e0bc3c59803050be34cf66036e5853c00b04681de02",
+      "size_bytes": 190930
     },
     "analyst_dashboard/provenance/evidence_contract.py": {
       "operation": "M",
@@ -788,6 +788,22 @@
       "governing_requirement": "PR #334: Framework-aware route matching security regression suite (ARX-TERMINAL-42 / #203)",
       "sha256": "926a63da17d840ef0771d75384fd434ccb6a8c5b6f55f8da94e19b0c0dc70bda",
       "size_bytes": 17322
+    },
+    "tests/test_sm_data_gov_001_integrity.py": {
+      "operation": "M",
+      "originating_pr_number": 345,
+      "originating_commit": "ebeddd68ebd8a79665718c1b434b17bb5f0f4480",
+      "governing_requirement": "PR #345: Hold dated Smart Money Form 4 reads on web (Issue #165)",
+      "sha256": "d5cfb3b54edabfca082956e592d8acc448a1a9d085896a25222181affc82e512",
+      "size_bytes": 65812
+    },
+    "tests/test_smart_money_two_issuer_trial.py": {
+      "operation": "M",
+      "originating_pr_number": 345,
+      "originating_commit": "ebeddd68ebd8a79665718c1b434b17bb5f0f4480",
+      "governing_requirement": "PR #345: Hold dated Smart Money Form 4 reads on web (Issue #165)",
+      "sha256": "7ec7f51e6534dc51cb0e2c0094e65fa7ff26892f126c3808fa6b1bae80e22fe6",
+      "size_bytes": 83055
     }
   },
   "qualification_framework_files": {
@@ -797,9 +813,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR list including PR #332, PR #333, and PR #334",
-      "sha256": "8dff0374d420901f79ce8e86e0a50033d3a9d3d6c30a31a8a466afd8c00a9bcd",
-      "size_bytes": 58276
+      "description": "Hardened diff integrity validation with approved PR registry through PR #345",
+      "sha256": "99ed3c7758fb978419fbe1d079018d22408659368b0cd7bb67f30432a4e7a3fd",
+      "size_bytes": 58281
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
