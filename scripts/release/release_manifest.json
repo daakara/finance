@@ -1,7 +1,7 @@
 {
-  "release_candidate_commit": "2f402be15a2540ab74300607fff9b70551ea886f",
+  "release_candidate_commit": "af435f67a78605cb04a8a3aa666ae28faa4800e1",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 77,
+  "total_files": 95,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -620,6 +620,150 @@
       "originating_pr_number": 328,
       "originating_commit": "1ae7eaa766e66debf691f38b7075b1fb7c63da73",
       "governing_requirement": "PR #328: focused behavioral regression suite for Form 4 labels, mobile chart readability, and preflight accounting"
+    },
+    "analyst_dashboard/data/sec_edgar_fetcher.py": {
+      "operation": "M",
+      "originating_pr_number": 339,
+      "originating_commit": "752cc56806c1f253ac5fbe8f7a1ed7d35ccf9a42",
+      "governing_requirement": "PR #339: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
+      "sha256": "e87d78c3172b4dbf3c7a2768de5eeaae48bedf1a22df0fc276166287247a3372",
+      "size_bytes": 109966
+    },
+    "analyst_dashboard/smart_money/cohort_canonical_transfer.py": {
+      "operation": "A",
+      "originating_pr_number": 346,
+      "originating_commit": "2a2c7375bc7844984ea8d92caec1c29214655424",
+      "governing_requirement": "PR #346: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
+      "sha256": "0b7ae7e527857862a8f659e14fa4f50da4f264219d2c7ac4cb87035c30816fbf",
+      "size_bytes": 10361
+    },
+    "analyst_dashboard/smart_money/cohort_catalog.py": {
+      "operation": "A",
+      "originating_pr_number": 339,
+      "originating_commit": "64019e9d3523e26207c30ebaae01616da2af094d",
+      "governing_requirement": "PR #339: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
+      "sha256": "9c3c4110b36b91e4f35040eace9adcff6b807b259fc5c818ee6e1c0b1e538645",
+      "size_bytes": 6237
+    },
+    "analyst_dashboard/smart_money/continuous_authorization.py": {
+      "operation": "M",
+      "originating_pr_number": 342,
+      "originating_commit": "1131827d636a6da9ed8b43785b99669cc262917d",
+      "governing_requirement": "PR #342: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
+      "sha256": "f19843d91ab9bda58a3cf88841d3962bda57f1e49d24007d3e3d024b7ecbb5c8",
+      "size_bytes": 11188
+    },
+    "analyst_dashboard/smart_money/continuous_pipeline.py": {
+      "operation": "M",
+      "originating_pr_number": 341,
+      "originating_commit": "5eb90749d98dfcea3b22ad4c2bff53013b455a9e",
+      "governing_requirement": "PR #341: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
+      "sha256": "56718aa2e9317a789abb35662a3c8b181449867894c9173f95ba6482da555a68",
+      "size_bytes": 130342
+    },
+    "analyst_dashboard/smart_money/historical_backfill.py": {
+      "operation": "A",
+      "originating_pr_number": 342,
+      "originating_commit": "1131827d636a6da9ed8b43785b99669cc262917d",
+      "governing_requirement": "PR #342: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
+      "sha256": "1ffc5a161f6b47d5c6a96231431b0ed38e0889efd7ebeac2c5c987406b07ca11",
+      "size_bytes": 26542
+    },
+    "analyst_dashboard/smart_money/smart_money_scheduler.py": {
+      "operation": "M",
+      "originating_pr_number": 339,
+      "originating_commit": "752cc56806c1f253ac5fbe8f7a1ed7d35ccf9a42",
+      "governing_requirement": "PR #339: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
+      "sha256": "f78a47666d5ee92036cd28791d891942fe6b99489cd6308da2a6af7fe725cfa3",
+      "size_bytes": 24421
+    },
+    "analyst_dashboard/smart_money/storage/backup/restore_verifier.py": {
+      "operation": "M",
+      "originating_pr_number": 339,
+      "originating_commit": "752cc56806c1f253ac5fbe8f7a1ed7d35ccf9a42",
+      "governing_requirement": "PR #339: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
+      "sha256": "3e69bccc211475afdff2860b310bca7b2b52b0a42917264dbbfae75aa18e326a",
+      "size_bytes": 25397
+    },
+    "analyst_dashboard/smart_money/storage/config.py": {
+      "operation": "M",
+      "originating_pr_number": 346,
+      "originating_commit": "1063a10fed1ed312feadeb671980a642e757e601",
+      "governing_requirement": "PR #346: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
+      "sha256": "9384b4d2eed77bc8c8762ce6cfa20b3718fbc8820828da07f94a52c42b54c3dc",
+      "size_bytes": 5931
+    },
+    "analyst_dashboard/smart_money/storage/postgres_repository.py": {
+      "operation": "M",
+      "originating_pr_number": 342,
+      "originating_commit": "1131827d636a6da9ed8b43785b99669cc262917d",
+      "governing_requirement": "PR #342: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
+      "sha256": "44bb4dd117858b0251a63e328857ce2f1a8c096114b393156424653491936cb1",
+      "size_bytes": 150260
+    },
+    "analyst_dashboard/smart_money/worker.py": {
+      "operation": "M",
+      "originating_pr_number": 342,
+      "originating_commit": "1131827d636a6da9ed8b43785b99669cc262917d",
+      "governing_requirement": "PR #342: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
+      "sha256": "3d6db1b4574e9b3eef8940dae2929a177656998df874015262b99319b9cb5028",
+      "size_bytes": 60522
+    },
+    "docs/reports/SEC_COHORT_GAP_MANIFEST_2026_12_01.json": {
+      "operation": "A",
+      "originating_pr_number": 339,
+      "originating_commit": "752cc56806c1f253ac5fbe8f7a1ed7d35ccf9a42",
+      "governing_requirement": "PR #339: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
+      "sha256": "dcebb1394d2c490e777c0a12675e7997cda2d493af82e3d444923a2e3f50c763",
+      "size_bytes": 220131
+    },
+    "docs/reports/SEC_RECURRING_COHORT_PILOT_165.md": {
+      "operation": "A",
+      "originating_pr_number": 339,
+      "originating_commit": "bf0fe867e493f0d3dc8eed40df5b50b9639e8a33",
+      "governing_requirement": "PR #339: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
+      "sha256": "e71a88074c519256b18d83588ed59c92ce111265d14275003d9b8943c2860298",
+      "size_bytes": 17102
+    },
+    "tests/test_sec_disclosure_postgres_integration.py": {
+      "operation": "M",
+      "originating_pr_number": 346,
+      "originating_commit": "af435f67a78605cb04a8a3aa666ae28faa4800e1",
+      "governing_requirement": "PR #346: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
+      "sha256": "580de3cf4a52fc0758711bf41d849ab8b2bf43b8999bd06a2ac27eff9d70224d",
+      "size_bytes": 91951
+    },
+    "tests/test_smart_money_backup_retention_bounded_adversarial.py": {
+      "operation": "M",
+      "originating_pr_number": 346,
+      "originating_commit": "af435f67a78605cb04a8a3aa666ae28faa4800e1",
+      "governing_requirement": "PR #346: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
+      "sha256": "9d969fec6ba4c30cad19f886eb3c5e068e670090c84a084aeac53522c656a044",
+      "size_bytes": 29045
+    },
+    "tests/test_smart_money_cohort_pilot.py": {
+      "operation": "A",
+      "originating_pr_number": 339,
+      "originating_commit": "c98db8c4123b136e4ae1fae91a6e75e266d23253",
+      "governing_requirement": "PR #339: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
+      "sha256": "c02fed01f7de52b29aa378facaa8abb7a0d974c80dcca4db18b3d3431c261431",
+      "size_bytes": 33465
+    },
+    "tests/test_smart_money_cohort_pilot_reliability.py": {
+      "operation": "A",
+      "originating_pr_number": 339,
+      "originating_commit": "752cc56806c1f253ac5fbe8f7a1ed7d35ccf9a42",
+      "governing_requirement": "PR #339: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
+      "sha256": "614a5bea6f13327907cc2506c49444f0eec7dbb00790e5301a9a756c18f942a8",
+      "size_bytes": 24131
+    },
+    "tests/test_smart_money_jpm_historical_backfill.py": {
+      "operation": "A",
+      "originating_pr_number": 342,
+      "originating_commit": "1131827d636a6da9ed8b43785b99669cc262917d",
+      "governing_requirement": "PR #342: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
+      "sha256": "e0e0740d600130a43775528e0e403dd8e708d0942d974c94fc5b061502436c3a",
+      "size_bytes": 56573
     }
   },
   "qualification_framework_files": {
@@ -630,8 +774,8 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "description": "Hardened diff integrity validation with approved PR list including PR #327 and PR #328",
-      "sha256": "7c5dd1dcc24e94df91b37764734b10cdbea829f6c164b7e39b42a0cddb177577",
-      "size_bytes": 58256
+      "sha256": "e4f7c2a2e5370cc25350fbfe9d149d9b5ca2cdeaab2f12663cd19e159db065d3",
+      "size_bytes": 58276
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher and Radar behavioral test suites (ccxt-dependent contract test run on hosted CI only)",
@@ -727,6 +871,11 @@
       "description": "Hosted release runtime aligned with frontend CI Node 24; all qualification steps preserved",
       "sha256": "09c648995962beb4aebfa3c61fc5b09963be2eb0299f3c18e744f94a758d8ab1",
       "size_bytes": 4773
+    },
+    ".github/workflows/sm-continuous-authorization.yml": {
+      "sha256": "712ce6e30b7863ae4bfa24c7a682d94a374321a99731a66ff46e8e7fbd8d56fc",
+      "size_bytes": 4057,
+      "description": "Existing deployed worker authorization workflow carried forward from PR #339"
     }
   },
   "candidate_commit_sha": "2f402be15a2540ab74300607fff9b70551ea886f",
