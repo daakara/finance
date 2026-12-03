@@ -23,11 +23,11 @@
     },
     "analyst_dashboard/analyzers/smart_money.py": {
       "operation": "M",
-      "originating_pr_number": 345,
-      "originating_commit": "ebeddd68ebd8a79665718c1b434b17bb5f0f4480",
-      "governing_requirement": "PR #345: Hold dated Smart Money Form 4 reads on web (Issue #165)",
-      "sha256": "173b84a387fb9255afa66e0bc3c59803050be34cf66036e5853c00b04681de02",
-      "size_bytes": 190930
+      "originating_pr_number": 347,
+      "originating_commit": "66940fd315fd4be8b0d2c29cd4aa56a6c9854cf8",
+      "governing_requirement": "PR #347: Enforce as_of availability cutoff on dated Smart Money reads (Issue #165)",
+      "sha256": "614ae0485f8b009c93e9dd499fb24f59341334f3bf3bf2135c599065194e4a0a",
+      "size_bytes": 192154
     },
     "analyst_dashboard/provenance/evidence_contract.py": {
       "operation": "M",
@@ -79,11 +79,11 @@
     },
     "api/routes/analytics.py": {
       "operation": "M",
-      "originating_pr_number": 324,
-      "originating_commit": "3c7ef0c922fe5ea0c79d5258c6ddbc1ada1eb158",
-      "governing_requirement": "TASK-OPEN-03 / PR #324 + PR #323: Cornish-Fisher gate integration with dynamic asset discovery",
-      "sha256": "c411ec36084469b80000cbb66e275807101b6c1b3ac6fdc03417af23b360ad38",
-      "size_bytes": 97681
+      "originating_pr_number": 347,
+      "originating_commit": "66940fd315fd4be8b0d2c29cd4aa56a6c9854cf8",
+      "governing_requirement": "PR #347: Enforce as_of availability cutoff on dated Smart Money reads (Issue #165)",
+      "sha256": "db606bf930c74209ba75f40691b8ac18b00c34746c0536ea46f0b9ddd02d0cf4",
+      "size_bytes": 97805
     },
     "data/research/sourced_fundamentals/raw/CIK0001045810/CIK0001045810_companyfacts.json": {
       "operation": "A",
@@ -799,11 +799,11 @@
     },
     "tests/test_smart_money_two_issuer_trial.py": {
       "operation": "M",
-      "originating_pr_number": 345,
-      "originating_commit": "ebeddd68ebd8a79665718c1b434b17bb5f0f4480",
-      "governing_requirement": "PR #345: Hold dated Smart Money Form 4 reads on web (Issue #165)",
-      "sha256": "7ec7f51e6534dc51cb0e2c0094e65fa7ff26892f126c3808fa6b1bae80e22fe6",
-      "size_bytes": 83055
+      "originating_pr_number": 347,
+      "originating_commit": "66940fd315fd4be8b0d2c29cd4aa56a6c9854cf8",
+      "governing_requirement": "PR #347: Enforce as_of availability cutoff on dated Smart Money reads (Issue #165)",
+      "sha256": "57716810cb34086d7f5178bcbd5b20e318a80fc6813e1dc9d38e8ce43c3f5778",
+      "size_bytes": 87970
     }
   },
   "qualification_framework_files": {
