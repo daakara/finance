@@ -2213,6 +2213,7 @@ class SmartMoneyEngine:
         else:
             sec_rows = []
             has_older_in_db = False
+            open_gap_count = 0
             backend = "sqlite"
             try:
                 from analyst_dashboard.smart_money.storage.config import get_storage_backend
@@ -2388,6 +2389,15 @@ class SmartMoneyEngine:
                             if sec_rows:
                                 sec_cik = str(sec_rows[0]["issuer_cik"]).zfill(10)
                                 has_older_in_db = True
+                                try:
+                                    pg_cur.execute(
+                                        "SELECT COUNT(*) AS cnt FROM sm_source_gaps WHERE issuer_cik = %s AND status = 'OPEN';",
+                                        (sec_cik,),
+                                    )
+                                    gap_row = pg_cur.fetchone()
+                                    open_gap_count = int(gap_row["cnt"]) if gap_row else 0
+                                except Exception:
+                                    open_gap_count = 0
                 except Exception as pg_err:
                     logger.debug(f"Smart money PostgreSQL query for {clean_sym} Form 4 failed: {pg_err}")
                     sec_rows = []
@@ -2699,7 +2709,7 @@ class SmartMoneyEngine:
                     "status": "VERIFIED",
                     "status_label": "Verified",
                     "coverage": "SUPPORTED_SEC_ISSUER",
-                    "coverage_status": "SUPPORTED_SEC_ISSUER",
+                    "coverage_status": "PARTIAL" if open_gap_count > 0 else "SUPPORTED_SEC_ISSUER",
                     "evidence_status": "VERIFIED",
                     "cik": sec_cik,
                     "observations": sec_observations,
@@ -2712,7 +2722,7 @@ class SmartMoneyEngine:
                     "latest_filing_date": sec_observations[0].get("filing_date") if sec_observations else None,
                     "latest_successful_sec_source_check": None,  # Acceptance time is SEC publication, not proof of a successful source health check.
                     "latest_successful_ingestion": (sec_observations[0].get("arx_first_observed_at") or sec_observations[0].get("arx_processed_at")) if sec_observations else None,
-                    "unresolved_failures_count": 0,
+                    "unresolved_failures_count": open_gap_count,
                     "replay_mode": replay_mode,
                     "as_of_watermark": as_of_watermark,
                 }
@@ -2734,7 +2744,7 @@ class SmartMoneyEngine:
                     "latest_filing_date": None,
                     "latest_successful_sec_source_check": None,
                     "latest_successful_ingestion": None,
-                    "unresolved_failures_count": 0,
+                    "unresolved_failures_count": open_gap_count,
                     "replay_mode": replay_mode,
                     "as_of_watermark": as_of_watermark,
                 }
@@ -2756,7 +2766,7 @@ class SmartMoneyEngine:
                     "latest_filing_date": None,
                     "latest_successful_sec_source_check": None,
                     "latest_successful_ingestion": None,
-                    "unresolved_failures_count": 0,
+                    "unresolved_failures_count": open_gap_count,
                     "replay_mode": replay_mode,
                     "as_of_watermark": as_of_watermark,
                 }

@@ -403,6 +403,7 @@ export function resolveRadarEmptyStateCopy(params: {
     };
     SMART_MONEY?: {
       status?: string;
+      coverageStatus?: string;
       matchedCount?: number | null;
       populationDenominator?: number | null;
       universeBuildId?: string | null;
@@ -582,10 +583,15 @@ export function resolveRadarEmptyStateCopy(params: {
 
     if (smStatus === 'AVAILABLE' && smCount === 0) {
       return {
-        title: 'Smart Money — Zero Stage 2 Matches Evaluated',
+        title:
+          smCap?.coverageStatus === 'PARTIAL'
+            ? 'Smart Money — Partial Coverage (Zero Stage 2 Matches)'
+            : 'Smart Money — Zero Stage 2 Matches Evaluated',
         description:
-          'Active Smart Money Form 4 snapshot evaluated cleanly with zero qualifying Stage 2 candidates for this filter view.',
-        reasonCode: null,
+          smCap?.coverageStatus === 'PARTIAL'
+            ? 'Active Smart Money Form 4 snapshot carries PARTIAL coverage (unresolved gaps or pending issuers excluded) with zero qualifying Stage 2 candidates for this filter view.'
+            : 'Active Smart Money Form 4 snapshot evaluated cleanly with zero qualifying Stage 2 candidates for this filter view.',
+        reasonCode: smCap?.coverageStatus === 'PARTIAL' ? 'PARTIAL_COVERAGE' : null,
         recoveryCondition: null,
       };
     }

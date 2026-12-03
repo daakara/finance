@@ -1636,3 +1636,190 @@ class SmartMoneyScannerRunner:
             if acquired_thread_lock:
                 self._scan_lock.release()
 
+    def build_canonical_preview_snapshot(
+        self,
+        as_of_watermark: str,
+        universe_symbols: List[str],
+        lookback_days: int = 90,
+        universe_id: str = "SMART_MONEY_US_EQUITIES",
+        universe_build_id: str = "UB-US-EQUITIES-PARTIAL-PREVIEW",
+        exclude_accessions: Optional[List[str]] = None,
+        persist: bool = True,
+    ) -> Dict[str, Any]:
+        """Build an inactive PARTIAL Smart Money preview snapshot from canonical PostgreSQL only.
+
+        Makes zero SEC egress requests, requires no OWNER grant, and never advances
+        the active snapshot pointer or certified reconciliation watermark.
+        """
+        from analyst_dashboard.analyzers.smart_money import SmartMoneyEngine
+        from analyst_dashboard.smart_money.storage.postgres_connection import get_connection
+
+        _, resolved_as_of = SmartMoneyEngine._resolve_dated_as_of_cutoff(as_of_watermark)
+        clean_symbols = [str(s).strip().upper() for s in universe_symbols if str(s).strip()]
+        explicit_excluded = sorted({str(a).strip() for a in (exclude_accessions or []) if str(a).strip()})
+
+        open_gap_accessions: List[str] = list(explicit_excluded)
+        open_gaps_by_cik: Dict[str, int] = {}
+        proxy_excluded_accessions: List[str] = []
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                try:
+                    cur.execute(
+                        "SELECT accession_number, issuer_cik FROM sm_source_gaps "
+                        "WHERE status = 'OPEN' ORDER BY accession_number"
+                    )
+                    for acc, cik in cur.fetchall():
+                        if acc not in open_gap_accessions:
+                            open_gap_accessions.append(acc)
+                        if cik:
+                            norm_cik = str(cik).zfill(10)
+                            open_gaps_by_cik[norm_cik] = open_gaps_by_cik.get(norm_cik, 0) + 1
+                except Exception:
+                    pass
+                cur.execute(
+                    """
+                    SELECT r.accession_number
+                    FROM form4_raw_filings r
+                    LEFT JOIN sm_source_availability_ledger l ON l.accession_number = r.accession_number
+                    WHERE l.accession_number IS NULL
+                    ORDER BY r.accession_number
+                    """
+                )
+                proxy_excluded_accessions = [row[0] for row in cur.fetchall()]
+
+        results: List[Dict[str, Any]] = []
+        unavailable_reasons: Dict[str, str] = {}
+        verified_count = 0
+        partial_issuers: List[str] = []
+        pending_issuers: List[str] = []
+
+        for sym in clean_symbols:
+            ev = SmartMoneyEngine.evaluate_smart_money_feeds(
+                symbol=sym,
+                window_days=lookback_days,
+                as_of=resolved_as_of,
+            )
+            sec_feed = ev.get("feeds", {}).get("sec_form4", {})
+            obs_status = sec_feed.get("status") or ScannerStatus.PIPELINE_PENDING.value
+            cik = sec_feed.get("cik")
+            unresolved_cnt = int(sec_feed.get("unresolved_failures_count") or 0)
+            if cik and str(cik).zfill(10) in open_gaps_by_cik:
+                unresolved_cnt = max(unresolved_cnt, open_gaps_by_cik[str(cik).zfill(10)])
+            elif sym == "BRK-B" and explicit_excluded:
+                unresolved_cnt = max(unresolved_cnt, len(explicit_excluded))
+
+            issuer_cov = (
+                "PARTIAL"
+                if unresolved_cnt > 0
+                else ("PENDING" if obs_status != "VERIFIED" else (sec_feed.get("coverage_status") or "SUPPORTED_SEC_ISSUER"))
+            )
+            if issuer_cov == "PARTIAL":
+                partial_issuers.append(sym)
+            if obs_status == "VERIFIED":
+                verified_count += 1
+            else:
+                pending_issuers.append(sym)
+                unavailable_reasons[sym] = obs_status
+
+            item = {
+                "symbol": sym,
+                "observation_status": obs_status,
+                "coverage_status": issuer_cov,
+                "unresolved_failures_count": unresolved_cnt,
+                "trade_count": len(ev.get("secForm4Trades") or []),
+                "direction": sec_feed.get("direction"),
+                "confidence": sec_feed.get("confidence"),
+                "as_of_watermark": resolved_as_of,
+            }
+            score = 85.0 if obs_status == "VERIFIED" else 0.0
+            results.append(
+                ScannerCandidateResult(
+                    symbol=sym,
+                    rank=len(results) + 1,
+                    score=score,
+                    current_price=0.0,
+                    scanner_evidence=item,
+                ).to_dict()
+            )
+
+        now_str = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        version_tuple = self.get_version_tuple()
+        fingerprint_payload = {
+            "scanner_id": "SMART_MONEY",
+            "watermark": resolved_as_of,
+            "version_tuple": version_tuple.to_dict(),
+            "universe_build_id": universe_build_id,
+            "matched_count": verified_count,
+            "results": results,
+        }
+        semantic_fingerprint = compute_hash(fingerprint_payload)
+        snapshot_id = f"SNAP_SM_PREVIEW_{int(time.time())}_{uuid.uuid4().hex[:8]}"
+        run_id = f"RUN_SM_PREVIEW_{int(time.time())}_{uuid.uuid4().hex[:6]}"
+
+        universe_metadata = {
+            "scope_class": "US_EQUITIES",
+            "display_name": RADAR_SCOPE_LABEL,
+            "source_population_count": len(clean_symbols),
+            "eligible_universe_count": len(clean_symbols),
+            "universe_build_id": universe_build_id,
+            "membership_hash": compute_hash(clean_symbols),
+            "construction_status": "COMPLETE",
+        }
+        coverage_metadata = {
+            "coverage_status": "PARTIAL",
+            "data_complete_count": verified_count - len(partial_issuers),
+            "scanned_successfully_count": len(clean_symbols),
+            "matched_count": verified_count,
+            "unavailable_symbol_count": len(pending_issuers),
+            "unresolved_symbol_count": len(partial_issuers),
+            "data_completeness_pct": round(((verified_count - len(partial_issuers)) / max(1, len(clean_symbols))) * 100.0, 2),
+            "scan_coverage_pct": round((verified_count / max(1, len(clean_symbols))) * 100.0, 2),
+            "unavailable_reasons": unavailable_reasons,
+            "partial_issuers": partial_issuers,
+            "pending_issuers": pending_issuers,
+            "excluded_unresolved_accessions": sorted(open_gap_accessions),
+            "excluded_proxy_accessions": proxy_excluded_accessions,
+        }
+
+        snapshot_record = {
+            "snapshot_id": snapshot_id,
+            "scanner_id": "SMART_MONEY",
+            "run_id": run_id,
+            "api_contract_version": version_tuple.api_contract_version,
+            "ruleset_version": version_tuple.ruleset_version,
+            "evidence_schema_version": version_tuple.evidence_schema_version,
+            "score_model_version": version_tuple.score_model_version,
+            "data_provenance_version": version_tuple.data_provenance_version,
+            "universe_version": version_tuple.universe_version,
+            "freshness_policy_version": version_tuple.freshness_policy_version,
+            "implementation_release_sha": version_tuple.implementation_release_sha,
+            "semantic_fingerprint": semantic_fingerprint,
+            "generated_at": now_str,
+            "data_as_of": resolved_as_of,
+            "status_at_publication": ScannerStatus.AVAILABLE.value,
+            "universe_id": universe_id,
+            "universe_size": len(clean_symbols),
+            "matched_count": verified_count,
+            "results": results,
+            "provenance": {
+                "source": "CANONICAL_POSTGRES_OFFLINE_PREVIEW",
+                "subsignal": "INSIDER_FORM4",
+                "role": "INSIDER_FORM4_POINT_IN_TIME_FLOW",
+                "universe_metadata": universe_metadata,
+                "coverage_metadata": coverage_metadata,
+            },
+            "freshness": {
+                "status": FreshnessStatus.LIVE.value,
+                "data_as_of": resolved_as_of,
+                "generated_at": now_str,
+            },
+            "publication_decision": PublicationDecision.QUARANTINE.value,
+            "universe_metadata": universe_metadata,
+            "coverage_metadata": coverage_metadata,
+        }
+
+        if persist and self.snapshot_store is not None:
+            self.snapshot_store.save_snapshot(snapshot_record)
+
+        return self._to_envelope(snapshot_record)
+

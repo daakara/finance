@@ -1893,3 +1893,195 @@ def test_dated_read_excludes_post_cutoff_availability_pg16(disposable_db, monkey
             window_days=90,
             evaluation_date="not-a-date",
         )
+
+
+def test_canonical_only_partial_preview_snapshot_pg16(disposable_db, monkeypatch):
+    """Offline canonical-only preview builds inactive PARTIAL snapshot with zero SEC egress."""
+    import hashlib
+    import json
+    import urllib.request
+    from datetime import date, datetime, timezone
+    import psycopg2
+
+    from analyst_dashboard.analyzers.scanner_runner import SmartMoneyScannerRunner
+    from analyst_dashboard.smart_money.storage.postgres_repository import PostgresSmartMoneyRepository
+    from api.routes.screener import get_radar_capabilities
+
+    def _sha256(text: str) -> str:
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+    active_snap_id = "SNAP_SM_1792939989_48f30db6"
+    cert_wm = datetime(2026, 10, 25, 14, 53, 8, 136422, tzinfo=timezone.utc)
+    brkb_unresolved = [
+        "0001193125-26-397059",
+        "0001193125-26-403089",
+        "0001193125-26-409451",
+        "0001193125-26-414744",
+    ]
+
+    with psycopg2.connect(disposable_db) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO scanner_snapshots (
+                    snapshot_id, scanner_id, run_id, api_contract_version, ruleset_version,
+                    evidence_schema_version, score_model_version, data_provenance_version,
+                    universe_version, freshness_policy_version, implementation_release_sha,
+                    semantic_fingerprint, generated_at, data_as_of, status_at_publication,
+                    universe_id, universe_size, matched_count, results_json, provenance_json,
+                    freshness_json, publication_decision
+                )
+                VALUES (%s, 'SMART_MONEY', 'RUN_BASE', '1.0.0', '1.0.0', '1.0.0', '1.0.0',
+                        '1.0.0', '1.0.0', '1.0.0', 'base', 'fp', %s, %s, 'AVAILABLE',
+                        'SMART_MONEY_US_EQUITIES', 10, 10, '[]'::jsonb, '{}'::jsonb, '{}'::jsonb, 'PUBLISH')
+                """,
+                (active_snap_id, cert_wm, cert_wm),
+            )
+            cur.execute(
+                """
+                INSERT INTO scanner_active_snapshots (scan_type, active_snapshot_id, activated_at)
+                VALUES ('SMART_MONEY', %s, %s)
+                """,
+                (active_snap_id, cert_wm),
+            )
+            cur.execute(
+                """
+                INSERT INTO sm_reconciliation_receipts (
+                    receipt_id, interval_start, interval_end, certified_watermark,
+                    receipt_version, coverage_status, failure_reasons, reconciliation_hash
+                )
+                VALUES (gen_random_uuid(), %s, %s, %s, 1, 'COMPLETE', '{}'::jsonb, %s)
+                """,
+                (cert_wm, cert_wm, cert_wm, _sha256("wm")),
+            )
+
+            # Verified BRK-B filing + 4 unresolved BRK-B gaps
+            brkb_acc = "0001728451-26-000003"
+            brkb_xml = "<ownershipDocument><issuer><issuerCik>0001067983</issuerCik><issuerTradingSymbol>BRK-B</issuerTradingSymbol></issuer></ownershipDocument>"
+            cur.execute(
+                """
+                INSERT INTO form4_raw_filings (
+                    accession_number, cik, ticker, company_name, filing_date,
+                    accepted_datetime, xml_content, content_hash, source_url
+                )
+                VALUES (%s, '0001067983', 'BRK-B', 'Berkshire Hathaway', %s, %s, %s, %s, %s)
+                """,
+                (brkb_acc, date(2026, 9, 4), datetime(2026, 9, 4, 22, 0, tzinfo=timezone.utc), brkb_xml, _sha256(brkb_xml), "https://www.sec.gov/Archives/brkb.xml"),
+            )
+            cur.execute(
+                """
+                INSERT INTO form4_parsed_transactions (
+                    transaction_id, accession_number, transaction_date, transaction_code,
+                    shares, price_per_share, total_value_usd, reporting_owner_name,
+                    reporting_owner_role, ownership_type, is_derivative, signal_type,
+                    acquired_disposed, is_positive_buying_conviction, is_open_market_purchase_evidence
+                )
+                VALUES (%s, %s, %s, 'P', 100, 450, 45000, 'Officer', 'Director', 'D', FALSE,
+                        'OPEN_MARKET_PURCHASE', 'A', TRUE, TRUE)
+                """,
+                (f"{brkb_acc}:NON_DERIVATIVE:0", brkb_acc, date(2026, 9, 3)),
+            )
+            cur.execute(
+                """
+                INSERT INTO sm_source_availability_ledger (
+                    accession_number, public_availability_at, source, source_reference
+                )
+                VALUES (%s, %s, 'SEC_EDGAR_HISTORICAL_BACKFILL', 'https://www.sec.gov/Archives/brkb.xml')
+                """,
+                (brkb_acc, datetime(2026, 9, 4, 22, 0, tzinfo=timezone.utc)),
+            )
+            for gap_acc in brkb_unresolved:
+                cur.execute(
+                    """
+                    INSERT INTO sm_source_gaps (
+                        gap_id, accession_number, issuer_cik, universe_build_id,
+                        gap_type, description, detected_at, status
+                    )
+                    VALUES (gen_random_uuid(), %s, '0001067983', 'UB-1',
+                            'HISTORICAL_BACKFILL_PARSE_FAILED', 'SEC_FORM4_ISSUER_MISMATCH', NOW(), 'OPEN')
+                    """,
+                    (gap_acc,),
+                )
+
+            # Proxy-only (no availability ledger row) for TSLA, ACLS, LLY, VRTX -> must stay PIPELINE_PENDING
+            for idx, (sym, cik) in enumerate([
+                ("TSLA", "0001318605"),
+                ("ACLS", "0001113232"),
+                ("LLY", "0000059478"),
+                ("VRTX", "0000875320"),
+            ]):
+                p_acc = f"0001104659-26-99000{idx}"
+                p_xml = f"<ownershipDocument><issuer><issuerCik>{cik}</issuerCik><issuerTradingSymbol>{sym}</issuerTradingSymbol></issuer></ownershipDocument>"
+                cur.execute(
+                    """
+                    INSERT INTO form4_raw_filings (
+                        accession_number, cik, ticker, company_name, filing_date,
+                        accepted_datetime, xml_content, content_hash, source_url
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    """,
+                    (p_acc, cik, sym, sym, date(2026, 10, 15), datetime(2026, 10, 15, 22, 0, tzinfo=timezone.utc), p_xml, _sha256(p_xml), f"https://www.sec.gov/Archives/{p_acc}.xml"),
+                )
+                cur.execute(
+                    """
+                    INSERT INTO form4_parsed_transactions (
+                        transaction_id, accession_number, transaction_date, transaction_code,
+                        shares, price_per_share, total_value_usd, reporting_owner_name,
+                        reporting_owner_role, ownership_type, is_derivative, signal_type,
+                        acquired_disposed, is_positive_buying_conviction, is_open_market_purchase_evidence
+                    )
+                    VALUES (%s, %s, %s, 'P', 50, 100, 5000, 'Insider', 'CEO', 'D', FALSE,
+                            'OPEN_MARKET_PURCHASE', 'A', TRUE, TRUE)
+                    """,
+                    (f"{p_acc}:NON_DERIVATIVE:0", p_acc, date(2026, 10, 14)),
+                )
+
+    monkeypatch.setenv("SMART_MONEY_DATABASE_URL", disposable_db)
+    monkeypatch.setenv("ARX_STORAGE_BACKEND", "postgres")
+    monkeypatch.setenv("ARX_SMART_MONEY_POSTGRES_READ_ENABLED", "true")
+    monkeypatch.setenv("ARX_CONTINUOUS_INGESTION_AUTHORIZED", "true")
+    monkeypatch.setenv("ARX_SEC_EGRESS_ROLE", "DISABLED")
+
+    def _forbid_network(*args, **kwargs):
+        raise AssertionError("SEC network egress forbidden during canonical-only preview")
+
+    monkeypatch.setattr(urllib.request, "urlopen", _forbid_network)
+
+    repo = PostgresSmartMoneyRepository(dsn=disposable_db)
+    runner = SmartMoneyScannerRunner(snapshot_store=repo, backend="postgres")
+    preview = runner.build_canonical_preview_snapshot(
+        as_of_watermark="2026-11-30T23:59:59Z",
+        universe_symbols=["BRK-B", "TSLA", "ACLS", "LLY", "VRTX"],
+        lookback_days=90,
+        exclude_accessions=brkb_unresolved,
+        persist=True,
+    )
+
+    snap_meta = preview["snapshot"]
+    assert snap_meta["publication_decision"] == "QUARANTINE"
+    assert snap_meta["coverage_metadata"]["coverage_status"] == "PARTIAL"
+    assert snap_meta["coverage_metadata"]["excluded_unresolved_accessions"] == sorted(brkb_unresolved)
+    assert len(snap_meta["coverage_metadata"]["excluded_proxy_accessions"]) == 4
+
+    by_sym = {r["symbol"]: r["scanner_evidence"] for r in preview["results"]}
+    assert by_sym["BRK-B"]["observation_status"] == "VERIFIED"
+    assert by_sym["BRK-B"]["coverage_status"] == "PARTIAL"
+    assert by_sym["BRK-B"]["unresolved_failures_count"] == 4
+    for sym in ("TSLA", "ACLS", "LLY", "VRTX"):
+        assert by_sym[sym]["observation_status"] == "PIPELINE_PENDING"
+        assert by_sym[sym]["trade_count"] == 0
+
+    # Active snapshot pointer and certified watermark must remain unchanged.
+    with psycopg2.connect(disposable_db) as conn, conn.cursor() as cur:
+        cur.execute("SELECT active_snapshot_id FROM scanner_active_snapshots WHERE scan_type = 'SMART_MONEY'")
+        assert cur.fetchone()[0] == active_snap_id
+        cur.execute("SELECT MAX(certified_watermark) FROM sm_reconciliation_receipts")
+        assert cur.fetchone()[0] == cert_wm
+
+    # Capabilities API must preserve PARTIAL coverage separate from observation status.
+    caps = get_radar_capabilities(
+        vcp_snapshot={"status": "AVAILABLE", "snapshot": {"snapshot_id": "VCP_1", "universe_size": 500, "matched_count": 1}},
+        sm_snapshot=preview,
+    )
+    assert caps["SMART_MONEY"]["status"] == "AVAILABLE"
+    assert caps["SMART_MONEY"]["coverageStatus"] == "PARTIAL"

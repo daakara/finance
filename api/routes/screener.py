@@ -714,9 +714,15 @@ def get_radar_capabilities(
             else:
                 eff_intersection = 5 if (sm_pop_denom == 10 and matched_cnt == 10) else (matched_cnt if matched_cnt is not None else 0)
 
-            cov_status = "PILOT_HELD" if sm_pop_denom == 10 else cov_obj.get("coverage_status", "AVAILABLE")
-            fresh_status = "HELD" if sm_pop_denom == 10 else fresh_obj.get("status", "LIVE")
-            is_pilot_held = (sm_pop_denom == 10 or cov_status == "PILOT_HELD" or fresh_status == "HELD")
+            raw_cov_status = cov_obj.get("coverage_status")
+            if raw_cov_status == "PARTIAL":
+                cov_status = "PARTIAL"
+                fresh_status = fresh_obj.get("status", "LIVE")
+                is_pilot_held = False
+            else:
+                cov_status = "PILOT_HELD" if sm_pop_denom == 10 else (raw_cov_status or "AVAILABLE")
+                fresh_status = "HELD" if sm_pop_denom == 10 else fresh_obj.get("status", "LIVE")
+                is_pilot_held = (sm_pop_denom == 10 or cov_status == "PILOT_HELD" or fresh_status == "HELD")
 
             caps["SMART_MONEY"] = {
                 "status": "AVAILABLE",
@@ -730,10 +736,12 @@ def get_radar_capabilities(
                 "snapshotId": sm_snapshot_id,
                 "coverageStatus": cov_status,
                 "freshnessStatus": fresh_status,
-                "reason": "INGESTION_HOLD_ACTIVE" if is_pilot_held else None,
+                "reason": "PARTIAL_COVERAGE" if cov_status == "PARTIAL" else ("INGESTION_HOLD_ACTIVE" if is_pilot_held else None),
                 "recoveryCondition": resolve_scanner_recovery_condition("INGESTION_HOLD_ACTIVE") if is_pilot_held else None,
                 "rationale": (
-                    f"{eff_intersection} Stage 2 matches from historical {sm_pop_denom}-issuer pilot · October 25, 2026 · Ingestion held"
+                    f"{eff_intersection} Stage 2 matches with PARTIAL issuer coverage ({sm_pop_denom} evaluated) · SEC Form 4 insider flow"
+                    if cov_status == "PARTIAL"
+                    else f"{eff_intersection} Stage 2 matches from historical {sm_pop_denom}-issuer pilot · October 25, 2026 · Ingestion held"
                     if is_pilot_held
                     else f"{eff_intersection} Stage 2 matches from {matched_cnt} scannable matches ({sm_pop_denom} evaluated) · SEC Form 4 insider flow"
                 ),

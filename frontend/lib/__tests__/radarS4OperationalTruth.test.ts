@@ -175,4 +175,28 @@ describe("ARX-S4-RADAR-001 frontend operational truth", () => {
     expect(pageSrc).toContain('data-testid="radar-desktop-empty-state"');
     expect(pageSrc).toContain('data-testid="radar-mobile-empty-state"');
   });
+
+  it("renders PARTIAL coverage copy distinctly for SMART_MONEY capability", () => {
+    const smPartial = getRadarEmptyStateCopy({
+      activeFilter: "SMART_MONEY",
+      searchQuery: "",
+      isTickerQuery: false,
+      cleanQ: "",
+      ownershipFilter: "ALL",
+      isPortfolioVerified: true,
+      allAssetsCount: 13,
+      universeScopeLabel: "US_EQUITIES",
+      referenceUniverseCount: 13,
+      capabilities: {
+        SMART_MONEY: { status: "AVAILABLE", coverageStatus: "PARTIAL", matchedCount: 0, populationDenominator: 13 },
+      },
+      vcpStatus: "AVAILABLE",
+      vcpCount: 1,
+      smStatus: "AVAILABLE",
+      smCount: 0,
+    });
+    expect(smPartial.title).toContain("Partial Coverage");
+    expect(smPartial.description).toContain("PARTIAL coverage");
+    expect(smPartial.reasonCode).toBe("PARTIAL_COVERAGE");
+  });
 });
