@@ -6,6 +6,7 @@ import Link from "next/link";
 import Navbar from "../../components/Navbar";
 import DataSourceBadge from "../../components/DataSourceBadge";
 import { API_BASE_URL, fetchAssetAnalytics, AnalyticsResponse, SpotPriceRegistry } from "../../lib/api";
+import { getAssetDestinationHref } from "../../lib/canonicalRoutes";
 import { getPersistedMarketSnapshot } from "../../lib/marketDatabase";
 import { SHARED_WATCHLIST_ITEMS } from "../../lib/constants";
 import { getCanonicalAssetName, getCanonicalAssetMoat, getCanonicalAssetRisk } from "../../lib/assetRegistry";
@@ -496,7 +497,7 @@ function CompareContent() {
                   Verdict: <span className="text-emerald-400 font-bold">{assetA.longTermVerdict}</span>
                 </span>
                 <Link
-                  href={`/?symbol=${assetA.symbol}`}
+                  href={getAssetDestinationHref(assetA.symbol)}
                   className="px-3 py-1.5 rounded text-xs font-bold transition-all active:scale-[0.96] bg-cyan-600/20 hover:bg-cyan-500 hover:text-slate-950 border border-cyan-500/50 text-cyan-300"
                 >
                   Analyze in Terminal →
@@ -572,7 +573,7 @@ function CompareContent() {
                   Verdict: <span className="text-purple-400 font-bold">{assetB.longTermVerdict}</span>
                 </span>
                 <Link
-                  href={`/?symbol=${assetB.symbol}`}
+                  href={getAssetDestinationHref(assetB.symbol)}
                   className="px-3 py-1.5 rounded text-xs font-bold transition-all active:scale-[0.96] bg-purple-600/20 hover:bg-purple-500 hover:text-slate-950 border border-purple-500/50 text-purple-300"
                 >
                   Analyze in Terminal →

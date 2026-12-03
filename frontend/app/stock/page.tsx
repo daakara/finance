@@ -6,6 +6,7 @@ import Link from "next/link";
 import Navbar from "../../components/Navbar";
 import HistoricalEdgeScorecard from "../../components/HistoricalEdgeScorecard";
 import { fetchAssetAnalytics, AnalyticsResponse } from "../../lib/api";
+import { getAssetDestinationHref } from "../../lib/canonicalRoutes";
 import { resolveCapabilities } from "../../lib/assetTypeUtils";
 
 function extractTickerFromPath(): string {
@@ -213,7 +214,7 @@ function StockDynamicContent() {
             </p>
             <div className="pt-2 flex gap-3">
               <Link
-                href={`/?symbol=${ticker}`}
+                href={getAssetDestinationHref(ticker)}
                 className="px-4 py-2 bg-[#111722] hover:bg-[#182335] border border-[#24334a] text-cyan-300 rounded-lg text-xs font-bold transition-all"
               >
                 Open in General Terminal
@@ -295,7 +296,7 @@ function StockDynamicContent() {
                   </p>
                 </div>
                 <Link
-                  href={`/?symbol=${ticker}`}
+                  href={getAssetDestinationHref(ticker)}
                   className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-lg text-xs transition-transform active:scale-95 shadow"
                 >
                   Launch Interactive Setup ({ticker}) →

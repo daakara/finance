@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import TerminalShell from '../../components/terminal/TerminalShell';
 import PageIntro from '../../components/PageIntro';
+import { getAssetDestinationHref } from '../../lib/canonicalRoutes';
 import {
   fetchScreenerGems,
   fetchAssetAnalytics,
@@ -109,9 +110,12 @@ function formatRadarExecutionStatus(status: ExecutionStatus): string {
 function RadarContent() {
   const searchParams = useSearchParams();
   const initialQ = searchParams?.get('q') || searchParams?.get('symbol') || searchParams?.get('ticker') || '';
+  const initialGoal = (searchParams?.get('goal') || '').trim().toLowerCase();
   const [activeFilter, setActiveFilter] = useState<CategoryFilter>('ALL');
   const [ownershipFilter, setOwnershipFilter] = useState<OwnershipFilter>('ALL');
-  const [experienceMode, setExperienceMode] = useState<'QUALIFIED_OPPORTUNITIES' | 'ALL_RESEARCH'>('QUALIFIED_OPPORTUNITIES');
+  const [experienceMode, setExperienceMode] = useState<'QUALIFIED_OPPORTUNITIES' | 'ALL_RESEARCH'>(
+    initialGoal === 'all' || initialGoal === 'all_research' ? 'ALL_RESEARCH' : 'QUALIFIED_OPPORTUNITIES'
+  );
   const [searchQuery, setSearchQuery] = useState(initialQ);
   const [sortBy, setSortBy] = useState<'SCORE' | 'RVOL' | 'PRICE'>('SCORE');
   const [selectedUniverse, setSelectedUniverse] = useState<'PRE_SCREENED' | 'ALL_CATALOG'>(() => {
@@ -814,7 +818,7 @@ function RadarContent() {
                           <span>⚡ Evaluate in Radar</span>
                         </button>
                         <Link
-                          href={`/?symbol=${catEntry.symbol}`}
+                          href={getAssetDestinationHref(catEntry.symbol)}
                           className="px-3 py-1.5 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--surface-hover)] text-[var(--text-1)] text-[11px] font-bold border border-[var(--border-subtle)] inline-flex items-center gap-1"
                         >
                           <span>Analyze {catEntry.symbol} →</span>
@@ -1955,7 +1959,7 @@ function RadarContent() {
 
                           {isTickerQuery && (
                             <Link
-                              href={`/?symbol=${cleanQ}`}
+                              href={getAssetDestinationHref(cleanQ)}
                               className="px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-hover)] text-[var(--text-2)] text-xs font-bold font-mono border border-[var(--border-strong)] inline-flex items-center justify-center"
                             >
                               Open in Terminal →

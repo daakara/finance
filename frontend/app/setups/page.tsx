@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import TerminalShell from '../../components/terminal/TerminalShell';
 import PageIntro from '../../components/PageIntro';
+import { getAssetDestinationHref } from '../../lib/canonicalRoutes';
 import {
   calculateGovernedPositionSize,
   getTraderContextFromUnifiedCockpit,
@@ -768,7 +769,7 @@ function SetupsContent() {
                 </div>
                 <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-amber-800/40">
                   <Link
-                    href={`/?symbol=${effectiveSetup.ticker}`}
+                    href={getAssetDestinationHref(effectiveSetup.ticker)}
                     className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-bold font-mono border border-slate-700"
                   >
                     Open in Analysis (/?symbol={effectiveSetup.ticker}) →

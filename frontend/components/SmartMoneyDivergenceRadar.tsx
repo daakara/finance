@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { getAssetDestinationHref } from "../lib/canonicalRoutes";
 
 interface DivergenceAsset {
   symbol: string;
@@ -181,7 +182,7 @@ export default function SmartMoneyDivergenceRadar() {
           return (
             <Link
               key={asset.symbol}
-              href={`/?symbol=${asset.symbol}`}
+              href={getAssetDestinationHref(asset.symbol)}
               aria-label={`Analyze ${asset.symbol} (${asset.name}): ${isStealth ? (isPlain ? "Quiet Accumulation" : "Stealth Accumulation") : isTrap ? (isPlain ? "Hype Trap" : "Distribution Trap") : (isPlain ? "Balanced Inflow" : "Convergent Inflow")}`}
               className={`p-4 rounded-xl border transition-all duration-150 active:scale-[0.98] active:bg-[#0e1522] hover:border-cyan-500/80 bg-[#111722] space-y-3 block group cursor-pointer ${
                 isStealth

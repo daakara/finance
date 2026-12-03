@@ -217,7 +217,7 @@ export default function AdaptiveTerminal({
       {fromGoal && (
         <div className="flex items-center justify-between bg-[var(--surface-2)] border border-cyan-800/50 px-3.5 py-2 rounded-xl text-xs font-mono">
           <Link
-            href={`/screener?goal=${fromGoal}`}
+            href={`/radar/?goal=${encodeURIComponent(fromGoal)}`}
             className="text-cyan-300 hover:text-white font-bold flex items-center gap-1.5 transition-colors"
           >
             <span>←</span>
