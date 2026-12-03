@@ -841,6 +841,8 @@ export interface RadarCapabilityDetail {
   reason?: string | null;
   recoveryCondition?: string | null;
   coverageStatus?: string | null;
+  partialIssuers?: string[];
+  pendingIssuers?: string[];
   catalogType?: "CURATED_REFERENCE_CATALOG" | string | null;
   countAuthority?: "DYNAMIC_CATALOG" | "PUBLICATION_SNAPSHOT" | string | null;
   catalogAssetCount?: number | null;
@@ -1150,6 +1152,8 @@ export function normalizeRadarCapabilities(
           ? raw.displayedStage2IntersectionCount
           : null,
       coverageStatus: isStaleSnapshot ? "STALE" : (raw.coverageStatus || null),
+      partialIssuers: Array.isArray(raw.partialIssuers) ? raw.partialIssuers : [],
+      pendingIssuers: Array.isArray(raw.pendingIssuers) ? raw.pendingIssuers : [],
       dataAsOf: raw.dataAsOf,
       generatedAt: raw.generatedAt,
       snapshotId: raw.snapshotId,
@@ -1180,6 +1184,7 @@ export interface GemCandidate {
   expert_model: string | null;
   categories: CanonicalRadarCategory[];
   categoryEvidence: Partial<Record<CanonicalRadarCategory, "CRITERIA_MATCHED" | "CRITERIA_UNMET" | "UNASSESSED">>;
+  smartMoneyCoverageStatus?: string | null;
   peg_ratio: number;
   roic_pct?: number;
   gross_margin_pct?: number;
@@ -2515,6 +2520,7 @@ export async function fetchScreenerGems(
             ? (r.categories.filter((c: any) => ["VALUE_GARP", "VCP", "SMART_MONEY"].includes(c)) as CanonicalRadarCategory[])
             : [],
           categoryEvidence: (r.categoryEvidence && typeof r.categoryEvidence === "object") ? r.categoryEvidence : {},
+          smartMoneyCoverageStatus: r.smartMoneyCoverageStatus ?? null,
           peg_ratio: r.peg_ratio,
           roic_pct: r.roic_pct,
           gross_margin_pct: r.gross_margin_pct,

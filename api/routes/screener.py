@@ -726,6 +726,26 @@ def get_radar_capabilities(
                 fresh_status = "HELD" if sm_pop_denom == 10 else fresh_obj.get("status", "LIVE")
                 is_pilot_held = (sm_pop_denom == 10 or cov_status == "PILOT_HELD" or fresh_status == "HELD")
 
+            sm_results = sm_snapshot.get("results", []) if isinstance(sm_snapshot.get("results"), list) else []
+            partial_issuers = cov_obj.get("partial_issuers")
+            if not isinstance(partial_issuers, list):
+                partial_issuers = [
+                    r["symbol"] for r in sm_results
+                    if isinstance(r, dict)
+                    and isinstance(r.get("scanner_evidence"), dict)
+                    and r["scanner_evidence"].get("coverage_status") == "PARTIAL"
+                    and "symbol" in r
+                ]
+            pending_issuers = cov_obj.get("pending_issuers")
+            if not isinstance(pending_issuers, list):
+                pending_issuers = [
+                    r["symbol"] for r in sm_results
+                    if isinstance(r, dict)
+                    and isinstance(r.get("scanner_evidence"), dict)
+                    and r["scanner_evidence"].get("observation_status") == "PIPELINE_PENDING"
+                    and "symbol" in r
+                ]
+
             caps["SMART_MONEY"] = {
                 "status": "AVAILABLE",
                 "universeScreening": "AVAILABLE",
@@ -737,6 +757,8 @@ def get_radar_capabilities(
                 "dataAsOf": data_as_of,
                 "snapshotId": sm_snapshot_id,
                 "coverageStatus": cov_status,
+                "partialIssuers": partial_issuers,
+                "pendingIssuers": pending_issuers,
                 "freshnessStatus": fresh_status,
                 "reason": "PARTIAL_COVERAGE" if cov_status == "PARTIAL" else ("INGESTION_HOLD_ACTIVE" if is_pilot_held else None),
                 "recoveryCondition": resolve_scanner_recovery_condition("INGESTION_HOLD_ACTIVE") if is_pilot_held else None,
@@ -1178,11 +1200,27 @@ def run_screener_get(
                 or (isinstance(sm_freshness, dict) and sm_freshness.get("status") == "STALE")
             )
         )
-        sm_matched_symbols = (
-            {r["symbol"] for r in sm_snapshot.get("results", []) if "symbol" in r}
+        def _is_sm_match_row(row: Dict[str, Any]) -> bool:
+            if not isinstance(row, dict) or "symbol" not in row:
+                return False
+            ev = row.get("scanner_evidence")
+            if isinstance(ev, dict) and "observation_status" in ev:
+                return ev.get("observation_status") == "VERIFIED"
+            return True
+
+        sm_results_list = (
+            sm_snapshot.get("results", [])
             if isinstance(sm_snapshot, dict) and sm_snapshot.get("status") == "AVAILABLE" and not sm_is_stale
-            else set()
+            else []
         )
+        sm_matched_symbols = {
+            r["symbol"] for r in sm_results_list if _is_sm_match_row(r)
+        }
+        sm_cov_by_sym = {
+            r["symbol"]: (r.get("scanner_evidence") or {}).get("coverage_status")
+            for r in sm_results_list
+            if _is_sm_match_row(r) and isinstance(r.get("scanner_evidence"), dict)
+        }
     
         # Map candidate fields with live optimal execution levels
         mapped_candidates = []
@@ -1633,6 +1671,7 @@ def run_screener_get(
                 "expertArchetype": model_name or ("Unverified Asset" if execution_status == "UNVERIFIED_ASSET" else None),
                 "categories": cand_categories,
                 "categoryEvidence": cand_evidence,
+                "smartMoneyCoverageStatus": sm_cov_by_sym.get(sym) if sym in sm_matched_symbols else None,
                 "roic": f"{roic_val}%" if roic_val is not None else "N/A",
                 "pegRatio": str(r.get("peg_ratio")) if r.get("peg_ratio") is not None else "N/A",
                 "grossMargin": f"{margin_val}%" if margin_val is not None else "N/A",

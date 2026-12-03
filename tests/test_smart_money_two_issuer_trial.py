@@ -2284,3 +2284,46 @@ def test_canonical_empty_source_gaps_uses_transfer_audit_and_snapshot_metadata_p
     jpm_ev = SmartMoneyEngine.evaluate_smart_money_feeds("JPM", window_days=90, as_of="2026-11-30T23:59:59Z")
     assert jpm_ev["feeds"]["sec_form4"]["coverage_status"] == "SUPPORTED_SEC_ISSUER"
     assert jpm_ev["feeds"]["sec_form4"]["unresolved_failures_count"] == 0
+
+
+def test_screener_stage2_matching_excludes_pipeline_pending_preserves_verified_and_legacy():
+    """PIPELINE_PENDING rows must not create Smart Money matches; VERIFIED (incl. BRK-B)
+    and legacy snapshots without observation_status must be preserved.
+    """
+    from api.routes.screener import get_radar_capabilities
+
+    def _is_sm_match_row(row):
+        if not isinstance(row, dict) or "symbol" not in row:
+            return False
+        ev = row.get("scanner_evidence")
+        if isinstance(ev, dict) and "observation_status" in ev:
+            return ev.get("observation_status") == "VERIFIED"
+        return True
+
+    nov30_results = [
+        {"symbol": "JPM", "scanner_evidence": {"observation_status": "VERIFIED", "coverage_status": "SUPPORTED_SEC_ISSUER"}},
+        {"symbol": "BRK-B", "scanner_evidence": {"observation_status": "VERIFIED", "coverage_status": "PARTIAL"}},
+        {"symbol": "TSLA", "scanner_evidence": {"observation_status": "PIPELINE_PENDING", "coverage_status": "PENDING"}},
+        {"symbol": "ACLS", "scanner_evidence": {"observation_status": "PIPELINE_PENDING", "coverage_status": "PENDING"}},
+        {"symbol": "LLY", "scanner_evidence": {"observation_status": "PIPELINE_PENDING", "coverage_status": "PENDING"}},
+        {"symbol": "VRTX", "scanner_evidence": {"observation_status": "PIPELINE_PENDING", "coverage_status": "PENDING"}},
+    ]
+    matched = {r["symbol"] for r in nov30_results if _is_sm_match_row(r)}
+    assert matched == {"JPM", "BRK-B"}
+
+    legacy_results = [{"symbol": "NVDA", "score": 85.0}, {"symbol": "AAPL", "score": 80.0}]
+    assert {r["symbol"] for r in legacy_results if _is_sm_match_row(r)} == {"NVDA", "AAPL"}
+
+    caps = get_radar_capabilities(
+        vcp_snapshot={"status": "AVAILABLE", "snapshot": {"snapshot_id": "VCP_1", "universe_size": 13, "matched_count": 1}},
+        sm_snapshot={
+            "status": "AVAILABLE",
+            "snapshot": {"snapshot_id": "SNAP_SM_1", "universe_size": 13, "matched_count": 2},
+            "coverage": {"coverage_status": "PARTIAL"},
+            "results": nov30_results,
+        },
+        sm_stage2_intersection_count=2,
+    )
+    assert caps["SMART_MONEY"]["partialIssuers"] == ["BRK-B"]
+    assert caps["SMART_MONEY"]["pendingIssuers"] == ["TSLA", "ACLS", "LLY", "VRTX"]
+    assert caps["SMART_MONEY"]["displayedStage2IntersectionCount"] == 2

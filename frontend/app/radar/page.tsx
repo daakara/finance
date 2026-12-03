@@ -1805,6 +1805,16 @@ function RadarContent() {
                       ⚠️ Partial Coverage (PARTIAL)
                     </span>
                   )}
+                  {(capabilities.SMART_MONEY?.partialIssuers?.length ?? 0) > 0 && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-amber-500/10 text-amber-300 border border-amber-500/30">
+                      Partial: {capabilities.SMART_MONEY?.partialIssuers?.join(', ')} (PARTIAL)
+                    </span>
+                  )}
+                  {(capabilities.SMART_MONEY?.pendingIssuers?.length ?? 0) > 0 && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-slate-800/80 text-slate-300 border border-slate-700">
+                      Pending (excluded): {capabilities.SMART_MONEY?.pendingIssuers?.join(', ')} (PIPELINE_PENDING)
+                    </span>
+                  )}
                   {capabilities.SMART_MONEY?.dataAsOf && (
                     <span className="text-[var(--text-2)]">
                       Data As Of: <strong className="text-[var(--text-1)]">{capabilities.SMART_MONEY.dataAsOf}</strong>
@@ -2002,6 +2012,11 @@ function RadarContent() {
                               ownershipState={getOwnershipState(asset.ticker)}
                               shares={getHolding(asset.ticker)?.shares}
                             />
+                            {asset.smartMoneyCoverageStatus === 'PARTIAL' && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-300 border border-amber-500/30">
+                                PARTIAL
+                              </span>
+                            )}
                           </div>
                           {asset.name && asset.name !== asset.ticker && (
                             <div className="text-[10px] text-[var(--text-2)] font-sans truncate max-w-[130px]" title={asset.name}>{asset.name}</div>
@@ -2263,6 +2278,11 @@ function RadarContent() {
                               ownershipState={getOwnershipState(asset.ticker)}
                               shares={getHolding(asset.ticker)?.shares}
                             />
+                            {asset.smartMoneyCoverageStatus === 'PARTIAL' && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-300 border border-amber-500/30">
+                                PARTIAL
+                              </span>
+                            )}
                           </div>
                           {asset.name && asset.name !== asset.ticker && (
                             <div className="text-[11px] text-[var(--text-2)] font-sans truncate max-w-[200px]" title={asset.name}>

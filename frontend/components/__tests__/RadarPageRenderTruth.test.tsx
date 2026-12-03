@@ -479,15 +479,17 @@ describe("ARX-S4-RADAR-001 UI Desktop & Mobile State Rendering", () => {
             universeScreening: "AVAILABLE",
             singleAssetAnalysis: "AVAILABLE",
             matchedCount: 9,
-            displayedStage2IntersectionCount: 9,
+            displayedStage2IntersectionCount: 1,
             populationDenominator: 13,
             coverageStatus: "PARTIAL",
+            partialIssuers: ["BRK-B"],
+            pendingIssuers: ["TSLA", "ACLS", "LLY", "VRTX"],
             freshnessStatus: "LIVE",
             snapshotId: "SNAP_SM_PREVIEW_NOV30",
             dataAsOf: "2026-11-30T00:00:00Z",
           },
         },
-        candidates: [buildSampleCandidate("BRK-B", { categories: ["SMART_MONEY"] })],
+        candidates: [buildSampleCandidate("BRK-B", { categories: ["SMART_MONEY"], smartMoneyCoverageStatus: "PARTIAL" })],
       },
     });
 
@@ -499,6 +501,9 @@ describe("ARX-S4-RADAR-001 UI Desktop & Mobile State Rendering", () => {
       expect(banner).toContain("13 Evaluated Issuers");
       expect(banner).toContain("SNAP_SM_PREVIEW_NOV30");
       expect(banner).toContain("Partial Coverage (PARTIAL)");
+      expect(banner).toContain("Partial: BRK-B (PARTIAL)");
+      expect(banner).toContain("Pending (excluded): TSLA, ACLS, LLY, VRTX (PIPELINE_PENDING)");
     });
+    expect(screen.getByTestId("radar-desktop-row-BRK-B").textContent).toContain("PARTIAL");
   });
 });
