@@ -12,7 +12,10 @@ const PARAMETERIZED_HUB_PATHS = new Set(["/", "/radar/", "/radar", "/compare/", 
 export function ParameterizedNoindexGuard() {
   const pathname = usePathname() || "/";
   const searchParams = useSearchParams();
-  const hasQuery = Boolean(searchParams && searchParams.toString().length > 0);
+  // Ignore UI-only experience mode param (?mode=standard) appended on hydration
+  const hasQuery = Boolean(
+    searchParams && Array.from(searchParams.keys()).some((k) => k.toLowerCase() !== "mode")
+  );
 
   useEffect(() => {
     if (typeof document === "undefined") return;
