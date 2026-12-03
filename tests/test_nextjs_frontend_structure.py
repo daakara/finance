@@ -63,10 +63,12 @@ class TestNextJsFrontendStructure(unittest.TestCase):
             with open(page_path, "r", encoding="utf-8") as f:
                 content = f.read()
 
-            # Must contain links to root terminal with symbol query or setups with ticker query
-            link_pattern = re.compile(r'href=\{`/(?:\?symbol=|setups\?ticker=)\$\{[a-zA-Z0-9_\.]+\}(?:&[^`]+)?`\}')
+            # Must contain links to root terminal with symbol query, setups with ticker query, or canonical stock helper
+            link_pattern = re.compile(
+                r'href=\{(?:`/(?:\?symbol=|setups\?ticker=)\$\{[a-zA-Z0-9_\.]+\}(?:&[^`]+)?`|getAssetDestinationHref\([^)]+\))\}'
+            )
             matches = link_pattern.findall(content)
-            self.assertTrue(len(matches) > 0, f"Page {subpage} must contain dynamic deep links in format /?symbol=${{...}} or /setups?ticker=${{...}}")
+            self.assertTrue(len(matches) > 0, f"Page {subpage} must contain dynamic deep links or canonical asset routes")
 
     def test_dual_horizon_lens_implementation_on_all_views(self):
         """Verify that all core interactive views implement the Dual-Horizon role toggle."""
