@@ -2175,3 +2175,111 @@ def test_canonical_only_partial_preview_snapshot_pg16(disposable_db, monkeypatch
     with psycopg2.connect(disposable_db) as conn, conn.cursor() as cur:
         cur.execute("SELECT MAX(certified_watermark) FROM sm_reconciliation_receipts")
         assert cur.fetchone()[0] == cert_wm
+
+
+def test_canonical_empty_source_gaps_uses_transfer_audit_and_snapshot_metadata_pg16(disposable_db, monkeypatch):
+    """Production preflight: when canonical sm_source_gaps is empty, COHORT_CANONICAL_TRANSFER
+    supplies the 4 unresolved BRK-B disputes (0 for JPM), and web reads PARTIAL BRK-B
+    labels from persisted active snapshot metadata without querying sm_source_gaps.
+    """
+    import hashlib
+    import json
+    from datetime import date, datetime, timezone
+    import psycopg2
+
+    from analyst_dashboard.analyzers.scanner_runner import SmartMoneyScannerRunner
+    from analyst_dashboard.analyzers.smart_money import SmartMoneyEngine
+    from analyst_dashboard.smart_money.storage.postgres_repository import PostgresSmartMoneyRepository
+
+    def _sha256(text: str) -> str:
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+    brkb_unresolved = [
+        "0001193125-26-397059",
+        "0001193125-26-403089",
+        "0001193125-26-409451",
+        "0001193125-26-414744",
+    ]
+    jpm_recovered = [
+        "0001225208-26-007727",
+        "0001225208-26-008050",
+        "0001225208-26-008051",
+        "0001225208-26-008974",
+    ]
+
+    with psycopg2.connect(disposable_db) as conn, conn.cursor() as cur:
+        # Verified BRK-B filing (4 unresolved accessions only in COHORT_CANONICAL_TRANSFER)
+        brkb_acc = "0001728451-26-000003"
+        brkb_xml = "<ownershipDocument><issuer><issuerCik>0001067983</issuerCik><issuerTradingSymbol>BRK-B</issuerTradingSymbol></issuer></ownershipDocument>"
+        cur.execute(
+            "INSERT INTO form4_raw_filings (accession_number, cik, ticker, company_name, filing_date, accepted_datetime, xml_content, content_hash, source_url) "
+            "VALUES (%s, '0001067983', 'BRK-B', 'Berkshire Hathaway', %s, %s, %s, %s, %s)",
+            (brkb_acc, date(2026, 9, 4), datetime(2026, 9, 4, 22, 0, tzinfo=timezone.utc), brkb_xml, _sha256(brkb_xml), "https://www.sec.gov/Archives/brkb.xml"),
+        )
+        cur.execute(
+            "INSERT INTO form4_parsed_transactions (transaction_id, accession_number, transaction_date, transaction_code, shares, price_per_share, total_value_usd, reporting_owner_name, reporting_owner_role, ownership_type, is_derivative, signal_type, acquired_disposed, is_positive_buying_conviction, is_open_market_purchase_evidence) "
+            "VALUES (%s, %s, %s, 'P', 100, 450, 45000, 'Officer', 'Director', 'D', FALSE, 'OPEN_MARKET_PURCHASE', 'A', TRUE, TRUE)",
+            (f"{brkb_acc}:NON_DERIVATIVE:0", brkb_acc, date(2026, 9, 3)),
+        )
+        cur.execute(
+            "INSERT INTO sm_source_availability_ledger (accession_number, public_availability_at, source, source_reference) "
+            "VALUES (%s, %s, 'SEC_EDGAR_HISTORICAL_BACKFILL', 'https://www.sec.gov/Archives/brkb.xml')",
+            (brkb_acc, datetime(2026, 9, 4, 22, 0, tzinfo=timezone.utc)),
+        )
+        for idx, jpm_acc in enumerate(jpm_recovered):
+            jpm_xml = f"<ownershipDocument><issuer><issuerCik>0000019617</issuerCik><issuerTradingSymbol>JPM</issuerTradingSymbol></issuer></ownershipDocument><!-- {jpm_acc} -->"
+            cur.execute(
+                "INSERT INTO form4_raw_filings (accession_number, cik, ticker, company_name, filing_date, accepted_datetime, xml_content, content_hash, source_url) "
+                "VALUES (%s, '0000019617', 'JPM', 'JPMorgan Chase', %s, %s, %s, %s, %s)",
+                (jpm_acc, date(2026, 9, 10 + idx), datetime(2026, 9, 10 + idx, 21, 0, tzinfo=timezone.utc), jpm_xml, _sha256(jpm_xml), f"https://www.sec.gov/Archives/{jpm_acc}.xml"),
+            )
+            cur.execute(
+                "INSERT INTO form4_parsed_transactions (transaction_id, accession_number, transaction_date, transaction_code, shares, price_per_share, total_value_usd, reporting_owner_name, reporting_owner_role, ownership_type, is_derivative, signal_type, acquired_disposed, is_positive_buying_conviction, is_open_market_purchase_evidence) "
+                "VALUES (%s, %s, %s, 'S', 50, 210, 10500, 'Officer', 'EVP', 'D', FALSE, 'OPEN_MARKET_SALE', 'D', FALSE, FALSE)",
+                (f"{jpm_acc}:NON_DERIVATIVE:0", jpm_acc, date(2026, 9, 9 + idx)),
+            )
+            cur.execute(
+                "INSERT INTO sm_source_availability_ledger (accession_number, public_availability_at, source, source_reference) "
+                "VALUES (%s, %s, 'SEC_EDGAR_HISTORICAL_BACKFILL', %s)",
+                (jpm_acc, datetime(2026, 9, 10 + idx, 21, 0, tzinfo=timezone.utc), f"https://www.sec.gov/Archives/{jpm_acc}.xml"),
+            )
+
+        payload = {"excluded_accessions": brkb_unresolved, "excluded_unresolved_count": 4}
+        cur.execute(
+            "INSERT INTO sm_audit_events (event_id, event_type, subject_id, payload, event_hash) "
+            "VALUES (gen_random_uuid(), 'COHORT_CANONICAL_TRANSFER', 'COHORT_TRANSFER', %s::jsonb, %s)",
+            (json.dumps(payload), _sha256(json.dumps(payload))),
+        )
+        cur.execute("SELECT COUNT(*) FROM sm_source_gaps")
+        assert cur.fetchone()[0] == 0
+
+    monkeypatch.setenv("SMART_MONEY_DATABASE_URL", disposable_db)
+    monkeypatch.setenv("ARX_STORAGE_BACKEND", "postgres")
+    monkeypatch.setenv("ARX_SMART_MONEY_POSTGRES_READ_ENABLED", "true")
+
+    repo = PostgresSmartMoneyRepository(dsn=disposable_db)
+    runner = SmartMoneyScannerRunner(snapshot_store=repo, backend="postgres")
+    # Note: exclude_accessions intentionally omitted -> must resolve from COHORT_CANONICAL_TRANSFER
+    preview = runner.build_canonical_preview_snapshot(
+        as_of_watermark="2026-11-30T23:59:59Z",
+        universe_symbols=["JPM", "BRK-B", "TSLA", "ACLS", "LLY", "VRTX", "NVDA", "AAPL", "MSFT", "AMZN", "GOOGL", "META", "V"],
+        lookback_days=90,
+        persist=True,
+    )
+    by_sym = {r["symbol"]: r["scanner_evidence"] for r in preview["results"]}
+    assert by_sym["BRK-B"]["unresolved_failures_count"] == 4
+    assert by_sym["BRK-B"]["coverage_status"] == "PARTIAL"
+    assert by_sym["BRK-B"]["observation_status"] == "VERIFIED"
+    assert by_sym["JPM"]["unresolved_failures_count"] == 0
+    assert by_sym["JPM"]["coverage_status"] == "SUPPORTED_SEC_ISSUER"
+    assert preview["coverage"]["coverage_status"] == "PARTIAL"
+
+    # Activate and verify evaluate_smart_money_feeds reads BRK-B PARTIAL from persisted snapshot metadata
+    repo.activate_prepared_snapshot(preview["snapshot"]["snapshot_id"], scan_type="SMART_MONEY", actor="preflight_test")
+    brkb_ev = SmartMoneyEngine.evaluate_smart_money_feeds("BRK-B", window_days=90, as_of="2026-11-30T23:59:59Z")
+    assert brkb_ev["feeds"]["sec_form4"]["status"] == "VERIFIED"
+    assert brkb_ev["feeds"]["sec_form4"]["coverage_status"] == "PARTIAL"
+    assert brkb_ev["feeds"]["sec_form4"]["unresolved_failures_count"] == 4
+    jpm_ev = SmartMoneyEngine.evaluate_smart_money_feeds("JPM", window_days=90, as_of="2026-11-30T23:59:59Z")
+    assert jpm_ev["feeds"]["sec_form4"]["coverage_status"] == "SUPPORTED_SEC_ISSUER"
+    assert jpm_ev["feeds"]["sec_form4"]["unresolved_failures_count"] == 0

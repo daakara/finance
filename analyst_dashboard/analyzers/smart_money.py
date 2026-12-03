@@ -2409,7 +2409,32 @@ class SmartMoneyEngine:
                                     gap_row = pg_cur.fetchone()
                                     open_gap_count = int(gap_row["cnt"]) if gap_row else 0
                                 except Exception:
+                                    try:
+                                        pg_conn.rollback()
+                                    except Exception:
+                                        pass
                                     open_gap_count = 0
+                                if open_gap_count == 0:
+                                    try:
+                                        pg_cur.execute(
+                                            """
+                                            SELECT s.results_json
+                                            FROM scanner_active_snapshots a
+                                            JOIN scanner_snapshots s ON a.active_snapshot_id = s.snapshot_id
+                                            WHERE a.scan_type = 'SMART_MONEY' AND s.publication_decision = 'PUBLISH'
+                                            LIMIT 1;
+                                            """
+                                        )
+                                        snap_row = pg_cur.fetchone()
+                                        snap_results = snap_row["results_json"] if snap_row and isinstance(snap_row.get("results_json"), list) else []
+                                        for res_item in snap_results:
+                                            if isinstance(res_item, dict) and str(res_item.get("symbol", "")).upper() == clean_sym:
+                                                ev_meta = res_item.get("scanner_evidence") if isinstance(res_item.get("scanner_evidence"), dict) else {}
+                                                if ev_meta.get("coverage_status") == "PARTIAL" or int(ev_meta.get("unresolved_failures_count") or 0) > 0:
+                                                    open_gap_count = max(open_gap_count, int(ev_meta.get("unresolved_failures_count") or 1))
+                                                break
+                                    except Exception:
+                                        pass
                 except Exception as pg_err:
                     logger.debug(f"Smart money PostgreSQL query for {clean_sym} Form 4 failed: {pg_err}")
                     sec_rows = []

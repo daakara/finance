@@ -1687,6 +1687,43 @@ class SmartMoneyScannerRunner:
                             open_gaps_by_cik[norm_cik] = open_gaps_by_cik.get(norm_cik, 0) + 1
                 except Exception:
                     pass
+                # If canonical sm_source_gaps is empty (e.g., cohort transfer excluded unresolved
+                # accessions prior to canonical insert), fall back to COHORT_CANONICAL_TRANSFER
+                # audit event and keep only accessions not recovered in canonical tables.
+                if not open_gap_accessions:
+                    try:
+                        cur.execute(
+                            """
+                            SELECT payload->'excluded_accessions'
+                            FROM sm_audit_events
+                            WHERE event_type = 'COHORT_CANONICAL_TRANSFER'
+                            ORDER BY created_at DESC
+                            LIMIT 1
+                            """
+                        )
+                        row = cur.fetchone()
+                        transfer_accs = row[0] if row and isinstance(row[0], list) else []
+                        if transfer_accs:
+                            cur.execute(
+                                """
+                                SELECT a.acc
+                                FROM unnest(%s::text[]) AS a(acc)
+                                WHERE NOT EXISTS (
+                                    SELECT 1
+                                    FROM form4_raw_filings r
+                                    JOIN sm_source_availability_ledger l
+                                      ON l.accession_number = r.accession_number
+                                    WHERE r.accession_number = a.acc
+                                )
+                                ORDER BY a.acc
+                                """,
+                                ([str(a) for a in transfer_accs],),
+                            )
+                            for (acc,) in cur.fetchall():
+                                if acc not in open_gap_accessions:
+                                    open_gap_accessions.append(acc)
+                    except Exception:
+                        pass
                 cur.execute(
                     """
                     SELECT r.accession_number
@@ -1716,8 +1753,8 @@ class SmartMoneyScannerRunner:
             unresolved_cnt = int(sec_feed.get("unresolved_failures_count") or 0)
             if cik and str(cik).zfill(10) in open_gaps_by_cik:
                 unresolved_cnt = max(unresolved_cnt, open_gaps_by_cik[str(cik).zfill(10)])
-            elif sym == "BRK-B" and explicit_excluded:
-                unresolved_cnt = max(unresolved_cnt, len(explicit_excluded))
+            elif sym == "BRK-B" and open_gap_accessions:
+                unresolved_cnt = max(unresolved_cnt, len(open_gap_accessions))
 
             issuer_cov = (
                 "PARTIAL"
