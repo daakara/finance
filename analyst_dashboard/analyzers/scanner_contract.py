@@ -250,7 +250,13 @@ def resolve_coverage_envelope(
                     cov_status = "UNAVAILABLE"
                 elif scanned_count < universe_size and raw_status == "COMPLETE":
                     cov_status = "PARTIAL"
-                elif scanned_count >= universe_size and raw_status == "PARTIAL":
+                elif (
+                    scanned_count >= universe_size
+                    and raw_status == "PARTIAL"
+                    and (data_complete_count is None or data_complete_count >= universe_size)
+                    and not c_meta.get("unresolved_symbol_count")
+                    and not c_meta.get("unavailable_symbol_count")
+                ):
                     cov_status = "COMPLETE"
                 else:
                     cov_status = raw_status

@@ -17,6 +17,7 @@ export interface RadarAsset {
   gemScore?: number | null;
   verifiedPillarCount?: number | null;
   smartMoneyEvidenceState?: string | null;
+  smartMoneyCoverageStatus?: string | null;
   catalyst: string;
   categories: CanonicalRadarCategory[];
   sector: string | null;
@@ -142,6 +143,7 @@ export function mapRadarCandidate(gem: any, catalogEntry?: MasterAssetEntry | nu
     gemScore: resolvedGem,
     verifiedPillarCount: validPillars,
     smartMoneyEvidenceState: rawSmEvidence,
+    smartMoneyCoverageStatus: gem.smartMoneyCoverageStatus ?? gem.smart_money_coverage_status ?? null,
     catalyst: resolvedCatalyst,
     categories: cat,
     sector: gem.sector || catEntry?.sector || null,

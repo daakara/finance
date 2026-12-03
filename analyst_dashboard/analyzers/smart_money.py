@@ -2084,6 +2084,28 @@ class SmartMoneyEngine:
     }
 
     @staticmethod
+    def _resolve_dated_as_of_cutoff(evaluation_date: str) -> tuple[Any, str]:
+        """Resolve a dated evaluation_date to (eval_date, UTC ISO-8601 as_of cutoff) or fail closed."""
+        raw = str(evaluation_date).strip() if evaluation_date is not None else ""
+        if not raw:
+            raise ValueError("Invalid evaluation_date '': must be valid ISO 8601 date or timestamp.")
+        if len(raw) == 10 and raw[4] == "-" and raw[7] == "-":
+            try:
+                parsed_date = datetime.strptime(raw, "%Y-%m-%d").date()
+            except Exception as e:
+                raise ValueError(f"Invalid evaluation_date '{evaluation_date}': must be valid ISO 8601 date.") from e
+            return parsed_date, f"{parsed_date.isoformat()}T23:59:59.999999+00:00"
+        try:
+            parsed_dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        except Exception as e:
+            raise ValueError(f"Invalid evaluation_date '{evaluation_date}': must be valid ISO 8601 date or timestamp.") from e
+        if parsed_dt.tzinfo is None:
+            parsed_dt = parsed_dt.replace(tzinfo=timezone.utc)
+        else:
+            parsed_dt = parsed_dt.astimezone(timezone.utc)
+        return parsed_dt.date(), parsed_dt.isoformat()
+
+    @staticmethod
     def evaluate_smart_money_feeds(
         symbol: str,
         window_days: int = 90,
@@ -2143,15 +2165,13 @@ class SmartMoneyEngine:
         )
 
         # Establish analytical evaluation window and point-in-time watermark
-        as_of_watermark = as_of
-        try:
-            if as_of:
-                eval_date = datetime.strptime(str(as_of)[:10], "%Y-%m-%d").date()
-            elif evaluation_date:
-                eval_date = datetime.strptime(str(evaluation_date)[:10], "%Y-%m-%d").date()
-            else:
-                eval_date = datetime.now(timezone.utc).date()
-        except Exception:
+        if as_of is not None:
+            as_of_watermark = as_of
+            eval_date = datetime.strptime(str(as_of)[:10], "%Y-%m-%d").date()
+        elif evaluation_date is not None:
+            eval_date, as_of_watermark = SmartMoneyEngine._resolve_dated_as_of_cutoff(evaluation_date)
+        else:
+            as_of_watermark = None
             eval_date = datetime.now(timezone.utc).date()
 
         cutoff_date = eval_date - timedelta(days=window_days)
@@ -2193,6 +2213,7 @@ class SmartMoneyEngine:
         else:
             sec_rows = []
             has_older_in_db = False
+            open_gap_count = 0
             backend = "sqlite"
             try:
                 from analyst_dashboard.smart_money.storage.config import get_storage_backend
@@ -2200,7 +2221,16 @@ class SmartMoneyEngine:
             except Exception:
                 backend = "sqlite"
 
-            if backend == "postgres":
+            pg_read_enabled = (
+                os.environ.get("ARX_SMART_MONEY_POSTGRES_READ_ENABLED", "true").strip().lower()
+                not in ("false", "0", "no")
+            )
+            hold_sec_001_active = (
+                os.environ.get("ARX_CONTINUOUS_INGESTION_AUTHORIZED", "false").strip().lower()
+                != "true"
+            )
+
+            if backend == "postgres" and pg_read_enabled and not hold_sec_001_active:
                 try:
                     from analyst_dashboard.smart_money.storage.postgres_connection import get_connection
                     from psycopg2.extras import RealDictCursor
@@ -2359,6 +2389,52 @@ class SmartMoneyEngine:
                             if sec_rows:
                                 sec_cik = str(sec_rows[0]["issuer_cik"]).zfill(10)
                                 has_older_in_db = True
+                                try:
+                                    pg_cur.execute(
+                                        """
+                                        SELECT COUNT(*) AS cnt
+                                        FROM sm_source_gaps g
+                                        WHERE g.issuer_cik = %s
+                                          AND g.status = 'OPEN'
+                                          AND NOT EXISTS (
+                                              SELECT 1
+                                              FROM form4_raw_filings r
+                                              JOIN sm_source_availability_ledger l
+                                                ON l.accession_number = r.accession_number
+                                              WHERE r.accession_number = g.accession_number
+                                          );
+                                        """,
+                                        (sec_cik,),
+                                    )
+                                    gap_row = pg_cur.fetchone()
+                                    open_gap_count = int(gap_row["cnt"]) if gap_row else 0
+                                except Exception:
+                                    try:
+                                        pg_conn.rollback()
+                                    except Exception:
+                                        pass
+                                    open_gap_count = 0
+                                if open_gap_count == 0:
+                                    try:
+                                        pg_cur.execute(
+                                            """
+                                            SELECT s.results_json
+                                            FROM scanner_active_snapshots a
+                                            JOIN scanner_snapshots s ON a.active_snapshot_id = s.snapshot_id
+                                            WHERE a.scan_type = 'SMART_MONEY' AND s.publication_decision = 'PUBLISH'
+                                            LIMIT 1;
+                                            """
+                                        )
+                                        snap_row = pg_cur.fetchone()
+                                        snap_results = snap_row["results_json"] if snap_row and isinstance(snap_row.get("results_json"), list) else []
+                                        for res_item in snap_results:
+                                            if isinstance(res_item, dict) and str(res_item.get("symbol", "")).upper() == clean_sym:
+                                                ev_meta = res_item.get("scanner_evidence") if isinstance(res_item.get("scanner_evidence"), dict) else {}
+                                                if ev_meta.get("coverage_status") == "PARTIAL" or int(ev_meta.get("unresolved_failures_count") or 0) > 0:
+                                                    open_gap_count = max(open_gap_count, int(ev_meta.get("unresolved_failures_count") or 1))
+                                                break
+                                    except Exception:
+                                        pass
                 except Exception as pg_err:
                     logger.debug(f"Smart money PostgreSQL query for {clean_sym} Form 4 failed: {pg_err}")
                     sec_rows = []
@@ -2670,7 +2746,7 @@ class SmartMoneyEngine:
                     "status": "VERIFIED",
                     "status_label": "Verified",
                     "coverage": "SUPPORTED_SEC_ISSUER",
-                    "coverage_status": "SUPPORTED_SEC_ISSUER",
+                    "coverage_status": "PARTIAL" if open_gap_count > 0 else "SUPPORTED_SEC_ISSUER",
                     "evidence_status": "VERIFIED",
                     "cik": sec_cik,
                     "observations": sec_observations,
@@ -2683,7 +2759,7 @@ class SmartMoneyEngine:
                     "latest_filing_date": sec_observations[0].get("filing_date") if sec_observations else None,
                     "latest_successful_sec_source_check": None,  # Acceptance time is SEC publication, not proof of a successful source health check.
                     "latest_successful_ingestion": (sec_observations[0].get("arx_first_observed_at") or sec_observations[0].get("arx_processed_at")) if sec_observations else None,
-                    "unresolved_failures_count": 0,
+                    "unresolved_failures_count": open_gap_count,
                     "replay_mode": replay_mode,
                     "as_of_watermark": as_of_watermark,
                 }
@@ -2705,7 +2781,7 @@ class SmartMoneyEngine:
                     "latest_filing_date": None,
                     "latest_successful_sec_source_check": None,
                     "latest_successful_ingestion": None,
-                    "unresolved_failures_count": 0,
+                    "unresolved_failures_count": open_gap_count,
                     "replay_mode": replay_mode,
                     "as_of_watermark": as_of_watermark,
                 }
@@ -2727,7 +2803,7 @@ class SmartMoneyEngine:
                     "latest_filing_date": None,
                     "latest_successful_sec_source_check": None,
                     "latest_successful_ingestion": None,
-                    "unresolved_failures_count": 0,
+                    "unresolved_failures_count": open_gap_count,
                     "replay_mode": replay_mode,
                     "as_of_watermark": as_of_watermark,
                 }
@@ -3194,7 +3270,7 @@ class SmartMoneyEngine:
                 "records": [],
             }
 
-        if is_verified_empty or (live_sec is not None and live_sec.get("status") == "AVAILABLE_NO_RESULTS"):
+        if is_verified_empty and live_sec is None:
             return {
                 "domain_id": "sec_form_4",
                 "status": SmartMoneyDomainStatus.VERIFIED_NO_ACTIVITY.value,
@@ -3213,6 +3289,152 @@ class SmartMoneyEngine:
         if live_sec is not None:
             sec_status = live_sec.get("status", "")
             items = live_sec.get("items") or live_sec.get("filings") or []
+            is_pipeline_held = bool(live_sec.get("is_pipeline_held", False))
+
+            # When continuous ingestion is held under HOLD_SEC_001 (ingestion-only trial),
+            # represent disclosure availability and scoring eligibility separately.
+            if is_pipeline_held:
+                cov_status = live_sec.get("coverage_status") or "PARTIAL"
+                is_repo_error = sec_status in (
+                    "BACKEND_STORAGE_ERROR",
+                    "CONFIGURATION_BLOCKED",
+                    "TRANSPORT_INCOMPLETE",
+                    "STRUCTURALLY_INVALID",
+                    "ERROR",
+                    "UPSTREAM_SERVER_ERROR",
+                )
+
+                if is_repo_error:
+                    return {
+                        "domain_id": "sec_form_4",
+                        "status": SmartMoneyDomainStatus.UNAVAILABLE.value,
+                        "status_label": "Evidence could not be loaded",
+                        "available": False,
+                        "is_live": False,
+                        "observation_count": 0,
+                        "lookback_days": cls.LOOKBACK_DAYS_INSIDER,
+                        "directional_bias": SmartMoneyDirection.UNASSESSED.value,
+                        "net_value_usd": 0.0,
+                        "provenance": "SEC EDGAR Form 4 Local Store",
+                        "disclosure": "Evidence could not be loaded.",
+                        "records": [],
+                        "is_repo_error": True,
+                        "is_pipeline_held": True,
+                        "scoring_held": True,
+                        "filings_count": 0,
+                        "coverage_status": cov_status,
+                    }
+
+                if len(items) > 0:
+                    buys = 0
+                    sells = 0
+                    gifts = 0
+                    exercises = 0
+                    withholdings = 0
+                    for f in items:
+                        raw_txs = f.get("transactions", [])
+                        if raw_txs:
+                            for tx in raw_txs:
+                                code = str(tx.get("transaction_code") or tx.get("transactionCode") or "").upper()
+                                tt = str(tx.get("transaction_type") or tx.get("transactionType") or "").upper()
+                                if code == "P" or "PURCHASE" in tt or "BUY" in tt:
+                                    buys += 1
+                                elif code == "S" or "SALE" in tt or "SELL" in tt:
+                                    sells += 1
+                                elif code == "G" or "GIFT" in tt:
+                                    gifts += 1
+                                elif code in ("M", "X") or "EXERCISE" in tt:
+                                    exercises += 1
+                                elif code == "F" or "TAX" in tt:
+                                    withholdings += 1
+                        else:
+                            code = str(f.get("transaction_code") or "").upper()
+                            tt = str(f.get("transaction_type") or f.get("type") or "").upper()
+                            if code == "P" or "PURCHASE" in tt or "BUY" in tt:
+                                buys += 1
+                            elif code == "S" or "SALE" in tt or "SELL" in tt:
+                                sells += 1
+                            elif code == "G" or "GIFT" in tt:
+                                gifts += 1
+                            elif code in ("M", "X") or "EXERCISE" in tt:
+                                exercises += 1
+                            elif code == "F" or "TAX" in tt:
+                                withholdings += 1
+
+                    latest_date = items[0].get("filing_date") or items[0].get("filingDate") or ""
+                    latest_str = f", latest {latest_date}" if latest_date else ""
+                    is_cov_certified = cov_status in ("COMPLETE", "CERTIFIED")
+                    if is_cov_certified:
+                        disclosure = f"{len(items)} SEC Form 4 filings stored. Historical coverage certified. Scoring not assessed — ingestion-only trial."
+                        status_label = "Historical Coverage Certified"
+                    else:
+                        disclosure = f"{len(items)} SEC Form 4 filings stored. Historical coverage not certified. Scoring not assessed — ingestion-only trial."
+                        status_label = "Coverage Uncertified"
+
+                    total_tx_count = sum(
+                        len(f.get("transactions")) if isinstance(f.get("transactions"), list)
+                        else (1 if f.get("transaction_code") or f.get("transaction_type") or f.get("transaction_id") else 0)
+                        for f in items
+                    )
+
+                    return {
+                        "domain_id": "sec_form_4",
+                        "status": SmartMoneyDomainStatus.PIPELINE_HELD.value,
+                        "status_label": status_label,
+                        "available": True,
+                        "is_live": False,
+                        "observation_count": len(items),
+                        "filings_count": len(items),
+                        "parsed_transactions_count": total_tx_count,
+                        "transaction_count": total_tx_count,
+                        "lookback_days": cls.LOOKBACK_DAYS_INSIDER,
+                        "directional_bias": SmartMoneyDirection.UNASSESSED.value,
+                        "net_value_usd": 0.0,
+                        "provenance": "SEC EDGAR Form 4 Feed",
+                        "disclosure": disclosure,
+                        "records": items,
+                        "latest_filing_date": latest_date,
+                        "coverage_status": cov_status,
+                        "coverage_certified": is_cov_certified,
+                        "scoring_held": True,
+                        "is_pipeline_held": True,
+                        "buys_count": buys,
+                        "sells_count": sells,
+                        "gifts_count": gifts,
+                        "exercises_count": exercises,
+                    }
+                else:
+                    is_ver_empty = bool(cov_status == "COMPLETE" and sec_status == "AVAILABLE_NO_RESULTS")
+                    if is_ver_empty:
+                        disclosure = "Verified no activity. Not assessed — ingestion-only trial."
+                        status_label = "Verified No Activity"
+                    else:
+                        disclosure = "Coverage incomplete. Not assessed — ingestion-only trial."
+                        status_label = "Coverage incomplete"
+
+                    return {
+                        "domain_id": "sec_form_4",
+                        "status": SmartMoneyDomainStatus.PIPELINE_HELD.value,
+                        "status_label": status_label,
+                        "available": False,
+                        "is_live": False,
+                        "observation_count": 0,
+                        "lookback_days": cls.LOOKBACK_DAYS_INSIDER,
+                        "directional_bias": SmartMoneyDirection.UNASSESSED.value,
+                        "net_value_usd": 0.0,
+                        "provenance": "SEC EDGAR Form 4 Feed",
+                        "disclosure": disclosure,
+                        "records": [],
+                        "is_pipeline_held": True,
+                        "scoring_held": True,
+                        "filings_count": 0,
+                        "parsed_transactions_count": 0,
+                        "transaction_count": 0,
+                        "coverage_status": cov_status,
+                        "coverage_certified": bool(cov_status in ("COMPLETE", "CERTIFIED")),
+                        "is_verified_empty": is_ver_empty,
+                        "is_incomplete_coverage": not is_ver_empty,
+                    }
 
             if sec_status == "AVAILABLE_WITH_RESULTS" or len(items) > 0:
                 buys = 0
@@ -3505,7 +3727,7 @@ class SmartMoneyEngine:
         return {
             "domain_id": "congressional_stock_act",
             "status": SmartMoneyDomainStatus.PIPELINE_HELD.value,
-            "status_label": "Pipeline Pending (HOLD_SEC_001)",
+            "status_label": "Pipeline Unprovisioned",
             "available": False,
             "is_live": False,
             "observation_count": 0,
@@ -3513,7 +3735,7 @@ class SmartMoneyEngine:
             "directional_bias": SmartMoneyDirection.UNASSESSED.value,
             "net_value_usd": 0.0,
             "provenance": "House & Senate Official STOCK Act Portals",
-            "disclosure": "Congressional STOCK Act continuous sync paused under governed operational hold (HOLD_SEC_001).",
+            "disclosure": "Congressional STOCK Act automated continuous ingestion is not provisioned in this deployment.",
             "records": [],
         }
 
@@ -3746,7 +3968,15 @@ class SmartMoneyEngine:
             # Historical evidence is non-live and must not imply SEC egress is on.
             "pit_evidence": pit_evidence,
             "coverage_status": overall_status,
-            "latest_filing_date": sec_sub.get("records", [{}])[0].get("filing_date") if sec_sub.get("records") else None,
+            "latest_filing_date": sec_sub.get("latest_filing_date") or (sec_records[0].get("filing_date") if sec_records else None),
+            "filings_available": bool(sec_records),
+            "filings_count": len(sec_records),
+            "parsed_transactions_count": sec_sub.get("parsed_transactions_count", len(sec_records)),
+            "coverage_certified": bool(sec_sub.get("coverage_certified", False)),
+            "scoring_held": bool(sec_sub.get("scoring_held")),
+            "is_repo_error": bool(sec_sub.get("is_repo_error")),
+            "is_verified_empty": bool(sec_sub.get("is_verified_empty")),
+            "is_incomplete_coverage": bool(sec_sub.get("is_incomplete_coverage")),
             "latest_successful_ingestion": None,  # Legacy composite has no certified ARX ingestion ledger.
             "unresolved_failures_count": 0,
         }

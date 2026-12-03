@@ -17,6 +17,7 @@ import time
 import signal
 import logging
 import hashlib
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Optional, Dict, Any, List
 
@@ -25,6 +26,8 @@ from analyst_dashboard.smart_money.storage.config import (
     get_database_role,
     ROLE_INGESTION,
     validate_storage_configuration,
+    verify_cohort_backup_destination,
+    verify_cohort_database,
 )
 from analyst_dashboard.smart_money.storage.postgres_connection import get_connection
 from analyst_dashboard.smart_money.storage.postgres_coordination import (
@@ -39,6 +42,11 @@ from analyst_dashboard.smart_money.storage.postgres_repository import (
 )
 from analyst_dashboard.data.sec_edgar_fetcher import get_sec_egress_role
 from analyst_dashboard.smart_money.storage.backup.backup_engine import SmartMoneyBackupEngine
+from analyst_dashboard.smart_money.storage.backup.restore_verifier import (
+    resolve_cohort_restore_cutoff_utc,
+    verify_cohort_restore_prerequisite,
+    verify_restore_prerequisite,
+)
 from analyst_dashboard.smart_money.storage.backup.retention import BackupRetentionManager
 from analyst_dashboard.smart_money.storage.backup.storage_adapter import (
     get_backup_storage_adapter,
@@ -60,8 +68,14 @@ from analyst_dashboard.smart_money.continuous_pipeline import (
     DEFAULT_GOVERNED_ISSUERS,
     TRIAL_2_GOVERNED_ISSUERS,
 )
-from analyst_dashboard.smart_money.continuous_authorization import require_continuous_authorization
-from analyst_dashboard.smart_money.smart_money_scheduler import TwoIssuerTrialScheduler
+from analyst_dashboard.smart_money.continuous_authorization import (
+    COHORT_CIKS,
+    SCOPE_TRIAL_2,
+    SCOPE_TRIAL_10,
+    SCOPE_HISTORICAL_BACKFILL,
+    require_continuous_authorization,
+)
+from analyst_dashboard.smart_money.smart_money_scheduler import CohortPilotScheduler, TwoIssuerTrialScheduler
 import threading
 
 logger = logging.getLogger("smart_money.worker")
@@ -473,7 +487,14 @@ class SmartMoneyIngestionWorker:
         containment_gate: Optional[BackupAgeContainmentGate] = None,
         containment_policy: Optional[BackupContainmentPolicy] = None,
     ):
-        self.dsn = dsn or get_database_url()
+        scope = os.environ.get("ARX_CONTINUOUS_AUTH_SCOPE", "")
+        self.is_trial_2_issuer = scope == SCOPE_TRIAL_2
+        self.is_cohort_pilot = scope == SCOPE_TRIAL_10
+        self.is_historical_backfill = scope == SCOPE_HISTORICAL_BACKFILL
+        self.owner_dsn = dsn or get_database_url()
+        self.dsn = self.owner_dsn
+        if self.is_cohort_pilot or self.is_historical_backfill:
+            self.dsn = os.environ.get("SMART_MONEY_COHORT_PILOT_DATABASE_URL")
         self.containment_policy = containment_policy or BackupContainmentPolicy.from_environment()
         self.freshness_authority = BackupFreshnessAuthority(
             dsn=self.dsn,
@@ -498,19 +519,31 @@ class SmartMoneyIngestionWorker:
         self._last_stale_recovery_at = 0.0
         self._is_executing_cycle = False
         self._shutdown_requested = False
-        scope = os.environ.get("ARX_CONTINUOUS_AUTH_SCOPE", "")
-        self.is_trial_2_issuer = (scope == "RECURRING_2_ISSUER_FORM4_TRIAL")
         env_ingestion_only = os.environ.get("ARX_SMART_MONEY_INGESTION_ONLY", "").strip().lower()
-        if self.is_trial_2_issuer:
+        if self.is_trial_2_issuer or self.is_cohort_pilot or self.is_historical_backfill:
             if env_ingestion_only in ("false", "0", "no"):
                 raise RuntimeError(
-                    "TRIAL_INGESTION_ONLY_NON_OVERRIDABLE: Ingestion-only mode cannot be disabled under two-issuer trial scope."
+                    "TRIAL_INGESTION_ONLY_NON_OVERRIDABLE: Ingestion-only mode cannot be disabled under recurring trial or backfill scope."
                 )
             self.ingestion_only = True
         else:
             self.ingestion_only = (env_ingestion_only in ("true", "1", "yes"))
-        self.governed_issuers = TRIAL_2_GOVERNED_ISSUERS if self.is_trial_2_issuer else DEFAULT_GOVERNED_ISSUERS
-        self.trial_scheduler = TwoIssuerTrialScheduler() if self.is_trial_2_issuer else None
+        if self.is_historical_backfill:
+            raw_tickers = os.environ.get("ARX_BACKFILL_ISSUER_TICKER", "JPM")
+            selected = [t.strip().upper() for t in raw_tickers.split(",") if t.strip()]
+            self.governed_issuers = [
+                item for item in DEFAULT_GOVERNED_ISSUERS if item.get("ticker") in selected
+            ] or [
+                {"ticker": t, "cik": COHORT_CIKS[t], "company_name": t}
+                for t in selected if t in COHORT_CIKS
+            ]
+        else:
+            self.governed_issuers = TRIAL_2_GOVERNED_ISSUERS if self.is_trial_2_issuer else DEFAULT_GOVERNED_ISSUERS
+        self.trial_scheduler = None
+        if self.is_cohort_pilot and get_sec_egress_role() == "OWNER":
+            self.trial_scheduler = CohortPilotScheduler()
+        elif self.is_trial_2_issuer:
+            self.trial_scheduler = TwoIssuerTrialScheduler()
 
     def dispatch_trial_slot(self) -> Optional[str]:
         """Enqueue a due ingestion-only slot after live authorization and fencing.
@@ -518,27 +551,76 @@ class SmartMoneyIngestionWorker:
         Eligibility is rechecked by the pipeline when the request is consumed.
         Dispatch itself makes no SEC requests and consumes no execution budget.
         """
-        if not getattr(self, "is_trial_2_issuer", False):
+        if getattr(self, "trial_scheduler", None) is None:
             return None
         require_continuous_authorization(issuers=self.governed_issuers)
         if os.environ.get("ARX_EMERGENCY_STOP_ACTIVE", "").upper() in ("TRUE", "1", "YES"):
             raise RuntimeError("EMERGENCY_STOP_ACTIVE")
         if not self._has_verified_owner_lock():
             raise RuntimeError("TRIAL_DISPATCH_OWNER_LOCK_UNVERIFIED")
-        if not os.environ.get("ARX_TRIAL_START_DATE") or not os.environ.get("ARX_TRIAL_END_DATE"):
+        if getattr(self, "is_trial_2_issuer", False) and (
+            not os.environ.get("ARX_TRIAL_START_DATE") or not os.environ.get("ARX_TRIAL_END_DATE")
+        ):
             raise RuntimeError("TRIAL_DISPATCH_DATES_REQUIRED")
         now = self.trial_scheduler.get_ny_now()
-        progress = self.repository.get_trial_progress(self.trial_scheduler.trial_id, now.date().isoformat())
-        due, slot_id, reason = self.trial_scheduler.evaluate_execution_eligibility(
-            now=now, progress=progress, issuers=self.governed_issuers,
-        )
-        if not due:
-            logger.debug("Trial dispatch skipped: %s", reason)
-            return None
+        if getattr(self, "is_cohort_pilot", False):
+            pre_readiness = self._evaluate_cohort_readiness(now=now)
+            if not pre_readiness["ready"]:
+                logger.debug("Trial dispatch skipped (readiness): %s", pre_readiness["reason"])
+                return None
+            progress = self.repository.get_trial_progress(self.trial_scheduler.trial_id, now.date().isoformat())
+            readiness = self._evaluate_cohort_readiness(now=now, progress=progress)
+            if not readiness["ready"]:
+                logger.debug("Trial dispatch skipped (readiness): %s", readiness["reason"])
+                return None
+            slot_id = readiness["slot_id"]
+        else:
+            progress = self.repository.get_trial_progress(self.trial_scheduler.trial_id, now.date().isoformat())
+            due, slot_id, reason = self.trial_scheduler.evaluate_execution_eligibility(
+                now=now, progress=progress, issuers=self.governed_issuers,
+            )
+            if not due:
+                logger.debug("Trial dispatch skipped: %s", reason)
+                return None
         subject = self._trial_slot_subject(slot_id)
         request_id = self.repository.enqueue_trial_slot_request(subject)
         logger.info("Trial slot delivery: trial=%s slot=%s request=%s", self.trial_scheduler.trial_id, slot_id, request_id)
         return request_id
+
+    def _evaluate_cohort_readiness(
+        self,
+        now: Optional[datetime] = None,
+        progress: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Evaluate four-part readiness contract strictly without fallbacks."""
+        raw_lead = (
+            os.environ.get("ARX_COHORT_MIN_READINESS_LEAD_SEC")
+            or os.environ.get("ARX_COHORT_PILOT_MIN_READINESS_LEAD_SEC")
+            or "0"
+        ).strip()
+        try:
+            min_lead = float(raw_lead)
+        except ValueError as exc:
+            raise RuntimeError(f"INVALID_READINESS_LEAD_SEC: {raw_lead}") from exc
+        if min_lead < 0 or min_lead != min_lead:
+            raise RuntimeError(f"INVALID_READINESS_LEAD_SEC: {raw_lead}")
+
+        eval_now = now if now is not None else self.trial_scheduler.get_ny_now()
+        receipt = getattr(self, "_cohort_restore_receipt", None)
+        prep_at = getattr(self, "_cohort_restore_verified_at", None)
+        worker_ready_at = getattr(self, "_owner_lock_acquired_at", None)
+        readiness = self.trial_scheduler.evaluate_readiness(
+            now=eval_now,
+            preparation_completed_at=prep_at,
+            restore_verified=receipt is not None,
+            worker_ready_at=worker_ready_at,
+            owner_lock_acquired=self._has_verified_owner_lock(),
+            min_readiness_lead_sec=min_lead,
+            progress=progress,
+            issuers=self.governed_issuers,
+        )
+        self.last_readiness_evaluation = readiness
+        return readiness
 
     def _trial_slot_subject(self, slot_id: str) -> str:
         payload = json.dumps([self.trial_scheduler.trial_id, slot_id], separators=(",", ":"))
@@ -567,18 +649,56 @@ class SmartMoneyIngestionWorker:
         # Require an unexpired, release- and universe-bound grant before any OWNER lock.
         require_continuous_authorization(issuers=getattr(self, "governed_issuers", DEFAULT_GOVERNED_ISSUERS))
 
-        if getattr(self, "is_trial_2_issuer", False):
+        if getattr(self, "is_cohort_pilot", False) and self.trial_scheduler is None:
+            self.trial_scheduler = CohortPilotScheduler()
+        if getattr(self, "trial_scheduler", None) is not None:
             env_ing = os.environ.get("ARX_SMART_MONEY_INGESTION_ONLY", "").strip().lower()
             if env_ing in ("false", "0", "no"):
                 self.state = WorkerHealthState.FATAL
                 raise RuntimeError(
-                    "TRIAL_INGESTION_ONLY_NON_OVERRIDABLE: Ingestion-only mode cannot be disabled under two-issuer trial scope."
+                    "TRIAL_INGESTION_ONLY_NON_OVERRIDABLE: Ingestion-only mode cannot be disabled under recurring trial scope."
                 )
 
         validate_storage_configuration()
         if not self.dsn:
             self.state = WorkerHealthState.FATAL
             raise RuntimeError("DATABASE_URL_REQUIRED: PostgreSQL connection string is required.")
+
+        if getattr(self, "is_cohort_pilot", False) or getattr(self, "is_historical_backfill", False):
+            if not self.owner_dsn:
+                raise RuntimeError("COHORT_PILOT_CANONICAL_OWNER_DB_REQUIRED")
+            if getattr(self, "is_historical_backfill", False):
+                require_continuous_authorization(issuers=self.governed_issuers)
+            verify_cohort_backup_destination(self.freshness_authority.storage_adapter)
+            now_utc = (
+                self.trial_scheduler.get_ny_now().astimezone(timezone.utc)
+                if getattr(self, "trial_scheduler", None) is not None
+                else datetime.now(timezone.utc)
+            )
+            raw_issued = os.environ.get("ARX_CONTINUOUS_AUTH_ISSUED_AT")
+            grant_issued = (
+                self.trial_scheduler.issued_at
+                if getattr(self, "trial_scheduler", None) is not None
+                else (
+                    datetime.fromisoformat(raw_issued.replace("Z", "+00:00")).astimezone(timezone.utc)
+                    if raw_issued
+                    else None
+                )
+            )
+            as_of_utc = resolve_cohort_restore_cutoff_utc(
+                now_utc,
+                grant_issued_at_utc=grant_issued,
+            )
+            receipt = verify_cohort_restore_prerequisite(
+                storage_adapter=self.freshness_authority.storage_adapter,
+                as_of_utc=as_of_utc,
+                max_age_sec=self.containment_policy.max_verified_age_seconds,
+            )
+            self._cohort_restore_receipt = receipt
+            verified_str = str(receipt["verified_at"]).replace("Z", "+00:00")
+            self._cohort_restore_verified_at = datetime.fromisoformat(verified_str).astimezone(timezone.utc)
+            with get_connection(dsn=self.dsn) as conn:
+                verify_cohort_database(conn, evidence=True)
 
         # Containment authorization check in production environment
         if self.containment_policy.enabled:
@@ -637,7 +757,14 @@ class SmartMoneyIngestionWorker:
         Fails closed if another worker holds the lock after retries.
         """
         import psycopg2
-        self._owner_conn = psycopg2.connect(self.dsn)
+        self._owner_conn = psycopg2.connect(getattr(self, "owner_dsn", self.dsn))
+        if getattr(self, "is_cohort_pilot", False):
+            try:
+                verify_cohort_database(self._owner_conn, evidence=False)
+            except Exception:
+                self._owner_conn.close()
+                self._owner_conn = None
+                raise
         with self._owner_conn.cursor() as cur:
             cur.execute("SET TIME ZONE 'GMT';")
             cur.execute("SET application_name = %s;", (f"sm_worker_{self.worker_id}",))
@@ -646,6 +773,18 @@ class SmartMoneyIngestionWorker:
             acquired = acquire_sec_owner_lock(self._owner_conn)
             if acquired:
                 self._owner_lock_acquired = True
+                raw_ready = os.environ.get("ARX_WORKER_READY_AT_UTC", "").strip()
+                if raw_ready:
+                    ready_dt = datetime.fromisoformat(raw_ready.replace("Z", "+00:00"))
+                    self._owner_lock_acquired_at = (
+                        ready_dt.replace(tzinfo=timezone.utc)
+                        if ready_dt.tzinfo is None
+                        else ready_dt.astimezone(timezone.utc)
+                    )
+                elif getattr(self, "trial_scheduler", None) is not None:
+                    self._owner_lock_acquired_at = self.trial_scheduler.get_ny_now().astimezone(timezone.utc)
+                else:
+                    self._owner_lock_acquired_at = datetime.now(timezone.utc)
                 self.state = WorkerHealthState.OWNER_LOCK_ACQUIRED
                 logger.info(f"Worker {self.worker_id} acquired exclusive SEC_EGRESS_OWNER advisory lock.")
                 return True
@@ -719,6 +858,16 @@ class SmartMoneyIngestionWorker:
         except (ValueError, AttributeError):
             pass
 
+    def _recover_stale_run_requests(self) -> int:
+        if getattr(self, "is_cohort_pilot", False):
+            scheduler = self.trial_scheduler
+            subjects = [
+                self._trial_slot_subject(f"{scheduler.start_date}:SLOT_{idx}:{hour:02d}{minute:02d}")
+                for idx, (hour, minute) in enumerate(scheduler.slots, start=1)
+            ]
+            return self.repository.recover_stale_run_requests(trial_slot_subjects=subjects)
+        return self.repository.recover_stale_run_requests()
+
     def process_run_requests(self) -> int:
         """
         Checks for pending operator run requests, claims them with atomic lease,
@@ -730,7 +879,7 @@ class SmartMoneyIngestionWorker:
         now = time.time()
         if now - self._last_stale_recovery_at >= self.stale_recovery_interval_sec:
             try:
-                recovered = self.repository.recover_stale_run_requests()
+                recovered = self._recover_stale_run_requests()
                 self._last_stale_recovery_at = now
                 if recovered > 0:
                     logger.info(f"Self-healed {recovered} stale run request(s).")
@@ -741,8 +890,25 @@ class SmartMoneyIngestionWorker:
         if not self.containment_gate.check_ingestion_eligibility():
             return 0
 
+        claim_scope = {}
+        if getattr(self, "is_cohort_pilot", False):
+            scheduler = self.trial_scheduler
+            now_ny = scheduler.get_ny_now()
+            pre_readiness = self._evaluate_cohort_readiness(now=now_ny)
+            if not pre_readiness["ready"]:
+                logger.debug("Cohort claim skipped (readiness): %s", pre_readiness["reason"])
+                return 0
+            progress = self.repository.get_trial_progress(scheduler.trial_id, now_ny.date().isoformat())
+            readiness = self._evaluate_cohort_readiness(now=now_ny, progress=progress)
+            if not readiness["ready"]:
+                logger.debug("Cohort claim skipped (readiness): %s", readiness["reason"])
+                return 0
+            slot = readiness["slot_id"]
+            if slot is None:
+                return 0
+            claim_scope = {"trial_slot_subject": self._trial_slot_subject(slot)}
         claimed = self.repository.claim_next_run_request(
-            self.worker_id, lease_duration_sec=self.lease_duration_sec
+            self.worker_id, lease_duration_sec=self.lease_duration_sec, **claim_scope
         )
         if not claimed:
             return 0
@@ -753,7 +919,7 @@ class SmartMoneyIngestionWorker:
             # A delayed job must not silently execute under a later slot's quota.
             scheduler = getattr(self, "trial_scheduler", None)
             slot_id = scheduler.get_slot_for_time(scheduler.get_ny_now())[1] if scheduler else None
-            if (not getattr(self, "is_trial_2_issuer", False) or not slot_id
+            if (not slot_id
                     or claimed.get("requested_by_subject_hash") != self._trial_slot_subject(slot_id)):
                 self.repository.complete_run_request(
                     req_id, lease_token=lease_token, status="SKIPPED_NOT_ELIGIBLE",
@@ -835,6 +1001,38 @@ class SmartMoneyIngestionWorker:
                     self.backup_scheduler.stop()
                 sys.exit(0)
 
+    def run_historical_backfill(
+        self,
+        *,
+        ticker: Optional[str] = None,
+        manifest_path: Optional[Any] = None,
+        rate_limiter: Optional[Any] = None,
+        max_retries_per_accession: int = 1,
+        fallback_urls: Optional[Dict[str, Any]] = None,
+        allow_test_mode: bool = False,
+    ) -> Dict[str, Any]:
+        """Execute dedicated one-time HISTORICAL_BACKFILL path under verified owner lock."""
+        from analyst_dashboard.smart_money.historical_backfill import execute_historical_backfill
+
+        resolved_ticker = ticker or os.environ.get("ARX_BACKFILL_ISSUER_TICKER") or "JPM"
+        result = execute_historical_backfill(
+            ticker=resolved_ticker,
+            dsn=self.dsn,
+            owner_conn=self._owner_conn,
+            storage_adapter=self.freshness_authority.storage_adapter,
+            containment_gate=self.containment_gate,
+            repository=self.repository,
+            manifest_path=manifest_path,
+            rate_limiter=rate_limiter,
+            max_retries_per_accession=max_retries_per_accession,
+            fallback_urls=fallback_urls,
+            max_age_sec=self.containment_policy.max_verified_age_seconds,
+            allow_test_mode=allow_test_mode,
+            cancellation_token=lambda: getattr(self, "_shutdown_requested", False),
+        )
+        self.last_backfill_result = result
+        return result
+
     def run_cycle(self) -> None:
         """Executes a single operational work cycle."""
         # 0. Emergency stop killswitch check
@@ -858,6 +1056,10 @@ class SmartMoneyIngestionWorker:
 
         if self.state in (WorkerHealthState.OWNER_LOCK_ACQUIRED, WorkerHealthState.BLOCKED_DATA_INTEGRITY):
             self.state = WorkerHealthState.HEALTHY
+
+        if getattr(self, "is_historical_backfill", False):
+            self.run_historical_backfill()
+            return
 
         # Process any pending run requests
         self.dispatch_trial_slot()
@@ -913,7 +1115,7 @@ class SmartMoneyIngestionWorker:
 
         # Startup recovery of abandoned/stale requests
         try:
-            startup_recovered = self.repository.recover_stale_run_requests()
+            startup_recovered = self._recover_stale_run_requests()
             if startup_recovered > 0:
                 logger.info(f"Startup recovery: self-healed {startup_recovered} abandoned run request(s).")
         except Exception as e:
@@ -923,7 +1125,9 @@ class SmartMoneyIngestionWorker:
 
         # Initialize automated scheduled backup thread if enabled
         self.backup_scheduler = None
-        if os.environ.get("ARX_BACKUP_ENABLED", "").strip().lower() in ("true", "1", "yes"):
+        if not getattr(self, "is_cohort_pilot", False) and not getattr(self, "is_historical_backfill", False) and (
+            os.environ.get("ARX_BACKUP_ENABLED", "").strip().lower() in ("true", "1", "yes")
+        ):
             interval_sec = int(os.environ.get("ARX_BACKUP_INTERVAL_SEC", "21600"))
             self.backup_scheduler = SmartMoneyBackupSchedulerThread(
                 interval_sec=interval_sec,
@@ -933,6 +1137,7 @@ class SmartMoneyIngestionWorker:
 
         def _sig_handler(signum, frame):
             logger.info(f"Received signal {signum}. Terminating worker gracefully...")
+            self._shutdown_requested = True
             self._running = False
 
         signal.signal(signal.SIGINT, _sig_handler)
@@ -941,7 +1146,7 @@ class SmartMoneyIngestionWorker:
         logger.info(f"Worker {self.worker_id} is running with status {self.state.value}.")
 
         try:
-            if single_cycle:
+            if single_cycle or getattr(self, "is_historical_backfill", False):
                 self.run_cycle()
             else:
                 while self._running:
@@ -1044,6 +1249,7 @@ def main():
     parser.add_argument("--pilot-expires-at", type=str, default=None, help="Authorization expiry ISO timestamp")
     parser.add_argument("--pilot-release-sha", type=str, default=None, help="Authorization production release SHA binding")
     parser.add_argument("--two-issuer-trial", action="store_true", help="Execute bounded 2-issuer recurring SEC trial")
+    parser.add_argument("--historical-backfill", action="store_true", help="Execute bounded one-time JPM HISTORICAL_BACKFILL")
     parser.add_argument("--single-cycle", action="store_true", help="Execute a single worker cycle and terminate")
     parser.add_argument("--telemetry-probe", action="store_true", help="Emit safe nonfatal diagnostic telemetry probe and exit")
     parser.add_argument("--probe-uuid", type=str, default=None, help="Explicit UUID for telemetry probe")
@@ -1079,6 +1285,10 @@ def main():
     if args.two_issuer_trial:
         os.environ["ARX_CONTINUOUS_AUTH_SCOPE"] = "RECURRING_2_ISSUER_FORM4_TRIAL"
         os.environ["ARX_SMART_MONEY_INGESTION_ONLY"] = "true"
+    elif args.historical_backfill:
+        os.environ["ARX_CONTINUOUS_AUTH_SCOPE"] = SCOPE_HISTORICAL_BACKFILL
+        os.environ["ARX_SMART_MONEY_INGESTION_ONLY"] = "true"
+        args.single_cycle = True
 
     worker = SmartMoneyIngestionWorker()
     try:

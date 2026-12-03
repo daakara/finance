@@ -19,10 +19,12 @@ import os
 import re
 import hmac
 import logging
-from typing import Set, Tuple, List, Pattern
+from typing import Set, Tuple, List, Pattern, Sequence, Optional
+from enum import Enum
 from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
+from starlette.routing import BaseRoute, Route, Mount, Match
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +35,7 @@ DEV_DOCS_PATHS: Set[str] = {"/docs", "/openapi.json", "/redoc"}
 PUBLIC_RESEARCH_SPECS: List[Tuple[str, str]] = [
     ("GET", "/health"),
     ("GET", "/api/v1/market/instruments/{symbol}"),
+    ("GET", "/api/v1/market/assets/search"),
     ("GET", "/api/v1/security-master/instruments/{symbol}"),
     ("GET", "/api/v1/security-master/status"),
     ("POST", "/api/v1/security-master/instruments/batch"),
@@ -176,16 +179,81 @@ def _secure_compare(a: str, b: str) -> bool:
     return hmac.compare_digest(a.encode("utf-8"), b.encode("utf-8"))
 
 
+class RouteMatchStatus(Enum):
+    EXACT = "exact"               # Path and method match a registered route
+    METHOD_MISMATCH = "mismatch" # Path matches a registered route, but HTTP method does not
+    NO_MATCH = "none"             # Path does not match any registered route
+
+
+def inspect_route_match(routes: Sequence[BaseRoute], method: str, raw_path: str) -> RouteMatchStatus:
+    """Inspect framework routes to determine match status for incoming method and path.
+
+    Framework-aware route matching covering:
+    - Dynamic path parameter patterns (e.g. {symbol}) via Route.path_regex
+    - Nested mounted applications and routers via recursive Mount inspection
+    - Optional trailing slashes (e.g. /path vs /path/)
+    - Method mismatches (path exists on route table, but method is not accepted)
+    """
+    m_upper = method.upper()
+    path = raw_path
+    alt_path = path.rstrip("/") if path.endswith("/") and path != "/" else (path + "/" if path != "/" else None)
+
+    found_method_mismatch = False
+
+    def _check(route_list: Sequence[BaseRoute], check_path: str) -> RouteMatchStatus:
+        nonlocal found_method_mismatch
+        scope = {"type": "http", "method": m_upper, "path": check_path}
+        for r in route_list:
+            if isinstance(r, Mount):
+                match, _ = r.matches(scope)
+                if match != Match.NONE:
+                    if hasattr(r.app, "routes"):
+                        sub_path = check_path[len(r.path):]
+                        if not sub_path.startswith("/"):
+                            sub_path = "/" + sub_path
+                        res = _check(r.app.routes, sub_path)
+                        if res == RouteMatchStatus.EXACT:
+                            return RouteMatchStatus.EXACT
+                        elif res == RouteMatchStatus.METHOD_MISMATCH:
+                            found_method_mismatch = True
+                    else:
+                        # Non-route mount (e.g. static files) matches any method
+                        return RouteMatchStatus.EXACT
+            else:
+                match, _ = r.matches(scope)
+                if match == Match.FULL:
+                    return RouteMatchStatus.EXACT
+                elif match == Match.PARTIAL:
+                    found_method_mismatch = True
+        return RouteMatchStatus.NO_MATCH
+
+    res = _check(routes, path)
+    if res == RouteMatchStatus.EXACT:
+        return RouteMatchStatus.EXACT
+
+    if alt_path:
+        res_alt = _check(routes, alt_path)
+        if res_alt == RouteMatchStatus.EXACT:
+            return RouteMatchStatus.EXACT
+
+    if found_method_mismatch:
+        return RouteMatchStatus.METHOD_MISMATCH
+
+    return RouteMatchStatus.NO_MATCH
+
+
 class ApiKeyAuthMiddleware(BaseHTTPMiddleware):
     """
     Enforces authorization scope boundaries across API endpoints.
     - Public research endpoints are permitted unauthenticated.
     - Delegated auth endpoints proceed to router-level credential validation.
-    - Unknown or unclassified endpoints fail closed in production.
+    - Genuinely unknown routes return HTTP 404 without critical misconfiguration alerts.
+    - Registered protected routes fail closed in production (500 if unset; 401 if missing; 403 if invalid).
     """
 
     async def dispatch(self, request: Request, call_next):
-        path = request.url.path.rstrip("/") or "/"
+        raw_path = request.url.path
+        path = raw_path.rstrip("/") or "/"
 
         # Always pass through CORS preflight (OPTIONS)
         if request.method == "OPTIONS":
@@ -197,11 +265,11 @@ class ApiKeyAuthMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         # 1. Public Research: Intentionally open read-only endpoints
-        if is_public_research_operation(request.method, path):
+        if is_public_research_operation(request.method, raw_path) or is_public_research_operation(request.method, path):
             return await call_next(request)
 
         # 2. Delegated Auth: Router-level dedicated administrative, internal, or tenant auth
-        if is_delegated_auth_operation(request.method, path):
+        if is_delegated_auth_operation(request.method, raw_path) or is_delegated_auth_operation(request.method, path):
             # If an external caller supplies X-API-Key and ARX_API_KEY is configured,
             # validate that the key is not corrupted/invalid.
             configured_key = get_configured_api_key()
@@ -219,20 +287,35 @@ class ApiKeyAuthMiddleware(BaseHTTPMiddleware):
                 )
             return await call_next(request)
 
-        # 3. Unknown / Sensitive Route: FAIL CLOSED
+        # 3. Framework-Aware Route Matching:
+        # Genuinely unknown paths return HTTP 404 cleanly without raising critical misconfiguration alerts.
+        app = getattr(request, "app", None)
+        routes = getattr(app, "routes", None) if app is not None else None
+
+        if routes is not None:
+            match_status = inspect_route_match(routes, request.method, raw_path)
+            if match_status == RouteMatchStatus.NO_MATCH:
+                logger.debug("Unknown route requested: %s %s", request.method, raw_path)
+                return JSONResponse(
+                    status_code=404,
+                    content={"error": "Not Found", "message": "Resource not found."},
+                    headers={"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY"},
+                )
+
+        # 4. Registered Protected Route (or method mismatch on registered route): FAIL CLOSED
         configured_key = get_configured_api_key()
 
         if not configured_key:
             if prod_mode:
                 logger.critical(
                     "SECURITY FAIL-CLOSED: ARX_API_KEY is not configured in production environment. "
-                    "Rejecting request to unknown or sensitive route %s.", path
+                    "Rejecting request to protected route %s.", path
                 )
                 return JSONResponse(
                     status_code=500,
                     content={
                         "error": "Internal Server Misconfiguration",
-                        "message": "Authentication is mandatory in production, but ARX_API_KEY is not configured.",
+                        "message": "Authentication service is currently unavailable.",
                     },
                     headers={"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY"},
                 )

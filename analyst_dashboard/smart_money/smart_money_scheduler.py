@@ -18,6 +18,14 @@ from datetime import datetime, date, timedelta, timezone
 from dataclasses import dataclass, asdict
 from typing import Dict, Any, Optional, List, Tuple
 
+from analyst_dashboard.smart_money.continuous_authorization import (
+    COHORT_PILOT_ID,
+    COHORT_PILOT_REQUESTS_PER_SLOT,
+    COHORT_PILOT_SLOTS,
+    COHORT_PILOT_WINDOW_MINUTES,
+    cohort_pilot_grant_window,
+    validate_cohort_issuers,
+)
 from analyst_dashboard.smart_money.freshness_authority import (
     is_sec_dissemination_date,
     NY_TZ,
@@ -391,3 +399,152 @@ class TwoIssuerTrialScheduler:
         return True, slot_id, window_reason
 
 
+class CohortPilotScheduler(TwoIssuerTrialScheduler):
+    """Reuse durable slot eligibility with the separate one-day cohort profile."""
+
+    requests_per_slot = COHORT_PILOT_REQUESTS_PER_SLOT
+
+    def __init__(self):
+        self.issued_at, self.expires_at = cohort_pilot_grant_window(os.environ)
+        pilot_date = self.get_ny_now(self.issued_at).date()
+        slots = COHORT_PILOT_SLOTS
+        super().__init__(
+            trial_id=COHORT_PILOT_ID,
+            start_date=pilot_date,
+            end_date=pilot_date,
+            slots=slots,
+            window_minutes=COHORT_PILOT_WINDOW_MINUTES,
+            max_cycles_per_day=len(slots),
+            max_cycles_per_trial=len(slots),
+            max_requests_per_day=len(slots) * self.requests_per_slot,
+            max_requests_per_trial=len(slots) * self.requests_per_slot,
+        )
+
+    def validate_issuers(self, issuers):
+        validate_cohort_issuers(issuers)
+
+    def evaluate_execution_eligibility(self, now=None, progress=None, issuers=None, force=False):
+        now = self.get_ny_now(now)
+        if force or not self.issued_at <= now < self.expires_at:
+            return False, None, "COHORT_PILOT_OUTSIDE_GRANT"
+        if progress is not None and (
+            progress["requests_today"] + self.requests_per_slot > self.max_requests_per_day
+            or progress["requests_trial"] + self.requests_per_slot > self.max_requests_per_trial
+        ):
+            return False, None, "COHORT_PILOT_RESERVATION_BUDGET_EXHAUSTED"
+        return super().evaluate_execution_eligibility(now=now, progress=progress, issuers=issuers)
+
+    def slot_window_utc(self, slot_id: str) -> Tuple[datetime, datetime]:
+        """Return exact fixed UTC (slot_start, slot_end) for slot_id without late-start fallback."""
+        date_str, _, hhmm = slot_id.split(":", 2)
+        d = date.fromisoformat(date_str)
+        sh, sm = int(hhmm[:2]), int(hhmm[2:])
+        start_ny = datetime(d.year, d.month, d.day, sh, sm, tzinfo=NY_TZ)
+        end_ny = start_ny + timedelta(minutes=self.window_minutes)
+        return start_ny.astimezone(timezone.utc), end_ny.astimezone(timezone.utc)
+
+    def evaluate_readiness(
+        self,
+        *,
+        now: Optional[datetime] = None,
+        preparation_completed_at: Optional[datetime] = None,
+        restore_verified: bool = False,
+        worker_ready_at: Optional[datetime] = None,
+        owner_lock_acquired: bool = False,
+        min_readiness_lead_sec: float = 0.0,
+        target_slot_start_utc: Optional[datetime] = None,
+        progress: Optional[Dict[str, Any]] = None,
+        issuers: Optional[List[Dict[str, Any]]] = None,
+    ) -> Dict[str, Any]:
+        """Evaluate preparation, worker readiness, authorization, and slot eligibility separately.
+
+        Does NOT insert artificial delays and does NOT shift slot boundaries on late arming.
+        """
+        eval_now = self.get_ny_now(now).astimezone(timezone.utc)
+        prep_ok = preparation_completed_at is not None and bool(restore_verified)
+        if not prep_ok:
+            return {
+                "ready": False,
+                "reason": "PREPARATION_INCOMPLETE",
+                "preparation_ok": False,
+                "worker_ready_ok": False,
+                "authorization_ok": False,
+                "slot_eligible": False,
+            }
+
+        auth_ok = self.issued_at <= eval_now < self.expires_at
+        slot_ok, slot_id, slot_reason = self.evaluate_execution_eligibility(
+            now=eval_now, progress=progress, issuers=issuers,
+        )
+
+        # Worker readiness requires an armed, lock-holding worker and, when configured,
+        # explicit pre-slot lead time measured strictly from worker_ready_at (never prep time).
+        worker_ok = worker_ready_at is not None and bool(owner_lock_acquired)
+        lead_sec: Optional[float] = None
+        effective_slot_start = target_slot_start_utc
+        if effective_slot_start is None and slot_id is not None:
+            effective_slot_start, _ = self.slot_window_utc(slot_id)
+        if worker_ok and min_readiness_lead_sec > 0:
+            if effective_slot_start is None:
+                worker_ok = False
+            else:
+                ready_utc = (
+                    worker_ready_at.replace(tzinfo=timezone.utc)
+                    if worker_ready_at.tzinfo is None
+                    else worker_ready_at.astimezone(timezone.utc)
+                )
+                lead_sec = (effective_slot_start - ready_utc).total_seconds()
+                if lead_sec < min_readiness_lead_sec:
+                    worker_ok = False
+
+        if not worker_ok:
+            reason = (
+                "READINESS_LEAD_TIME_NOT_MET"
+                if (worker_ready_at is not None and owner_lock_acquired and min_readiness_lead_sec > 0)
+                else "WORKER_NOT_READY"
+            )
+            return {
+                "ready": False,
+                "reason": reason,
+                "preparation_ok": True,
+                "worker_ready_ok": False,
+                "authorization_ok": auth_ok,
+                "slot_eligible": slot_ok,
+                "slot_id": slot_id,
+                "readiness_lead_sec": lead_sec,
+            }
+
+        if not auth_ok:
+            return {
+                "ready": False,
+                "reason": "COHORT_PILOT_OUTSIDE_GRANT",
+                "preparation_ok": True,
+                "worker_ready_ok": True,
+                "authorization_ok": False,
+                "slot_eligible": slot_ok,
+                "slot_id": slot_id,
+                "readiness_lead_sec": lead_sec,
+            }
+
+        if not slot_ok:
+            return {
+                "ready": False,
+                "reason": slot_reason,
+                "preparation_ok": True,
+                "worker_ready_ok": True,
+                "authorization_ok": True,
+                "slot_eligible": False,
+                "slot_id": slot_id,
+                "readiness_lead_sec": lead_sec,
+            }
+
+        return {
+            "ready": True,
+            "reason": slot_reason,
+            "preparation_ok": True,
+            "worker_ready_ok": True,
+            "authorization_ok": True,
+            "slot_eligible": True,
+            "slot_id": slot_id,
+            "readiness_lead_sec": lead_sec,
+        }
