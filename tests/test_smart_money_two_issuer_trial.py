@@ -1948,9 +1948,11 @@ def test_canonical_only_partial_preview_snapshot_pg16(disposable_db, monkeypatch
                 """
                 INSERT INTO sm_reconciliation_receipts (
                     receipt_id, interval_start, interval_end, certified_watermark,
-                    receipt_version, coverage_status, failure_reasons, reconciliation_hash
+                    receipt_version, expected_count, accounted_count, missing_count,
+                    material_gap_count, coverage_status, failure_reasons,
+                    reconciliation_hash, release_sha
                 )
-                VALUES (gen_random_uuid(), %s, %s, %s, 1, 'COMPLETE', '{}'::jsonb, %s)
+                VALUES (gen_random_uuid(), %s, %s, %s, 1, 10, 10, 0, 0, 'COMPLETE', '{}'::jsonb, %s, 'base')
                 """,
                 (cert_wm, cert_wm, cert_wm, _sha256("wm")),
             )
