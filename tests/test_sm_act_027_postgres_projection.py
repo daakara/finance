@@ -81,6 +81,8 @@ def pg_fixture(monkeypatch):
         conn_mod.get_connection = lambda: IsolatedConnection()
         monkeypatch.setitem(sys.modules, config_mod.__name__, config_mod)
         monkeypatch.setitem(sys.modules, conn_mod.__name__, conn_mod)
+        monkeypatch.setenv("ARX_SMART_MONEY_POSTGRES_READ_ENABLED", "true")
+        monkeypatch.setenv("ARX_CONTINUOUS_INGESTION_AUTHORIZED", "true")
         yield conn
     finally:
         conn.rollback()
