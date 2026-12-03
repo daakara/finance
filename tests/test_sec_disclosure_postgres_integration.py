@@ -18,6 +18,9 @@ import json
 import math
 import uuid
 import datetime
+from contextlib import closing
+import hashlib
+from urllib.parse import urlsplit, urlunsplit
 import tempfile
 import pytest
 
@@ -25,6 +28,15 @@ psycopg2 = pytest.importorskip("psycopg2")
 from psycopg2.extras import RealDictCursor
 pgserver = pytest.importorskip("pgserver")
 
+from analyst_dashboard.smart_money.cohort_canonical_transfer import (
+    CanonicalTransferConflictError,
+    CanonicalTransferDriftError,
+    PINNED_EXPECTED_LEDGER_COUNT,
+    PINNED_EXPECTED_RAW_COUNT,
+    PINNED_EXPECTED_TX_COUNT,
+    PINNED_VERIFIED_SET_DIGEST,
+    promote_verified_cohort_filings,
+)
 from analyst_dashboard.smart_money.storage.postgres_schema import initialize_postgres_schema
 from analyst_dashboard.smart_money.storage.postgres_repository import (
     PostgresSmartMoneyRepository,
@@ -1640,3 +1652,354 @@ def test_valid_receipt_contracts_and_partial_semantics(clean_postgres_db):
 
     conn.close()
 
+
+COHORT_COUNTS = {
+    ("AAPL", "0000320193"): 21,
+    ("AMZN", "0001018724"): 16,
+    ("BRK-B", "0001067983"): 6,
+    ("GOOGL", "0001652044"): 29,
+    ("JPM", "0000019617"): 4,
+    ("META", "0001326801"): 31,
+    ("MSFT", "0000789019"): 41,
+    ("V", "0001403161"): 16,
+}
+
+UNRESOLVED_BRKB_ACCESSIONS = (
+    "0001193125-26-397059",
+    "0001193125-26-403089",
+    "0001193125-26-409451",
+    "0001193125-26-414744",
+)
+
+RECOVERED_JPM_ACCESSIONS = (
+    "0001225208-26-007727",
+    "0001225208-26-008050",
+    "0001225208-26-008051",
+    "0001225208-26-008974",
+)
+
+
+def _sha256(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _make_xml(cik: str, ticker: str, acc: str) -> str:
+    return (
+        f"<ownershipDocument><issuer><issuerCik>{cik}</issuerCik>"
+        f"<issuerTradingSymbol>{ticker}</issuerTradingSymbol></issuer>"
+        f"<accession>{acc}</accession></ownershipDocument>"
+    )
+
+
+@pytest.fixture()
+def pg16_pair(postgres_test_server):
+    """Use the suite's disposable server for two separate transfer databases."""
+    suffix = uuid.uuid4().hex[:8]
+    coh_db, can_db = f"sim_coh_{suffix}", f"sim_can_{suffix}"
+    databases = (coh_db, can_db)
+    parsed = urlsplit(postgres_test_server)
+    created = []
+    with closing(psycopg2.connect(postgres_test_server)) as admin:
+        admin.autocommit = True
+        try:
+            with admin.cursor() as cur:
+                cur.execute("SHOW server_version_num")
+                assert 160000 <= int(cur.fetchone()[0]) < 170000
+                for name in databases:
+                    cur.execute(f"CREATE DATABASE {name}")
+                    created.append(name)
+            dsns = tuple(
+                urlunsplit(parsed._replace(path=f"/{name}")) for name in databases
+            )
+            for dsn in dsns:
+                with closing(psycopg2.connect(dsn)) as conn, conn:
+                    initialize_postgres_schema(conn)
+            yield dsns
+        finally:
+            with admin.cursor() as cur:
+                for name in created:
+                    cur.execute(f"DROP DATABASE {name} WITH (FORCE)")
+
+
+def _seed_canonical(can_dsn: str, total_rows: int = 55) -> None:
+    with psycopg2.connect(can_dsn) as conn:
+        with conn.cursor() as cur:
+            for idx in range(total_rows):
+                acc = f"0009990000-26-{idx + 1:06d}"
+                cik = "0001045810" if idx < 17 else "0001318605"
+                ticker = "NVDA" if idx < 17 else "TSLA"
+                xml = _make_xml(cik, ticker, acc)
+                ch = _sha256(xml)
+                ts = datetime.datetime(2026, 10, 15, 22, 0, idx % 60, tzinfo=datetime.timezone.utc)
+                cur.execute(
+                    """
+                    INSERT INTO form4_raw_filings (
+                        accession_number, cik, ticker, company_name, filing_date,
+                        accepted_datetime, xml_content, content_hash, source_url
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    """,
+                    (acc, cik, ticker, ticker, datetime.date(2026, 10, 15), ts, xml, ch, f"https://www.sec.gov/Archives/{acc}.xml"),
+                )
+                cur.execute(
+                    """
+                    INSERT INTO form4_parsed_transactions (
+                        transaction_id, accession_number, transaction_date, transaction_code,
+                        shares, price_per_share, total_value_usd, reporting_owner_name,
+                        reporting_owner_role, ownership_type
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    """,
+                    (f"tx-can-{idx}", acc, datetime.date(2026, 10, 14), "S", 100, 10, 1000, "Insider", "Officer", "D"),
+                )
+                if idx >= 9:
+                    cur.execute(
+                        """
+                        INSERT INTO sm_source_availability_ledger (
+                            accession_number, public_availability_at, source, source_reference
+                        )
+                        VALUES (%s, %s, %s, %s)
+                        """,
+                        (acc, ts, "SEC_EDGAR_PILOT_PROD", f"https://www.sec.gov/Archives/{acc}.xml"),
+                    )
+
+
+def _seed_cohort(coh_dsn: str) -> str:
+    """Seed 164 verified cohort filings, 617 parsed txns, 164 ledger rows, and 8 open gaps."""
+    pairs = []
+    tx_counter = 0
+    with psycopg2.connect(coh_dsn) as conn:
+        with conn.cursor() as cur:
+            for (ticker, cik), count in sorted(COHORT_COUNTS.items()):
+                for i in range(count):
+                    acc = RECOVERED_JPM_ACCESSIONS[i] if ticker == "JPM" else f"{cik}-26-{900000 + i:06d}"
+                    xml = _make_xml(cik, ticker, acc)
+                    ch = _sha256(xml)
+                    pairs.append([acc, ch])
+                    ts = datetime.datetime(2026, 11, 17, 21, 0, i % 60, tzinfo=datetime.timezone.utc)
+                    cur.execute(
+                        """
+                        INSERT INTO form4_raw_filings (
+                            accession_number, cik, ticker, company_name, filing_date,
+                            accepted_datetime, xml_content, content_hash, source_url
+                        )
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        """,
+                        (acc, cik, ticker, ticker, datetime.date(2026, 11, 17), ts, xml, ch, f"https://www.sec.gov/Archives/{acc}.xml"),
+                    )
+                    # Distribute 617 transactions across 164 filings (first 125 get 4 txns = 500, remaining 39 get 3 txns = 117).
+                    n_tx = 4 if len(pairs) <= 125 else 3
+                    for j in range(n_tx):
+                        tx_counter += 1
+                        cur.execute(
+                            """
+                            INSERT INTO form4_parsed_transactions (
+                                transaction_id, accession_number, transaction_date, transaction_code,
+                                shares, price_per_share, total_value_usd, reporting_owner_name,
+                                reporting_owner_role, ownership_type, is_derivative, signal_type,
+                                acquired_disposed, is_positive_buying_conviction, is_open_market_purchase_evidence
+                            )
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                            """,
+                            (
+                                f"{acc}:NON_DERIVATIVE:{j}",
+                                acc,
+                                datetime.date(2026, 11, 16),
+                                "P",
+                                50,
+                                20,
+                                1000,
+                                "Insider",
+                                "Director",
+                                "D",
+                                False,
+                                "OPEN_MARKET_PURCHASE",
+                                "A",
+                                True,
+                                True,
+                            ),
+                        )
+                    cur.execute(
+                        """
+                        INSERT INTO sm_source_availability_ledger (
+                            accession_number, public_availability_at, source, source_reference
+                        )
+                        VALUES (%s, %s, %s, %s)
+                        """,
+                        (acc, ts, "SEC_EDGAR_HISTORICAL_BACKFILL", f"https://www.sec.gov/Archives/{acc}.xml"),
+                    )
+
+            for acc in RECOVERED_JPM_ACCESSIONS:
+                cur.execute(
+                    """
+                    INSERT INTO sm_source_gaps (gap_id, accession_number, issuer_cik, gap_type, description, status)
+                    VALUES (%s, %s, %s, %s, %s, %s)
+                    """,
+                    (str(uuid.uuid4()), acc, "0000019617", "HISTORICAL_BACKFILL_FETCH_FAILED", "HTTP_403 recovered", "OPEN"),
+                )
+            for acc in UNRESOLVED_BRKB_ACCESSIONS:
+                cur.execute(
+                    """
+                    INSERT INTO sm_source_gaps (gap_id, accession_number, issuer_cik, gap_type, description, status)
+                    VALUES (%s, %s, %s, %s, %s, %s)
+                    """,
+                    (str(uuid.uuid4()), acc, "0001067983", "HISTORICAL_BACKFILL_PARSE_FAILED", "SEC_FORM4_ISSUER_MISMATCH", "OPEN"),
+                )
+
+    assert len(pairs) == PINNED_EXPECTED_RAW_COUNT
+    assert tx_counter == PINNED_EXPECTED_TX_COUNT
+    pairs.sort(key=lambda item: item[0])
+    return _sha256(json.dumps(pairs, separators=(",", ":")))
+
+
+@pytest.mark.tier2c
+def test_pinned_constants_and_drift_rejection_zero_writes_pg16(pg16_pair):
+    coh_dsn, can_dsn = pg16_pair
+    _seed_canonical(can_dsn, total_rows=55)
+    fixture_digest = _seed_cohort(coh_dsn)
+
+    assert PINNED_VERIFIED_SET_DIGEST == "413931800f71d54128d50ed792dd2b80efe63609907a42425e91cdb6ca47c05f"
+    assert PINNED_EXPECTED_RAW_COUNT == 164
+    assert PINNED_EXPECTED_TX_COUNT == 617
+    assert PINNED_EXPECTED_LEDGER_COUNT == 164
+
+    # Default pinned production digest rejects synthetic fixture digest with zero writes.
+    with pytest.raises(CanonicalTransferDriftError, match="SET_DIGEST_DRIFT"):
+        promote_verified_cohort_filings(coh_dsn, can_dsn, exclude_accessions=UNRESOLVED_BRKB_ACCESSIONS)
+
+    # Count drift rejects with zero writes.
+    with pytest.raises(CanonicalTransferDriftError, match="TX_COUNT_DRIFT"):
+        promote_verified_cohort_filings(
+            coh_dsn,
+            can_dsn,
+            exclude_accessions=UNRESOLVED_BRKB_ACCESSIONS,
+            expected_set_digest=fixture_digest,
+            expected_tx_count=618,
+        )
+
+    with psycopg2.connect(can_dsn) as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM form4_raw_filings")
+            assert cur.fetchone()[0] == 55
+
+
+@pytest.mark.tier2c
+def test_verified_transfer_and_idempotency_pg16(pg16_pair):
+    coh_dsn, can_dsn = pg16_pair
+    _seed_canonical(can_dsn, total_rows=55)
+    fixture_digest = _seed_cohort(coh_dsn)
+
+    res1 = promote_verified_cohort_filings(
+        coh_dsn,
+        can_dsn,
+        exclude_accessions=UNRESOLVED_BRKB_ACCESSIONS,
+        expected_set_digest=fixture_digest,
+    )
+    assert res1["verified_cohort_count"] == 164
+    assert res1["excluded_unresolved_count"] == 4
+    assert res1["inserted_raw"] == 164
+    assert res1["inserted_tx"] == 617
+    assert res1["inserted_led"] == 164
+    assert res1["audit_events_inserted"] == 1
+
+    with psycopg2.connect(can_dsn) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT count(*),
+                       count(*) FILTER (WHERE content_hash = encode(sha256(xml_content::bytea), 'hex')),
+                       (SELECT count(*) FROM form4_parsed_transactions),
+                       (SELECT count(*) FROM sm_source_availability_ledger),
+                       (SELECT count(*) FROM sm_audit_events WHERE event_type = 'COHORT_CANONICAL_TRANSFER')
+                FROM form4_raw_filings
+                """
+            )
+            snap1 = cur.fetchone()
+    assert snap1 == (219, 219, 672, 210, 1)
+
+    res2 = promote_verified_cohort_filings(
+        coh_dsn,
+        can_dsn,
+        exclude_accessions=UNRESOLVED_BRKB_ACCESSIONS,
+        expected_set_digest=fixture_digest,
+    )
+    assert res2["inserted_raw"] == 0
+    assert res2["inserted_tx"] == 0
+    assert res2["inserted_led"] == 0
+    assert res2["audit_events_inserted"] == 0
+
+    with psycopg2.connect(can_dsn) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT count(*),
+                       count(*) FILTER (WHERE content_hash = encode(sha256(xml_content::bytea), 'hex')),
+                       (SELECT count(*) FROM form4_parsed_transactions),
+                       (SELECT count(*) FROM sm_source_availability_ledger),
+                       (SELECT count(*) FROM sm_audit_events WHERE event_type = 'COHORT_CANONICAL_TRANSFER')
+                FROM form4_raw_filings
+                """
+            )
+            snap2 = cur.fetchone()
+    assert snap2 == snap1
+
+    with psycopg2.connect(coh_dsn) as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM sm_source_gaps WHERE status = 'OPEN'")
+            assert cur.fetchone()[0] == 8
+
+
+@pytest.mark.tier2c
+def test_mid_transaction_hash_conflict_rolls_back_all_writes_pg16(pg16_pair):
+    coh_dsn, can_dsn = pg16_pair
+    _seed_canonical(can_dsn, total_rows=55)
+    fixture_digest = _seed_cohort(coh_dsn)
+
+    # Seed an overlapping accession sorted AFTER AAPL..MSFT so earlier writes stage first.
+    conflict_acc = "0001403161-26-900015"
+    with psycopg2.connect(can_dsn) as conn:
+        with conn.cursor() as cur:
+            xml = _make_xml("0001403161", "V", conflict_acc)
+            cur.execute(
+                """
+                INSERT INTO form4_raw_filings (
+                    accession_number, cik, ticker, company_name, filing_date,
+                    accepted_datetime, xml_content, content_hash, source_url
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    conflict_acc,
+                    "0001403161",
+                    "V",
+                    "V",
+                    datetime.date(2026, 11, 17),
+                    datetime.datetime(2026, 11, 17, 21, 0, 0, tzinfo=datetime.timezone.utc),
+                    xml,
+                    _sha256(xml),
+                    f"https://www.sec.gov/Archives/{conflict_acc}.xml",
+                ),
+            )
+
+    with pytest.raises(CanonicalTransferConflictError, match=conflict_acc):
+        promote_verified_cohort_filings(
+            coh_dsn,
+            can_dsn,
+            exclude_accessions=UNRESOLVED_BRKB_ACCESSIONS,
+            expected_set_digest=fixture_digest,
+            inject_conflict_accession=conflict_acc,
+        )
+
+    with psycopg2.connect(can_dsn) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT count(*),
+                       (SELECT count(*) FROM form4_parsed_transactions),
+                       (SELECT count(*) FROM sm_source_availability_ledger),
+                       (SELECT count(*) FROM sm_audit_events WHERE event_type = 'COHORT_CANONICAL_TRANSFER')
+                FROM form4_raw_filings
+                """
+            )
+            after = cur.fetchone()
+    assert after == (56, 55, 46, 0)

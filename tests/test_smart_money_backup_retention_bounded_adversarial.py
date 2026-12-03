@@ -571,6 +571,7 @@ def test_trial_cycle_defers_retention_without_storage_work():
 
     pipeline = object.__new__(SmartMoneyContinuousPipeline)
     pipeline.is_trial_2_issuer = True
+    pipeline.trial_scheduler = Mock()
     pipeline.cycle_deadline_monotonic = time.monotonic() + 60
     pipeline.retention_manager = Mock()
     assert pipeline._step10_prune_retention() == []

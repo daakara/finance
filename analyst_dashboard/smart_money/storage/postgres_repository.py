@@ -535,6 +535,351 @@ class PostgresSmartMoneyRepository:
             )
             return {row["accession_number"] for row in cur.fetchall()}
 
+    def get_cohort_issuer_state(
+        self, trial_id: str, ticker: str, cik: str, accessions: Optional[list[str]] = None,
+    ):
+        """Read the issuer's durable checkpoint, initial coverage start, and eligible hashes."""
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute(
+                """SELECT failure_reasons -> 'cohort_evidence' -> 'issuers' -> %s
+                          ->> 'accounted_through' AS watermark,
+                          failure_reasons -> 'cohort_evidence' -> 'issuers' -> %s
+                          ->> 'interval_start' AS interval_start
+                   FROM sm_reconciliation_receipts
+                   WHERE failure_reasons ? 'cohort_evidence'
+                     AND failure_reasons -> 'cohort_evidence' -> 'issuers' -> %s
+                         ->> 'cik' = %s
+                   ORDER BY (failure_reasons ->> 'trial_id' = %s) DESC,
+                            interval_end DESC, created_at DESC
+                   LIMIT 1""",
+                (ticker, ticker, ticker, cik, trial_id),
+            )
+            checkpoint = cur.fetchone()
+            hashes: Dict[str, str] = {}
+            if accessions:
+                cur.execute(
+                    """SELECT f.accession_number, f.content_hash FROM form4_raw_filings f
+                       JOIN sm_source_availability_ledger av USING (accession_number)
+                       WHERE f.ticker = %s AND f.cik = %s AND f.accession_number = ANY(%s)
+                         AND NOT EXISTS (
+                             SELECT 1 FROM sm_amendments a
+                             WHERE a.amendment_accession = f.accession_number
+                               AND a.resolution_status NOT IN (
+                                   'RESOLVED', 'FULL_REPLACEMENT', 'PARTIAL_CORRECTION',
+                                   'ADDITIONAL_TRANSACTION'
+                               )
+                         )""",
+                    (ticker, cik, accessions),
+                )
+                hashes = {row["accession_number"]: row["content_hash"] for row in cur.fetchall()}
+        watermark = checkpoint["watermark"] if checkpoint else None
+        interval_start = checkpoint["interval_start"] if checkpoint else None
+        return watermark, hashes, interval_start
+
+    def save_cohort_catalog_observation(self, trial_id: str, payload: Dict[str, Any]) -> str:
+        """Keep the source artifact even when a subsequent filing transaction rolls back."""
+        from analyst_dashboard.smart_money.cohort_catalog import evidence_sha256
+
+        event_id = str(uuid.uuid4())
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute(
+                """INSERT INTO sm_audit_events (event_id, event_type, subject_id, payload, event_hash)
+                   VALUES (%s, 'SEC_COHORT_CATALOG_OBSERVED', %s, %s, %s)""",
+                (event_id, trial_id, Json(payload), evidence_sha256(payload)),
+            )
+        return event_id
+
+    def save_outbound_timing_event(self, trial_id: str, payload: Dict[str, Any]) -> str:
+        """Persist non-sensitive outbound request timing & rate-limiter telemetry."""
+        from analyst_dashboard.smart_money.cohort_catalog import evidence_sha256
+
+        event_id = str(uuid.uuid4())
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute(
+                """INSERT INTO sm_audit_events (event_id, event_type, subject_id, payload, event_hash)
+                   VALUES (%s, 'SEC_OUTBOUND_TIMING', %s, %s, %s)""",
+                (event_id, str(trial_id), Json(payload), evidence_sha256(payload)),
+            )
+        return event_id
+
+    def save_source_gap(
+        self,
+        *,
+        accession_number: Optional[str],
+        issuer_cik: Optional[str],
+        gap_type: str,
+        description: str,
+        universe_build_id: Optional[str] = None,
+        status: str = "OPEN",
+        conn=None,
+    ) -> str:
+        """Persist an explicit source/parse gap in sm_source_gaps."""
+        gap_id = str(uuid.uuid4())
+        sql = """INSERT INTO sm_source_gaps (
+                     gap_id, accession_number, issuer_cik, universe_build_id, gap_type, description, status
+                 ) VALUES (%s, %s, %s, %s, %s, %s, %s)
+                 ON CONFLICT (gap_id) DO NOTHING"""
+        params = (gap_id, accession_number, issuer_cik, universe_build_id, gap_type, description, status)
+        if conn is not None:
+            with conn.cursor() as cur:
+                cur.execute(sql, params)
+        else:
+            with transaction(dsn=self.dsn) as cur:
+                cur.execute(sql, params)
+        return gap_id
+
+    _LEGACY_JPM_BACKFILL_GRANT_ID = "2f7b990a771a47af80f4d0635fc873bc"
+    _LEGACY_JPM_BACKFILL_BUDGET_KEY = (
+        "HISTORICAL_BACKFILL:0000019617:"
+        "364395b291a3a8fa18b9fc7e2ffbb09d719b2ce50b3a9b157543497e0cffce5a"
+    )
+    _LEGACY_JPM_BACKFILL_URL_PREFIX = "https://www.sec.gov/Archives/edgar/data/19617/"
+    _LEGACY_JPM_COMPACT_ACCESSIONS = (
+        "000122520826008974",
+        "000122520826008051",
+        "000122520826008050",
+        "000122520826007727",
+    )
+
+    @classmethod
+    def _is_backfill_attempt_attributed(
+        cls,
+        subject_id: Optional[str],
+        payload: Any,
+        budget_key: str,
+    ) -> bool:
+        """Attribute a persisted SEC_HISTORICAL_BACKFILL_ATTEMPT row to budget_key; fail closed if ambiguous."""
+        if not isinstance(payload, dict):
+            raise RuntimeError(
+                f"BACKFILL_BUDGET_ATTRIBUTION_AMBIGUOUS: Non-dict payload for subject_id={subject_id}"
+            )
+        explicit_key = payload.get("backfill_budget_key")
+        if isinstance(explicit_key, str) and explicit_key.strip():
+            return explicit_key.strip() == budget_key
+
+        # Legacy unkeyed attempt row: only unambiguous if it matches the preserved JPM run.
+        url = str(payload.get("url") or "")
+        grant_match = (
+            str(subject_id or "") == cls._LEGACY_JPM_BACKFILL_GRANT_ID
+            and str(payload.get("grant_id") or "") == cls._LEGACY_JPM_BACKFILL_GRANT_ID
+        )
+        scope_match = (
+            payload.get("provenance") == "HISTORICAL_BACKFILL"
+            and payload.get("issuer") == "JPM"
+            and url.startswith(cls._LEGACY_JPM_BACKFILL_URL_PREFIX)
+            and any(f"/{acc}/" in url for acc in cls._LEGACY_JPM_COMPACT_ACCESSIONS)
+        )
+        if grant_match and scope_match:
+            return budget_key == cls._LEGACY_JPM_BACKFILL_BUDGET_KEY
+
+        raise RuntimeError(
+            f"BACKFILL_BUDGET_ATTRIBUTION_AMBIGUOUS: Cannot unambiguously attribute unkeyed "
+            f"SEC_HISTORICAL_BACKFILL_ATTEMPT row (subject_id={subject_id})"
+        )
+
+    @classmethod
+    def _extract_backfill_attempt_identity(
+        cls,
+        subject_id: Optional[str],
+        payload: Any,
+    ) -> Tuple[Optional[str], Optional[str], Optional[str]]:
+        """Return (effective_budget_key, cik, compact_accession) for a persisted attempt row."""
+        if not isinstance(payload, dict):
+            return None, None, None
+        explicit_key = payload.get("backfill_budget_key")
+        eff_key = explicit_key.strip() if isinstance(explicit_key, str) and explicit_key.strip() else None
+        if eff_key is None:
+            url = str(payload.get("url") or "")
+            if (
+                str(subject_id or "") == cls._LEGACY_JPM_BACKFILL_GRANT_ID
+                and str(payload.get("grant_id") or "") == cls._LEGACY_JPM_BACKFILL_GRANT_ID
+                and payload.get("provenance") == "HISTORICAL_BACKFILL"
+                and payload.get("issuer") == "JPM"
+                and url.startswith(cls._LEGACY_JPM_BACKFILL_URL_PREFIX)
+            ):
+                eff_key = cls._LEGACY_JPM_BACKFILL_BUDGET_KEY
+        cik = None
+        if eff_key and eff_key.count(":") >= 2:
+            cik = eff_key.split(":")[1].zfill(10)
+        url = str(payload.get("url") or "")
+        compact_acc = None
+        if "/Archives/edgar/data/" in url:
+            parts = url.split("/Archives/edgar/data/", 1)[1].split("/")
+            if len(parts) >= 2:
+                if cik is None and parts[0].isdigit():
+                    cik = parts[0].zfill(10)
+                if len(parts[1]) == 18 and parts[1].isdigit():
+                    compact_acc = parts[1]
+        if compact_acc is None and payload.get("accession"):
+            compact_acc = str(payload["accession"]).replace("-", "")
+        return eff_key, cik, compact_acc
+
+    def check_backfill_batch_overlap(
+        self,
+        *,
+        budget_key: str,
+        cik: str,
+        accessions: Sequence[str],
+        cur: Optional[Any] = None,
+    ) -> None:
+        """Fail closed if any accession in allowlist was already charged under another budget_key."""
+        target_cik = str(cik).zfill(10)
+        compact_targets = {str(acc).replace("-", "") for acc in accessions}
+        if not compact_targets:
+            return
+
+        def _check(c) -> None:
+            c.execute(
+                """SELECT subject_id, payload
+                   FROM sm_audit_events
+                   WHERE event_type = 'SEC_HISTORICAL_BACKFILL_ATTEMPT'"""
+            )
+            for row in c.fetchall():
+                eff_key, row_cik, compact_acc = self._extract_backfill_attempt_identity(
+                    row["subject_id"], row["payload"]
+                )
+                if eff_key and eff_key != budget_key and row_cik == target_cik and compact_acc in compact_targets:
+                    raise RuntimeError(
+                        f"BACKFILL_OVERLAPPING_BATCH_REJECTED: Accession {compact_acc} for CIK {target_cik} "
+                        f"already charged under {eff_key}."
+                    )
+
+        if cur is not None:
+            _check(cur)
+        else:
+            with transaction(dsn=self.dsn) as c:
+                _check(c)
+
+    def count_backfill_attempts(self, grant_id: str) -> int:
+        """Count persisted HTTP attempts for a HISTORICAL_BACKFILL grant across restarts."""
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute(
+                """SELECT COUNT(*) AS n
+                   FROM sm_audit_events
+                   WHERE event_type = 'SEC_HISTORICAL_BACKFILL_ATTEMPT'
+                     AND subject_id = %s""",
+                (str(grant_id),),
+            )
+            row = cur.fetchone()
+            return int(row["n"]) if row else 0
+
+    def count_backfill_budget_attempts(self, budget_key: str) -> int:
+        """Count cumulative persisted HTTP attempts attributed to a stable backfill budget key."""
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute(
+                """SELECT subject_id, payload
+                   FROM sm_audit_events
+                   WHERE event_type = 'SEC_HISTORICAL_BACKFILL_ATTEMPT'"""
+            )
+            rows = cur.fetchall()
+            return sum(
+                1
+                for row in rows
+                if self._is_backfill_attempt_attributed(row["subject_id"], row["payload"], budget_key)
+            )
+
+    def reserve_backfill_attempt(
+        self,
+        *,
+        budget_key: str,
+        grant_id: str,
+        max_attempts: int,
+        payload: Dict[str, Any],
+    ) -> int:
+        """Atomically check remaining cumulative budget and commit a pre-send charge."""
+        from analyst_dashboard.smart_money.cohort_catalog import evidence_sha256
+        from analyst_dashboard.smart_money.continuous_pipeline import ContinuousBudgetExceededError
+
+        cik = budget_key.split(":")[1].zfill(10) if budget_key.count(":") >= 2 else ""
+        lock_key = f"HISTORICAL_BACKFILL_CIK:{cik}" if cik else str(budget_key)
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (lock_key,))
+            if cik and payload.get("url"):
+                _, _, compact_acc = self._extract_backfill_attempt_identity(grant_id, payload)
+                if compact_acc:
+                    self.check_backfill_batch_overlap(
+                        budget_key=budget_key,
+                        cik=cik,
+                        accessions=[compact_acc],
+                        cur=cur,
+                    )
+            cur.execute(
+                """SELECT subject_id, payload
+                   FROM sm_audit_events
+                   WHERE event_type = 'SEC_HISTORICAL_BACKFILL_ATTEMPT'"""
+            )
+            rows = cur.fetchall()
+            used = sum(
+                1
+                for row in rows
+                if self._is_backfill_attempt_attributed(row["subject_id"], row["payload"], budget_key)
+            )
+            if used >= int(max_attempts):
+                raise ContinuousBudgetExceededError(
+                    f"PILOT_BUDGET_EXCEEDED: BACKFILL_BUDGET_EXHAUSTED: Cumulative HTTP attempts "
+                    f"({used}) reached ceiling ({max_attempts}) for {budget_key}."
+                )
+            new_total = used + 1
+            event_id = str(uuid.uuid4())
+            enriched_payload = {
+                **payload,
+                "backfill_budget_key": budget_key,
+                "cumulative_attempt_seq": new_total,
+                "phase": "RESERVED_PRE_SEND",
+            }
+            cur.execute(
+                """INSERT INTO sm_audit_events (event_id, event_type, subject_id, payload, event_hash)
+                   VALUES (%s, 'SEC_HISTORICAL_BACKFILL_ATTEMPT', %s, %s, %s)""",
+                (event_id, str(grant_id), Json(enriched_payload), evidence_sha256(enriched_payload)),
+            )
+            return new_total
+
+    def save_backfill_attempt(self, grant_id: str, payload: Dict[str, Any]) -> str:
+        """Persist a single HISTORICAL_BACKFILL HTTP attempt event for restart budget tracking."""
+        from analyst_dashboard.smart_money.cohort_catalog import evidence_sha256
+
+        event_id = str(uuid.uuid4())
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute(
+                """INSERT INTO sm_audit_events (event_id, event_type, subject_id, payload, event_hash)
+                   VALUES (%s, 'SEC_HISTORICAL_BACKFILL_ATTEMPT', %s, %s, %s)""",
+                (event_id, str(grant_id), Json(payload), evidence_sha256(payload)),
+            )
+        return event_id
+
+    def get_backfill_completed_accessions(
+        self,
+        ticker: str,
+        cik: str,
+        accessions: Sequence[str],
+    ) -> Set[str]:
+        """Return accessions already stored with raw filing and availability ledger evidence."""
+        if not accessions:
+            return set()
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute(
+                """SELECT f.accession_number
+                   FROM form4_raw_filings f
+                   JOIN sm_source_availability_ledger av USING (accession_number)
+                   WHERE f.ticker = %s
+                     AND f.cik = %s
+                     AND f.accession_number = ANY(%s)""",
+                (ticker, str(cik).zfill(10), list(accessions)),
+            )
+            return {row["accession_number"] for row in cur.fetchall()}
+
+    def get_latest_watermark(self) -> Optional[datetime]:
+        """Return the latest certified_watermark from sm_reconciliation_receipts, if any."""
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute(
+                """SELECT certified_watermark
+                   FROM sm_reconciliation_receipts
+                   ORDER BY interval_end DESC, created_at DESC
+                   LIMIT 1"""
+            )
+            row = cur.fetchone()
+            return row["certified_watermark"] if row else None
+
     def save_raw_filing(
         self,
         filing: Dict[str, Any],
@@ -1084,6 +1429,8 @@ class PostgresSmartMoneyRepository:
                 "trial_id": receipt.get("trial_id"),
                 "slot_id": receipt.get("slot_id"),
             }
+            if "cohort_evidence" in receipt:
+                reasons["cohort_evidence"] = receipt["cohort_evidence"]
 
         rel_sha = receipt.get("release_sha")
         if not rel_sha:
@@ -1348,30 +1695,48 @@ class PostgresSmartMoneyRepository:
             with c.cursor(cursor_factory=RealDictCursor) as cur:
                 return _exec(cur)
 
-    def reserve_trial_cycle_budget(self, trial_id: str, slot_id: str, ny_date: str) -> str:
-        """Commit one slot and eight requests before egress, without schema changes.
+    def reserve_trial_cycle_budget(
+        self, trial_id: str, slot_id: str, ny_date: str, *, grant_hash: Optional[str] = None,
+    ) -> str:
+        """Commit one slot and its full request allowance before egress.
 
         Reservations are never refunded: a killed process cannot prove how many
         requests reached SEC. An independent transaction survives ingestion rollback.
         """
         if not slot_id or not slot_id.startswith(ny_date + ":"):
             raise RuntimeError("TRIAL_BUDGET_RESERVATION_INVALID")
+        from analyst_dashboard.smart_money.continuous_authorization import (
+            COHORT_PILOT_ID, COHORT_PILOT_REQUESTS_PER_SLOT, COHORT_PILOT_SLOTS,
+        )
+        if trial_id == COHORT_PILOT_ID:
+            requests_per_slot = COHORT_PILOT_REQUESTS_PER_SLOT
+            daily_cycles = total_cycles = len(COHORT_PILOT_SLOTS)
+            daily_requests = total_requests = total_cycles * requests_per_slot
+        else:
+            requests_per_slot = 8
+            daily_cycles, total_cycles = 4, 12
+            daily_requests, total_requests = 32, 96
         # Serialize reservations for this trial, including callers outside a worker.
         key = int.from_bytes(hashlib.sha256(("TRIAL_BUDGET:" + trial_id).encode()).digest()[:8], "big") & 0x7FFFFFFFFFFFFFFF
         with get_connection(dsn=self.dsn) as c:
             with c.cursor() as cur:
                 cur.execute("SELECT pg_advisory_xact_lock(%s)", (key,))
             progress = self.get_trial_progress(trial_id, ny_date, conn=c)
+            if trial_id == COHORT_PILOT_ID and (
+                not grant_hash or (progress["cycles_trial"] and progress["grant_hashes"] != {grant_hash})
+            ):
+                raise RuntimeError("COHORT_PILOT_GRANT_CHANGED")
             if slot_id in progress["executed_slots"]:
                 raise RuntimeError("TRIAL_SLOT_ALREADY_RESERVED")
-            if (progress["cycles_today"] >= 4 or progress["cycles_trial"] >= 12
-                    or progress["requests_today"] + 8 > 32
-                    or progress["requests_trial"] + 8 > 96):
+            if (progress["cycles_today"] >= daily_cycles or progress["cycles_trial"] >= total_cycles
+                    or progress["requests_today"] + requests_per_slot > daily_requests
+                    or progress["requests_trial"] + requests_per_slot > total_requests):
                 raise RuntimeError("TRIAL_BUDGET_RESERVATION_EXCEEDED")
             event_id = self.record_trial_cycle_audit(
                 trial_id=trial_id, slot_id=slot_id, ny_date=ny_date,
                 slot_index=0, status="BUDGET_RESERVED", requests_transmitted=0,
-                requests_reserved=8, conn=c,
+                requests_reserved=requests_per_slot, conn=c,
+                metrics={"grant_sha256": grant_hash} if grant_hash else None,
             )
             c.commit()
             return event_id
@@ -1387,6 +1752,7 @@ class PostgresSmartMoneyRepository:
         error: Optional[str] = None,
         conn: Optional[PgConnection] = None,
         requests_reserved: int = 0,
+        metrics: Optional[Dict[str, Any]] = None,
     ) -> str:
         """Records an append-only trial cycle audit event into sm_audit_events."""
         event_id = str(uuid.uuid4())
@@ -1401,6 +1767,8 @@ class PostgresSmartMoneyRepository:
             "error": error,
             "recorded_at": datetime.now(timezone.utc).isoformat(),
         }
+        if metrics is not None:
+            payload["metrics"] = metrics
         payload_json = json.dumps(payload, sort_keys=True)
         event_hash = hashlib.sha256(payload_json.encode("utf-8")).hexdigest()
 
@@ -1454,6 +1822,10 @@ class PostgresSmartMoneyRepository:
             ORDER BY created_at ASC;
         """
 
+        from analyst_dashboard.smart_money.continuous_authorization import (
+            COHORT_PILOT_ID, COHORT_PILOT_REQUESTS_PER_SLOT,
+        )
+
         def _exec(cur):
             cur.execute(query_audit, (trial_id,))
             audit_rows = cur.fetchall()
@@ -1471,7 +1843,14 @@ class PostgresSmartMoneyRepository:
                 item["charge"] = max(item["charge"], int(p.get("requests_reserved") or 0),
                                      int(p.get("requests_transmitted") or 0))
 
-            cur.execute(query_receipts)
+            if trial_id == COHORT_PILOT_ID:
+                cur.execute(
+                    """SELECT failure_reasons FROM sm_reconciliation_receipts
+                       WHERE failure_reasons ->> 'trial_id' = %s""",
+                    (trial_id,),
+                )
+            else:
+                cur.execute(query_receipts)
             receipt_rows = cur.fetchall()
             for r in receipt_rows:
                 reasons = r.get("failure_reasons")
@@ -1503,20 +1882,29 @@ class PostgresSmartMoneyRepository:
                 if r_trial_id == trial_id and slot_id:
                     # Legacy receipt-only attempts have unknown transmission
                     # totals. Charge the complete allowance conservatively.
-                    slots.setdefault(slot_id, {"ny_date": slot_id.split(":", 1)[0], "charge": 8})
+                    default_charge = COHORT_PILOT_REQUESTS_PER_SLOT if trial_id == COHORT_PILOT_ID else 8
+                    slots.setdefault(slot_id, {
+                        "ny_date": slot_id.split(":", 1)[0], "charge": default_charge,
+                    })
 
             executed_slots = set(slots)
             cycles_today = sum(p["ny_date"] == ny_date for p in slots.values())
             cycles_trial = len(slots)
             requests_today = sum(p["charge"] for p in slots.values() if p["ny_date"] == ny_date)
             requests_trial = sum(p["charge"] for p in slots.values())
-            return {
+            progress = {
                 "executed_slots": executed_slots,
                 "cycles_today": cycles_today,
                 "cycles_trial": cycles_trial,
                 "requests_today": requests_today,
                 "requests_trial": requests_trial,
             }
+            if trial_id == COHORT_PILOT_ID:
+                progress["grant_hashes"] = {
+                    (row["payload"].get("metrics") or {}).get("grant_sha256")
+                    for row in audit_rows if (row.get("payload") or {}).get("status") == "BUDGET_RESERVED"
+                }
+            return progress
 
         if conn is not None:
             with conn.cursor(cursor_factory=RealDictCursor) as cur:
@@ -2653,6 +3041,8 @@ class PostgresSmartMoneyRepository:
         worker_id: str,
         lease_duration_sec: int = 60,
         conn: Optional[PgConnection] = None,
+        *,
+        trial_slot_subject: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
         """
         Atomically claims the oldest pending or retry-eligible run request non-blockingly.
@@ -2660,7 +3050,12 @@ class PostgresSmartMoneyRepository:
         Establishes an atomic lease with a unique lease token, attempt counter, and expiry.
         """
         lease_token = f"tok-{uuid.uuid4().hex[:16]}"
-        query_select = """
+        slot_clause = ""
+        params = ()
+        if trial_slot_subject is not None:
+            slot_clause = "AND request_type = 'TRIAL_SLOT_FORM4' AND requested_by_subject_hash = %s"
+            params = (trial_slot_subject,)
+        query_select = f"""
             SELECT request_id, status, attempt_count, max_attempts
             FROM sm_run_requests
             WHERE (
@@ -2668,6 +3063,7 @@ class PostgresSmartMoneyRepository:
                 AND next_attempt_at <= NOW()
             )
             AND attempt_count < max_attempts
+            {slot_clause}
             ORDER BY requested_at ASC
             FOR UPDATE SKIP LOCKED
             LIMIT 1;
@@ -2689,7 +3085,7 @@ class PostgresSmartMoneyRepository:
         """
 
         def _exec(cur):
-            cur.execute(query_select)
+            cur.execute(query_select, params or None)
             row = cur.fetchone()
             if not row:
                 return None
@@ -2749,6 +3145,8 @@ class PostgresSmartMoneyRepository:
         self,
         backoff_sec: int = 30,
         conn: Optional[PgConnection] = None,
+        *,
+        trial_slot_subjects: Optional[list[str]] = None,
     ) -> int:
         """
         Deterministic recovery mechanism for expired RUNNING requests (lease_expires_at < NOW()).
@@ -2756,17 +3154,23 @@ class PostgresSmartMoneyRepository:
         - Else: Transitions to RETRY_ELIGIBLE with backoff.
         Emits durable audit events into sm_audit_events.
         """
-        query_find = """
+        slot_clause = ""
+        params = None
+        if trial_slot_subjects is not None:
+            slot_clause = "AND request_type = 'TRIAL_SLOT_FORM4' AND requested_by_subject_hash = ANY(%s)"
+            params = (trial_slot_subjects,)
+        query_find = f"""
             SELECT request_id, attempt_count, max_attempts, lease_owner_id, lease_token
             FROM sm_run_requests
             WHERE status = 'RUNNING'
               AND lease_expires_at < NOW()
+              {slot_clause}
             ORDER BY lease_expires_at ASC
             FOR UPDATE SKIP LOCKED;
         """
 
         def _exec(cur):
-            cur.execute(query_find)
+            cur.execute(query_find, params)
             stale_rows = cur.fetchall()
             if not stale_rows:
                 return 0
