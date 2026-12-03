@@ -1,5 +1,5 @@
 {
-  "release_candidate_commit": "af435f67a78605cb04a8a3aa666ae28faa4800e1",
+  "release_candidate_commit": "8dc7f99c70537f3baf71b564d2ace9844ed640c9",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
   "total_files": 95,
   "qualification_policy_version": "2.2.0-D074A4",
@@ -728,10 +728,10 @@
     "tests/test_sec_disclosure_postgres_integration.py": {
       "operation": "M",
       "originating_pr_number": 346,
-      "originating_commit": "af435f67a78605cb04a8a3aa666ae28faa4800e1",
+      "originating_commit": "8dc7f99c70537f3baf71b564d2ace9844ed640c9",
       "governing_requirement": "PR #346: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
-      "sha256": "580de3cf4a52fc0758711bf41d849ab8b2bf43b8999bd06a2ac27eff9d70224d",
-      "size_bytes": 91951
+      "sha256": "6da377dbd8a76daebd167d1442a02029790ad22bcabe6d9d5587c8ed0d60d0ac",
+      "size_bytes": 91996
     },
     "tests/test_smart_money_backup_retention_bounded_adversarial.py": {
       "operation": "M",
