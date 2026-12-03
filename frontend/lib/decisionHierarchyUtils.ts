@@ -105,7 +105,7 @@ export function deriveUnmetConditions(insight: QuantitativeInsight): UnmetCondit
 
   // 3. Confluence Score & Risk/Reward Thresholds
   const score = insight.setupScore;
-  if (score >= 70) {
+  if (score != null && score >= 70) {
     conditions.push({
       id: "confluence_floor",
       category: "CONFLUENCE",
@@ -113,12 +113,20 @@ export function deriveUnmetConditions(insight: QuantitativeInsight): UnmetCondit
       description: `Setup score ${score}/100 meets institutional confluence threshold (≥ 70).`,
       status: "MET",
     });
-  } else {
+  } else if (score != null) {
     conditions.push({
       id: "confluence_floor",
       category: "CONFLUENCE",
       title: "Elevate Multi-Model Confluence",
       description: `Current score ${score}/100 is below the 70/100 threshold required for high-conviction execution.`,
+      status: "UNMET",
+    });
+  } else {
+    conditions.push({
+      id: "confluence_floor",
+      category: "CONFLUENCE",
+      title: "Multi-Model Confluence Pending",
+      description: "Confluence score is currently pending or unverified from the backend engine.",
       status: "UNMET",
     });
   }
@@ -167,16 +175,38 @@ export function deriveUnmetConditions(insight: QuantitativeInsight): UnmetCondit
 }
 
 /**
+ * Sanitizes backend disqualification reasons in the presentation layer.
+ * Reconciles regulatory accounting disclosures without mutating frozen engine files.
+ */
+export function sanitizeDisqualificationReason(reason?: string | null): string {
+  if (!reason) return "";
+  let sanitized = reason;
+  if (sanitized.includes("audited SEC regulatory filing lineage")) {
+    sanitized = sanitized.replace(
+      "Lacks audited SEC regulatory filing lineage.",
+      "Lacks Form 10-K/10-Q financial statement lineage."
+    );
+  }
+  if (sanitized.includes("Audited SEC regulatory filings required")) {
+    sanitized = sanitized.replace(
+      "Unverified fundamental disclosures: Audited SEC regulatory filings required.",
+      "Unverified fundamental accounting disclosures: Form 10-K (annual audited) or Form 10-Q (quarterly unaudited) financial statements required. (Form 4 insider transactions do not supply balance sheet or solvency metrics)."
+    );
+  }
+  return sanitized;
+}
+
+/**
  * Returns primary decision reason deterministically.
  */
 export function deriveDecisionReason(insight: QuantitativeInsight): string {
   if (insight.terminalState?.headlineExplanation) {
-    return insight.terminalState.headlineExplanation;
+    return sanitizeDisqualificationReason(insight.terminalState.headlineExplanation);
   }
   if (insight.standard?.bottomLine) {
-    return insight.standard.bottomLine;
+    return sanitizeDisqualificationReason(insight.standard.bottomLine);
   }
-  return insight.human?.assessmentDescription || "Analytical assessment derived from multi-pillar quantitative evaluation.";
+  return sanitizeDisqualificationReason(insight.human?.assessmentDescription) || "Analytical assessment derived from multi-pillar quantitative evaluation.";
 }
 
 /**

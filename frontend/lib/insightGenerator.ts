@@ -13,6 +13,7 @@ import { deriveAssessmentState, assertDecisionAuthorityConsistency } from "./ass
 import { CandleData, ConfluenceData, OptimalExecutionPlan } from "./api";
 import { evaluateLevelRelation } from "./reclaimSemantics";
 import { MASTER_ASSET_CATALOG, getMasterAsset } from "./masterCatalog";
+import { sanitizeDisqualificationReason } from "./decisionHierarchyUtils";
 
 export function generateQuantitativeInsight(
   symbol: string,
@@ -45,19 +46,32 @@ export function generateQuantitativeInsight(
       : (typeof freshnessStatusOrInfo === "string" ? { status: freshnessStatusOrInfo } : undefined);
   const effectiveFreshnessStatus = effectiveFreshness?.status;
   const isStale =
-    effectiveFreshnessStatus === "STALE_HISTORICAL" ||
-    effectiveFreshnessStatus === "STALE" ||
-    (effectiveFreshness?.stalenessDays !== undefined && effectiveFreshness.stalenessDays > 4);
+    effectiveFreshnessStatus !== "UNAVAILABLE" &&
+    (effectiveFreshnessStatus === "STALE_HISTORICAL" ||
+      effectiveFreshnessStatus === "STALE" ||
+      (effectiveFreshness?.stalenessDays !== undefined && effectiveFreshness.stalenessDays > 4));
 
   const isPriceValid = typeof currentPrice === "number" && !isNaN(currentPrice) && currentPrice > 0;
   const safePrice = isPriceValid ? currentPrice : 0;
   const isFallbackFeed = dataSource === "fallback" || dataSource === "unavailable";
   const isDegradedDecision = decisionTrace?.decisionState === "UNVERIFIED" || optimalExecution?.execution_status === "UNVERIFIED_ASSET" || isFallbackFeed;
-  const finalSetupScore = isDegradedDecision
+  const hasConfluenceScore = confluence?.confluenceScore !== undefined && confluence.confluenceScore !== null;
+  const hasSetupScore = setupScore !== undefined && setupScore !== null;
+  const isScoreResolved = hasConfluenceScore || hasSetupScore;
+
+  const finalSetupScore: number | null = isDegradedDecision
     ? 0
-    : (confluence?.confluenceScore !== undefined
-        ? Math.round(confluence.confluenceScore)
-        : (setupScore !== undefined ? setupScore : 40));
+    : hasConfluenceScore
+    ? Math.round(confluence!.confluenceScore)
+    : hasSetupScore
+    ? setupScore!
+    : null;
+
+  const scoreState: "RESOLVED" | "PENDING" | "UNAVAILABLE" = isDegradedDecision
+    ? "UNAVAILABLE"
+    : isScoreResolved
+    ? "RESOLVED"
+    : "PENDING";
 
   // 1. Real Historical Moving Averages calculation (Strict observation windows: DISC-01, DISC-02, DISC-07)
   // SMA50 requires at least 50 valid closed daily sessions. Synthetic fallback candles are NEVER treated as market evidence.
@@ -559,7 +573,7 @@ export function generateQuantitativeInsight(
       terminalState.uiStateLabel = (canonicalStateLabel && !canonicalStateLabel.toLowerCase().includes("actionable"))
         ? canonicalStateLabel
         : "Unverified Asset — Live Tape Required";
-      terminalState.headlineExplanation = decisionTrace.disqualificationReason || (
+      terminalState.headlineExplanation = sanitizeDisqualificationReason(decisionTrace.disqualificationReason) || (
         "Direct market data tape only. Analytical decision authority is unavailable."
       );
       terminalState.primaryAction = {
@@ -575,7 +589,7 @@ export function generateQuantitativeInsight(
       terminalState.uiStateLabel = (canonicalStateLabel && !canonicalStateLabel.toLowerCase().includes("actionable"))
         ? canonicalStateLabel
         : "Valid Setup — Awaiting Trigger";
-      terminalState.headlineExplanation = decisionTrace.disqualificationReason || (
+      terminalState.headlineExplanation = sanitizeDisqualificationReason(decisionTrace.disqualificationReason) || (
         canonicalStateLabel
           ? `Setup state: ${canonicalStateLabel}; awaiting confirmed entry trigger.`
           : "Asset structure is under evaluation; awaiting confirmed entry trigger in buy zone."
@@ -590,7 +604,7 @@ export function generateQuantitativeInsight(
         terminalState.uiStateLabel = canonicalStateLabel;
       }
       if (decisionTrace.disqualificationReason && terminalState.posture !== "ACQUIRE") {
-        terminalState.headlineExplanation = decisionTrace.disqualificationReason;
+        terminalState.headlineExplanation = sanitizeDisqualificationReason(decisionTrace.disqualificationReason);
       }
     }
 
@@ -599,7 +613,7 @@ export function generateQuantitativeInsight(
       if (action.id === "size_trade") {
         action.enabled = Boolean(terminalState.canSizeTrade);
         if (!action.enabled) {
-          action.reason = decisionTrace?.disqualificationReason || action.reason || "Trade sizing disabled until trigger confirmed";
+          action.reason = sanitizeDisqualificationReason(decisionTrace?.disqualificationReason) || action.reason || "Trade sizing disabled until trigger confirmed";
         }
       }
     }
@@ -680,6 +694,7 @@ export function generateQuantitativeInsight(
     price: safePrice,
     changePct,
     setupScore: finalSetupScore,
+    scoreState,
     horizon,
     assessment: terminalState.assessment,
     posture: terminalState.posture,
