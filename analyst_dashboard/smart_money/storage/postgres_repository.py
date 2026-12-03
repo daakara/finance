@@ -2201,6 +2201,181 @@ class PostgresSmartMoneyRepository:
         """Compatibility alias for publish_scanner_snapshot_atomic adhering to snapshot store contract."""
         return self.publish_scanner_snapshot_atomic(snapshot, conn=conn, containment_gate=containment_gate)
 
+    def activate_prepared_snapshot(
+        self,
+        preview_snapshot_id: str,
+        scan_type: str = "SMART_MONEY",
+        actor: str = "operator_activation",
+        conn: Optional[PgConnection] = None,
+    ) -> Dict[str, Any]:
+        """Promote a prepared QUARANTINE preview snapshot into an active PUBLISH snapshot atomically.
+
+        Preserves append-only scanner_snapshots semantics, makes zero external SEC requests,
+        and leaves sm_reconciliation_receipts / certified watermarks untouched.
+        """
+        def _exec(cur):
+            cur.execute(
+                "SELECT * FROM scanner_snapshots WHERE snapshot_id = %s AND scanner_id = %s;",
+                (preview_snapshot_id, scan_type),
+            )
+            src = cur.fetchone()
+            if not src:
+                raise ValueError(f"Prepared snapshot {preview_snapshot_id} not found for {scan_type}.")
+
+            cur.execute(
+                "SELECT active_snapshot_id FROM scanner_active_snapshots WHERE scan_type = %s;",
+                (scan_type,),
+            )
+            prev_row = cur.fetchone()
+            prev_active_id = prev_row["active_snapshot_id"] if prev_row else None
+
+            activated_id = (
+                preview_snapshot_id.replace("_PREVIEW_", "_ACTIVE_")
+                if "_PREVIEW_" in preview_snapshot_id
+                else f"{preview_snapshot_id}_ACTIVE"
+            )
+            prov = dict(src.get("provenance_json") or {})
+            prov["promoted_from_preview_snapshot_id"] = preview_snapshot_id
+            prov["previous_active_snapshot_id"] = prev_active_id
+            prov["activated_by"] = actor
+
+            cur.execute("""
+                INSERT INTO scanner_snapshots (
+                    snapshot_id, scanner_id, run_id, api_contract_version,
+                    ruleset_version, evidence_schema_version, score_model_version,
+                    data_provenance_version, universe_version, freshness_policy_version,
+                    implementation_release_sha, semantic_fingerprint, generated_at,
+                    data_as_of, status_at_publication, universe_id, universe_size,
+                    matched_count, results_json, provenance_json, freshness_json,
+                    publication_decision
+                ) VALUES (
+                    %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                    %s, %s, %s, %s, 'PUBLISH'
+                );
+            """, (
+                activated_id,
+                scan_type,
+                src["run_id"],
+                src["api_contract_version"],
+                src["ruleset_version"],
+                src["evidence_schema_version"],
+                src["score_model_version"],
+                src["data_provenance_version"],
+                src["universe_version"],
+                src["freshness_policy_version"],
+                src["implementation_release_sha"],
+                src["semantic_fingerprint"],
+                src["generated_at"],
+                src["data_as_of"],
+                src["status_at_publication"],
+                src["universe_id"],
+                src["universe_size"],
+                src["matched_count"],
+                Json(src["results_json"]),
+                Json(prov),
+                Json(src["freshness_json"]),
+            ))
+
+            cur.execute("""
+                INSERT INTO scanner_active_snapshots (
+                    scan_type, active_snapshot_id, published_at, published_by
+                ) VALUES (%s, %s, NOW(), %s)
+                ON CONFLICT (scan_type) DO UPDATE SET
+                    active_snapshot_id = EXCLUDED.active_snapshot_id,
+                    published_at = EXCLUDED.published_at,
+                    published_by = EXCLUDED.published_by;
+            """, (scan_type, activated_id, actor))
+
+            cur.execute("""
+                INSERT INTO sm_audit_events (
+                    event_id, event_type, subject_id, payload, event_hash
+                ) VALUES (%s, 'SNAPSHOT_ACTIVATED', %s, %s, %s);
+            """, (
+                str(uuid.uuid4()),
+                activated_id,
+                Json({
+                    "scanner_id": scan_type,
+                    "preview_snapshot_id": preview_snapshot_id,
+                    "previous_active_snapshot_id": prev_active_id,
+                    "activated_by": actor,
+                }),
+                src["semantic_fingerprint"],
+            ))
+            return {
+                "activated_snapshot_id": activated_id,
+                "preview_snapshot_id": preview_snapshot_id,
+                "previous_active_snapshot_id": prev_active_id,
+            }
+
+        if conn is not None:
+            with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                return _exec(cur)
+        else:
+            with transaction(dsn=self.dsn) as cur:
+                return _exec(cur)
+
+    def rollback_active_snapshot(
+        self,
+        target_snapshot_id: str,
+        scan_type: str = "SMART_MONEY",
+        actor: str = "operator_rollback",
+        conn: Optional[PgConnection] = None,
+    ) -> Dict[str, Any]:
+        """Atomically restore scanner_active_snapshots to a prior PUBLISH snapshot."""
+        def _exec(cur):
+            cur.execute(
+                "SELECT snapshot_id, semantic_fingerprint FROM scanner_snapshots "
+                "WHERE snapshot_id = %s AND scanner_id = %s AND publication_decision = 'PUBLISH';",
+                (target_snapshot_id, scan_type),
+            )
+            target = cur.fetchone()
+            if not target:
+                raise ValueError(f"Rollback target {target_snapshot_id} is not a PUBLISH snapshot for {scan_type}.")
+
+            cur.execute(
+                "SELECT active_snapshot_id FROM scanner_active_snapshots WHERE scan_type = %s;",
+                (scan_type,),
+            )
+            prev_row = cur.fetchone()
+            prev_active_id = prev_row["active_snapshot_id"] if prev_row else None
+
+            cur.execute("""
+                INSERT INTO scanner_active_snapshots (
+                    scan_type, active_snapshot_id, published_at, published_by
+                ) VALUES (%s, %s, NOW(), %s)
+                ON CONFLICT (scan_type) DO UPDATE SET
+                    active_snapshot_id = EXCLUDED.active_snapshot_id,
+                    published_at = EXCLUDED.published_at,
+                    published_by = EXCLUDED.published_by;
+            """, (scan_type, target_snapshot_id, actor))
+
+            cur.execute("""
+                INSERT INTO sm_audit_events (
+                    event_id, event_type, subject_id, payload, event_hash
+                ) VALUES (%s, 'SNAPSHOT_ROLLED_BACK', %s, %s, %s);
+            """, (
+                str(uuid.uuid4()),
+                target_snapshot_id,
+                Json({
+                    "scanner_id": scan_type,
+                    "restored_snapshot_id": target_snapshot_id,
+                    "previous_active_snapshot_id": prev_active_id,
+                    "rolled_back_by": actor,
+                }),
+                target["semantic_fingerprint"],
+            ))
+            return {
+                "restored_snapshot_id": target_snapshot_id,
+                "previous_active_snapshot_id": prev_active_id,
+            }
+
+        if conn is not None:
+            with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                return _exec(cur)
+        else:
+            with transaction(dsn=self.dsn) as cur:
+                return _exec(cur)
+
     def get_latest_active_snapshot(self, scan_type: str = "SMART_MONEY", conn: Optional[PgConnection] = None) -> Optional[Dict[str, Any]]:
         """
         Retrieves the current active verified snapshot via pointer lookup.

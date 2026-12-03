@@ -2391,7 +2391,19 @@ class SmartMoneyEngine:
                                 has_older_in_db = True
                                 try:
                                     pg_cur.execute(
-                                        "SELECT COUNT(*) AS cnt FROM sm_source_gaps WHERE issuer_cik = %s AND status = 'OPEN';",
+                                        """
+                                        SELECT COUNT(*) AS cnt
+                                        FROM sm_source_gaps g
+                                        WHERE g.issuer_cik = %s
+                                          AND g.status = 'OPEN'
+                                          AND NOT EXISTS (
+                                              SELECT 1
+                                              FROM form4_raw_filings r
+                                              JOIN sm_source_availability_ledger l
+                                                ON l.accession_number = r.accession_number
+                                              WHERE r.accession_number = g.accession_number
+                                          );
+                                        """,
                                         (sec_cik,),
                                     )
                                     gap_row = pg_cur.fetchone()

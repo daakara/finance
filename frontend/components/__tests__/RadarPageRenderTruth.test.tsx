@@ -423,4 +423,82 @@ describe("ARX-S4-RADAR-001 UI Desktop & Mobile State Rendering", () => {
     expect(vgTab.getAttribute("title") || "").not.toContain("0 Value / GARP matches");
     expect(vgTab.getAttribute("title") || "").toContain("unavailable");
   });
+
+  it("renders populated SMART_MONEY scope banner with PARTIAL coverage badge and 13-issuer denominator", async () => {
+    mockRadarFetches({
+      snapshotPayload: {
+        scanner_id: "MINERVINI_VCP",
+        status: "AVAILABLE",
+        matched_count: 1,
+        data_as_of: "2026-11-30",
+        universe: { eligible_universe_count: 13, universe_build_id: "UB-13", membership_hash: "h13" },
+        coverage: { coverage_status: "COMPLETE", scanned_successfully_count: 13 },
+        freshness: { status: "LIVE" },
+      },
+      runPayload: {
+        status: "SUCCESS",
+        scanState: "COMPLETED",
+        datasetState: "CANDIDATES_AVAILABLE",
+        totalCandidates: 13,
+        gemsFound: 9,
+        stage2OpportunityCount: 9,
+        population: {
+          referenceUniverseCount: 13,
+          activeScreeningCount: 13,
+          currentOpportunityCount: 9,
+          stage2OpportunityCount: 9,
+          delistedRecordCount: 0,
+          unverifiedRecordCount: 0,
+          marketDataAsOf: "2026-11-30",
+          displayedDataAsOf: "2026-11-30",
+          displayedDataOldestAsOf: "2026-11-30",
+          displayedDataMixedDates: false,
+        },
+        capabilities: {
+          VALUE_GARP: {
+            status: "AVAILABLE",
+            universeScreening: "AVAILABLE",
+            singleAssetAnalysis: "AVAILABLE",
+            catalogType: "CURATED_REFERENCE_CATALOG",
+            countAuthority: "DYNAMIC_CATALOG",
+            matchedCount: 1,
+          },
+          VCP: {
+            status: "AVAILABLE",
+            universeScreening: "AVAILABLE",
+            singleAssetAnalysis: "AVAILABLE",
+            matchedCount: 1,
+            freshnessStatus: "LIVE",
+            populationDenominator: 13,
+            universeBuildId: "UB-13",
+            publicationDigest: "h13",
+            dataAsOf: "2026-11-30",
+          },
+          SMART_MONEY: {
+            status: "AVAILABLE",
+            universeScreening: "AVAILABLE",
+            singleAssetAnalysis: "AVAILABLE",
+            matchedCount: 9,
+            displayedStage2IntersectionCount: 9,
+            populationDenominator: 13,
+            coverageStatus: "PARTIAL",
+            freshnessStatus: "LIVE",
+            snapshotId: "SNAP_SM_PREVIEW_NOV30",
+            dataAsOf: "2026-11-30T00:00:00Z",
+          },
+        },
+        candidates: [buildSampleCandidate("BRK-B", { categories: ["SMART_MONEY"] })],
+      },
+    });
+
+    render(<RadarPage />);
+    const smTab = await screen.findByRole("tab", { name: /Smart Money/i });
+    fireEvent.click(smTab);
+    await waitFor(() => {
+      const banner = screen.getByTestId("smart-money-scope-banner").textContent || "";
+      expect(banner).toContain("13 Evaluated Issuers");
+      expect(banner).toContain("SNAP_SM_PREVIEW_NOV30");
+      expect(banner).toContain("Partial Coverage (PARTIAL)");
+    });
+  });
 });

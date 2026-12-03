@@ -1665,8 +1665,19 @@ class SmartMoneyScannerRunner:
             with conn.cursor() as cur:
                 try:
                     cur.execute(
-                        "SELECT accession_number, issuer_cik FROM sm_source_gaps "
-                        "WHERE status = 'OPEN' ORDER BY accession_number"
+                        """
+                        SELECT g.accession_number, g.issuer_cik
+                        FROM sm_source_gaps g
+                        WHERE g.status = 'OPEN'
+                          AND NOT EXISTS (
+                              SELECT 1
+                              FROM form4_raw_filings r
+                              JOIN sm_source_availability_ledger l
+                                ON l.accession_number = r.accession_number
+                              WHERE r.accession_number = g.accession_number
+                          )
+                        ORDER BY g.accession_number
+                        """
                     )
                     for acc, cik in cur.fetchall():
                         if acc not in open_gap_accessions:

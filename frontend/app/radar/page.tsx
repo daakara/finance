@@ -1799,11 +1799,18 @@ function RadarContent() {
                     </>
                   )}
                 </div>
-                {capabilities.SMART_MONEY?.dataAsOf && (
-                  <span className="text-[var(--text-2)]">
-                    Data As Of: <strong className="text-[var(--text-1)]">{capabilities.SMART_MONEY.dataAsOf}</strong>
-                  </span>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {capabilities.SMART_MONEY?.coverageStatus === 'PARTIAL' && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-amber-500/10 text-amber-300 border border-amber-500/30">
+                      ⚠️ Partial Coverage (PARTIAL)
+                    </span>
+                  )}
+                  {capabilities.SMART_MONEY?.dataAsOf && (
+                    <span className="text-[var(--text-2)]">
+                      Data As Of: <strong className="text-[var(--text-1)]">{capabilities.SMART_MONEY.dataAsOf}</strong>
+                    </span>
+                  )}
+                </div>
               </>
             )}
           </div>

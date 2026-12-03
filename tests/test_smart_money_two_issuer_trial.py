@@ -1912,6 +1912,12 @@ def test_canonical_only_partial_preview_snapshot_pg16(disposable_db, monkeypatch
 
     active_snap_id = "SNAP_SM_1792939989_48f30db6"
     cert_wm = datetime(2026, 10, 25, 14, 53, 8, 136422, tzinfo=timezone.utc)
+    jpm_recovered_open_gaps = [
+        "0001225208-26-007727",
+        "0001225208-26-008050",
+        "0001225208-26-008051",
+        "0001225208-26-008974",
+    ]
     brkb_unresolved = [
         "0001193125-26-397059",
         "0001193125-26-403089",
@@ -1999,10 +2005,57 @@ def test_canonical_only_partial_preview_snapshot_pg16(disposable_db, monkeypatch
                         gap_id, accession_number, issuer_cik, universe_build_id,
                         gap_type, description, detected_at, status
                     )
-                    VALUES (gen_random_uuid(), %s, '0001067983', 'UB-1',
-                            'HISTORICAL_BACKFILL_PARSE_FAILED', 'SEC_FORM4_ISSUER_MISMATCH', NOW(), 'OPEN')
+                    VALUES (gen_random_uuid(), %s, '0001067983', 'UB-COHORT-001',
+                            'HISTORICAL_BACKFILL_PARSE_FAILED', 'Malformed Form 4 XML', %s, 'OPEN')
                     """,
-                    (gap_acc,),
+                    (gap_acc, datetime(2026, 11, 29, 0, 0, tzinfo=timezone.utc)),
+                )
+
+            # JPM's 4 historical OPEN gap rows whose filings WERE recovered into canonical tables
+            for idx, jpm_acc in enumerate(jpm_recovered_open_gaps):
+                jpm_xml = f"<ownershipDocument><issuer><issuerCik>0000019617</issuerCik><issuerTradingSymbol>JPM</issuerTradingSymbol></issuer></ownershipDocument><!-- {jpm_acc} -->"
+                cur.execute(
+                    """
+                    INSERT INTO form4_raw_filings (
+                        accession_number, cik, ticker, company_name, filing_date,
+                        accepted_datetime, xml_content, content_hash, source_url
+                    )
+                    VALUES (%s, '0000019617', 'JPM', 'JPMorgan Chase', %s, %s, %s, %s, %s)
+                    """,
+                    (jpm_acc, date(2026, 9, 10 + idx), datetime(2026, 9, 10 + idx, 21, 0, tzinfo=timezone.utc), jpm_xml, _sha256(jpm_xml), f"https://www.sec.gov/Archives/{jpm_acc}.xml"),
+                )
+                cur.execute(
+                    """
+                    INSERT INTO form4_parsed_transactions (
+                        transaction_id, accession_number, transaction_date, transaction_code,
+                        shares, price_per_share, total_value_usd, reporting_owner_name,
+                        reporting_owner_role, ownership_type, is_derivative, signal_type,
+                        acquired_disposed, is_positive_buying_conviction, is_open_market_purchase_evidence
+                    )
+                    VALUES (%s, %s, %s, 'S', 50, 210, 10500, 'Officer', 'EVP', 'D', FALSE,
+                            'OPEN_MARKET_SALE', 'D', FALSE, FALSE)
+                    """,
+                    (f"{jpm_acc}:NON_DERIVATIVE:0", jpm_acc, date(2026, 9, 9 + idx)),
+                )
+                cur.execute(
+                    """
+                    INSERT INTO sm_source_availability_ledger (
+                        accession_number, public_availability_at, source, source_reference
+                    )
+                    VALUES (%s, %s, 'SEC_EDGAR_HISTORICAL_BACKFILL', %s)
+                    """,
+                    (jpm_acc, datetime(2026, 9, 10 + idx, 21, 0, tzinfo=timezone.utc), f"https://www.sec.gov/Archives/{jpm_acc}.xml"),
+                )
+                cur.execute(
+                    """
+                    INSERT INTO sm_source_gaps (
+                        gap_id, accession_number, issuer_cik, universe_build_id,
+                        gap_type, description, detected_at, status
+                    )
+                    VALUES (gen_random_uuid(), %s, '0000019617', 'UB-COHORT-001',
+                            'HISTORICAL_BACKFILL_FETCH_FAILED', 'Historical fetch failed before recovery', %s, 'OPEN')
+                    """,
+                    (jpm_acc, datetime(2026, 11, 20, 0, 0, tzinfo=timezone.utc)),
                 )
 
             # Proxy-only (no availability ledger row) for TSLA, ACLS, LLY, VRTX -> must stay PIPELINE_PENDING
@@ -2067,6 +2120,9 @@ def test_canonical_only_partial_preview_snapshot_pg16(disposable_db, monkeypatch
     assert len(cov_meta["excluded_proxy_accessions"]) == 4
 
     by_sym = {r["symbol"]: r["scanner_evidence"] for r in preview["results"]}
+    assert by_sym["JPM"]["observation_status"] == "VERIFIED"
+    assert by_sym["JPM"]["coverage_status"] == "SUPPORTED_SEC_ISSUER"
+    assert by_sym["JPM"]["unresolved_failures_count"] == 0
     assert by_sym["BRK-B"]["observation_status"] == "VERIFIED"
     assert by_sym["BRK-B"]["coverage_status"] == "PARTIAL"
     assert by_sym["BRK-B"]["unresolved_failures_count"] == 4
@@ -2074,7 +2130,11 @@ def test_canonical_only_partial_preview_snapshot_pg16(disposable_db, monkeypatch
         assert by_sym[sym]["observation_status"] == "PIPELINE_PENDING"
         assert by_sym[sym]["trade_count"] == 0
 
+    assert preview["snapshot"]["universe_size"] == 13
+    assert preview["universe"]["eligible_universe_count"] == 13
+
     # Active snapshot pointer and certified watermark must remain unchanged.
+    assert runner.get_active_or_latest_snapshot()["snapshot"]["snapshot_id"] == active_snap_id
     with psycopg2.connect(disposable_db) as conn, conn.cursor() as cur:
         cur.execute("SELECT active_snapshot_id FROM scanner_active_snapshots WHERE scan_type = 'SMART_MONEY'")
         assert cur.fetchone()[0] == active_snap_id
@@ -2083,8 +2143,34 @@ def test_canonical_only_partial_preview_snapshot_pg16(disposable_db, monkeypatch
 
     # Capabilities API must preserve PARTIAL coverage separate from observation status.
     caps = get_radar_capabilities(
-        vcp_snapshot={"status": "AVAILABLE", "snapshot": {"snapshot_id": "VCP_1", "universe_size": 500, "matched_count": 1}},
+        vcp_snapshot={"status": "AVAILABLE", "snapshot": {"snapshot_id": "VCP_1", "universe_size": 13, "matched_count": 1}},
         sm_snapshot=preview,
     )
     assert caps["SMART_MONEY"]["status"] == "AVAILABLE"
     assert caps["SMART_MONEY"]["coverageStatus"] == "PARTIAL"
+    assert caps["SMART_MONEY"]["populationDenominator"] == 13
+
+    # Rehearse activation and rollback on disposable PG16 via intended repository path (zero SEC egress).
+    act = repo.activate_prepared_snapshot(preview["snapshot"]["snapshot_id"], scan_type="SMART_MONEY", actor="rehearsal")
+    assert act["previous_active_snapshot_id"] == active_snap_id
+    active_after = runner.get_active_or_latest_snapshot()
+    assert active_after["snapshot"]["snapshot_id"] == act["activated_snapshot_id"]
+    assert active_after["coverage"]["coverage_status"] == "PARTIAL"
+    assert active_after["snapshot"]["universe_size"] == 13
+    active_caps = get_radar_capabilities(
+        vcp_snapshot={"status": "AVAILABLE", "snapshot": {"snapshot_id": "VCP_1", "universe_size": 13, "matched_count": 1}},
+        sm_snapshot=active_after,
+    )
+    assert active_caps["SMART_MONEY"]["coverageStatus"] == "PARTIAL"
+    assert active_caps["SMART_MONEY"]["populationDenominator"] == 13
+    with psycopg2.connect(disposable_db) as conn, conn.cursor() as cur:
+        cur.execute("SELECT MAX(certified_watermark) FROM sm_reconciliation_receipts")
+        assert cur.fetchone()[0] == cert_wm
+
+    rb = repo.rollback_active_snapshot(active_snap_id, scan_type="SMART_MONEY", actor="rehearsal")
+    assert rb["restored_snapshot_id"] == active_snap_id
+    restored = runner.get_active_or_latest_snapshot()
+    assert restored["snapshot"]["snapshot_id"] == active_snap_id
+    with psycopg2.connect(disposable_db) as conn, conn.cursor() as cur:
+        cur.execute("SELECT MAX(certified_watermark) FROM sm_reconciliation_receipts")
+        assert cur.fetchone()[0] == cert_wm
