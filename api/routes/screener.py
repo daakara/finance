@@ -667,7 +667,9 @@ def get_radar_capabilities(
         # Extract matched count from snapshot envelope or root
         snap_obj = sm_snapshot.get("snapshot", {}) if isinstance(sm_snapshot.get("snapshot"), dict) else {}
         u_obj = sm_snapshot.get("universe", {}) if isinstance(sm_snapshot.get("universe"), dict) else {}
-        cov_obj = sm_snapshot.get("coverage", {}) if isinstance(sm_snapshot.get("coverage"), dict) else {}
+        prov_obj = sm_snapshot.get("provenance", {}) if isinstance(sm_snapshot.get("provenance"), dict) else {}
+        raw_cov_obj = sm_snapshot.get("coverage") if isinstance(sm_snapshot.get("coverage"), dict) and sm_snapshot.get("coverage") else None
+        cov_obj = raw_cov_obj or (sm_snapshot.get("coverage_metadata") if isinstance(sm_snapshot.get("coverage_metadata"), dict) else None) or (prov_obj.get("coverage_metadata") if isinstance(prov_obj.get("coverage_metadata"), dict) else {})
         fresh_obj = sm_fresh_obj
 
         raw_matched = (
