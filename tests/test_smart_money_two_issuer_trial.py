@@ -2104,9 +2104,10 @@ def test_canonical_only_partial_preview_snapshot_pg16(disposable_db, monkeypatch
 
     repo = PostgresSmartMoneyRepository(dsn=disposable_db)
     runner = SmartMoneyScannerRunner(snapshot_store=repo, backend="postgres")
+    preview_universe = ["JPM", "BRK-B", "TSLA", "ACLS", "LLY", "VRTX", "NVDA", "AAPL", "MSFT", "AMZN", "GOOGL", "META", "V"]
     preview = runner.build_canonical_preview_snapshot(
         as_of_watermark="2026-11-30T23:59:59Z",
-        universe_symbols=["BRK-B", "TSLA", "ACLS", "LLY", "VRTX"],
+        universe_symbols=preview_universe,
         lookback_days=90,
         exclude_accessions=brkb_unresolved,
         persist=True,
