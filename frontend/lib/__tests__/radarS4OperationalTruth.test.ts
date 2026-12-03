@@ -177,7 +177,7 @@ describe("ARX-S4-RADAR-001 frontend operational truth", () => {
   });
 
   it("renders PARTIAL coverage copy distinctly for SMART_MONEY capability", () => {
-    const smPartial = getRadarEmptyStateCopy({
+    const smPartial = resolveRadarEmptyStateCopy({
       activeFilter: "SMART_MONEY",
       searchQuery: "",
       isTickerQuery: false,

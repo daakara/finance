@@ -1939,10 +1939,10 @@ def test_canonical_only_partial_preview_snapshot_pg16(disposable_db, monkeypatch
             )
             cur.execute(
                 """
-                INSERT INTO scanner_active_snapshots (scan_type, active_snapshot_id, activated_at)
-                VALUES ('SMART_MONEY', %s, %s)
+                INSERT INTO scanner_active_snapshots (scan_type, active_snapshot_id)
+                VALUES ('SMART_MONEY', %s)
                 """,
-                (active_snap_id, cert_wm),
+                (active_snap_id,),
             )
             cur.execute(
                 """

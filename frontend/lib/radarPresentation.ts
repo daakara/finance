@@ -403,7 +403,7 @@ export function resolveRadarEmptyStateCopy(params: {
     };
     SMART_MONEY?: {
       status?: string;
-      coverageStatus?: string;
+      coverageStatus?: string | null;
       matchedCount?: number | null;
       populationDenominator?: number | null;
       universeBuildId?: string | null;
