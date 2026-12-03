@@ -2256,6 +2256,7 @@ def test_canonical_empty_source_gaps_uses_transfer_audit_and_snapshot_metadata_p
     monkeypatch.setenv("SMART_MONEY_DATABASE_URL", disposable_db)
     monkeypatch.setenv("ARX_STORAGE_BACKEND", "postgres")
     monkeypatch.setenv("ARX_SMART_MONEY_POSTGRES_READ_ENABLED", "true")
+    monkeypatch.setenv("ARX_CONTINUOUS_INGESTION_AUTHORIZED", "true")
 
     repo = PostgresSmartMoneyRepository(dsn=disposable_db)
     runner = SmartMoneyScannerRunner(snapshot_store=repo, backend="postgres")
