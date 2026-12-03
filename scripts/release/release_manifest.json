@@ -1,5 +1,5 @@
 {
-  "release_candidate_commit": "ebeddd68ebd8a79665718c1b434b17bb5f0f4480",
+  "release_candidate_commit": "66940fd315fd4be8b0d2c29cd4aa56a6c9854cf8",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
   "total_files": 100,
   "qualification_policy_version": "2.2.0-D074A4",
@@ -814,8 +814,8 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "description": "Hardened diff integrity validation with approved PR registry through PR #345",
-      "sha256": "99ed3c7758fb978419fbe1d079018d22408659368b0cd7bb67f30432a4e7a3fd",
-      "size_bytes": 58281
+      "sha256": "8537cd86876c752a074bb79a52a207cc5db0d49427e6c5fe35707abcc59de36c",
+      "size_bytes": 58286
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
