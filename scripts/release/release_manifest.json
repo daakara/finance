@@ -1,7 +1,7 @@
 {
-  "release_candidate_commit": "7c1a4cd65194225f843cf8248bf40965b224e0fe",
+  "release_candidate_commit": "4637fe2e5a9b5e518f20fb0ff458a4e7009b219f",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 120,
+  "total_files": 121,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -916,6 +916,14 @@
       "governing_requirement": "Issue #165/#231: presentation-only held scoring labels and separate historical coverage from issuer support",
       "sha256": "35deae6ceeae171d69822197517406f1c336bc2d5979559474e538d70514a304",
       "size_bytes": 25864
+    },
+    "tests/test_sm_act_027_postgres_projection.py": {
+      "operation": "M",
+      "originating_pr_number": 345,
+      "originating_commit": "4637fe2e5a9b5e518f20fb0ff458a4e7009b219f",
+      "governing_requirement": "PR #349: Align SM-ACT-027 PG16 fixture with PR #345 HOLD_SEC_001 authorization gate (#165)",
+      "sha256": "393c4d5d96ba37e63979b564be685a458823d057c88ed9838e52c3632d9ad8d4",
+      "size_bytes": 7931
     },
     "tests/test_sm_data_gov_001_integrity.py": {
       "operation": "M",
