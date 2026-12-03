@@ -1,5 +1,5 @@
 {
-  "release_candidate_commit": "0169051ed1599288f4c0e765dc520b0fc1389192",
+  "release_candidate_commit": "de48036d9ba64da504c46921a3035cfc7f47e55c",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
   "total_files": 102,
   "qualification_policy_version": "2.2.0-D074A4",
@@ -816,10 +816,10 @@
     "analyst_dashboard/smart_money/storage/postgres_repository.py": {
       "operation": "M",
       "originating_pr_number": 345,
-      "originating_commit": "c999a7045bab8231d3d2fc2bb632b1ac4bd46610",
+      "originating_commit": "de48036d9ba64da504c46921a3035cfc7f47e55c",
       "governing_requirement": "PR #348: Offline PARTIAL Smart Money preview snapshot, gap reconciliation, and activation/rollback (Issue #165)",
-      "sha256": "4bd60caaa4bce49a16550a8393b3a19aaba9616ee13b84ae2fa5c2a5c28bba63",
-      "size_bytes": 139269
+      "sha256": "f3db137c9d534b0c8653e6de2e781fb4eb040d841fe124e20e5c587392675b18",
+      "size_bytes": 140012
     }
   },
   "qualification_framework_files": {
