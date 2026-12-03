@@ -1,5 +1,5 @@
 {
-  "release_candidate_commit": "c999a7045bab8231d3d2fc2bb632b1ac4bd46610",
+  "release_candidate_commit": "0169051ed1599288f4c0e765dc520b0fc1389192",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
   "total_files": 102,
   "qualification_policy_version": "2.2.0-D074A4",
@@ -800,10 +800,10 @@
     "tests/test_smart_money_two_issuer_trial.py": {
       "operation": "M",
       "originating_pr_number": 345,
-      "originating_commit": "c999a7045bab8231d3d2fc2bb632b1ac4bd46610",
+      "originating_commit": "0169051ed1599288f4c0e765dc520b0fc1389192",
       "governing_requirement": "PR #348: Offline PARTIAL Smart Money preview snapshot, gap reconciliation, and activation/rollback (Issue #165)",
-      "sha256": "9d35f0e38d1f9ee95d2a173c4f90291c9c729ce7f40ce287fd3a46b277087ef7",
-      "size_bytes": 103062
+      "sha256": "0e02665820185f33829ad64173c6eca5278c05e9152f2a255f0f2b077ccb4568",
+      "size_bytes": 103163
     },
     "analyst_dashboard/analyzers/scanner_contract.py": {
       "operation": "M",
