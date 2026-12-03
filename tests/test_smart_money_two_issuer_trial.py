@@ -2060,10 +2060,11 @@ def test_canonical_only_partial_preview_snapshot_pg16(disposable_db, monkeypatch
     )
 
     snap_meta = preview["snapshot"]
+    cov_meta = preview["provenance"]["coverage_metadata"]
     assert snap_meta["publication_decision"] == "QUARANTINE"
-    assert snap_meta["coverage_metadata"]["coverage_status"] == "PARTIAL"
-    assert snap_meta["coverage_metadata"]["excluded_unresolved_accessions"] == sorted(brkb_unresolved)
-    assert len(snap_meta["coverage_metadata"]["excluded_proxy_accessions"]) == 4
+    assert cov_meta["coverage_status"] == "PARTIAL"
+    assert cov_meta["excluded_unresolved_accessions"] == sorted(brkb_unresolved)
+    assert len(cov_meta["excluded_proxy_accessions"]) == 4
 
     by_sym = {r["symbol"]: r["scanner_evidence"] for r in preview["results"]}
     assert by_sym["BRK-B"]["observation_status"] == "VERIFIED"
