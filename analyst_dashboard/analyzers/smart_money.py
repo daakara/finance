@@ -2084,7 +2084,7 @@ class SmartMoneyEngine:
     }
 
     @staticmethod
-    def _resolve_dated_as_of_cutoff(evaluation_date: str) -> tuple[date, str]:
+    def _resolve_dated_as_of_cutoff(evaluation_date: str) -> tuple[Any, str]:
         """Resolve a dated evaluation_date to (eval_date, UTC ISO-8601 as_of cutoff) or fail closed."""
         raw = str(evaluation_date).strip() if evaluation_date is not None else ""
         if not raw:
