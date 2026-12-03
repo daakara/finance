@@ -1,7 +1,7 @@
 {
-  "release_candidate_commit": "e004b6eaf21ca23ec5597edba2cf895eafbe8e6b",
+  "release_candidate_commit": "7c1a4cd65194225f843cf8248bf40965b224e0fe",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 119,
+  "total_files": 120,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -12,6 +12,14 @@
       "originating_pr_number": 323,
       "originating_commit": "478243106f57a49c9a6ced05867ccac792b898f5",
       "governing_requirement": "PR #323: dynamic provider-backed asset discovery without scoring/identity promotion"
+    },
+    ".github/workflows/sm-continuous-authorization.yml": {
+      "operation": "M",
+      "originating_pr_number": 346,
+      "originating_commit": "e4a1830c51e70f17fbd6253659a623900326b2db",
+      "governing_requirement": "PR #346: qualify cohort canonical transfer runner (#165)",
+      "sha256": "712ce6e30b7863ae4bfa24c7a682d94a374321a99731a66ff46e8e7fbd8d56fc",
+      "size_bytes": 4057
     },
     ".gitignore": {
       "operation": "M",
