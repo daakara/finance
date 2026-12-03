@@ -504,6 +504,6 @@ describe("ARX-S4-RADAR-001 UI Desktop & Mobile State Rendering", () => {
       expect(banner).toContain("Partial: BRK-B (PARTIAL)");
       expect(banner).toContain("Pending (excluded): TSLA, ACLS, LLY, VRTX (PIPELINE_PENDING)");
     });
-    expect(screen.getByTestId("radar-desktop-row-BRK-B").textContent).toContain("PARTIAL");
+    expect(screen.getByTestId("radar-mobile-card-BRK-B").textContent).toContain("PARTIAL");
   });
 });
