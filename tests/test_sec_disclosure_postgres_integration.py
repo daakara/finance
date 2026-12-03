@@ -1739,7 +1739,7 @@ def _seed_canonical(can_dsn: str, total_rows: int = 55) -> None:
                     )
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """,
-                    (acc, cik, ticker, ticker, date(2026, 10, 15), ts, xml, ch, f"https://www.sec.gov/Archives/{acc}.xml"),
+                    (acc, cik, ticker, ticker, datetime.date(2026, 10, 15), ts, xml, ch, f"https://www.sec.gov/Archives/{acc}.xml"),
                 )
                 cur.execute(
                     """
@@ -1750,7 +1750,7 @@ def _seed_canonical(can_dsn: str, total_rows: int = 55) -> None:
                     )
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """,
-                    (f"tx-can-{idx}", acc, date(2026, 10, 14), "S", 100, 10, 1000, "Insider", "Officer", "D"),
+                    (f"tx-can-{idx}", acc, datetime.date(2026, 10, 14), "S", 100, 10, 1000, "Insider", "Officer", "D"),
                 )
                 if idx >= 9:
                     cur.execute(
@@ -1785,7 +1785,7 @@ def _seed_cohort(coh_dsn: str) -> str:
                         )
                         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
                         """,
-                        (acc, cik, ticker, ticker, date(2026, 11, 17), ts, xml, ch, f"https://www.sec.gov/Archives/{acc}.xml"),
+                        (acc, cik, ticker, ticker, datetime.date(2026, 11, 17), ts, xml, ch, f"https://www.sec.gov/Archives/{acc}.xml"),
                     )
                     # Distribute 617 transactions across 164 filings (first 125 get 4 txns = 500, remaining 39 get 3 txns = 117).
                     n_tx = 4 if len(pairs) <= 125 else 3
@@ -1804,7 +1804,7 @@ def _seed_cohort(coh_dsn: str) -> str:
                             (
                                 f"{acc}:NON_DERIVATIVE:{j}",
                                 acc,
-                                date(2026, 11, 16),
+                                datetime.date(2026, 11, 16),
                                 "P",
                                 50,
                                 20,
@@ -1973,7 +1973,7 @@ def test_mid_transaction_hash_conflict_rolls_back_all_writes_pg16(pg16_pair):
                     "0001403161",
                     "V",
                     "V",
-                    date(2026, 11, 17),
+                    datetime.date(2026, 11, 17),
                     datetime.datetime(2026, 11, 17, 21, 0, 0, tzinfo=datetime.timezone.utc),
                     xml,
                     _sha256(xml),
