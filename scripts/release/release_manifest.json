@@ -1,7 +1,7 @@
 {
-  "release_candidate_commit": "ad0108205ac78562a429c79b75842e0d1ba7df63",
+  "release_candidate_commit": "e004b6eaf21ca23ec5597edba2cf895eafbe8e6b",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 102,
+  "total_files": 103,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -528,9 +528,9 @@
     "frontend/components/__tests__/RadarPageRenderTruth.test.tsx": {
       "operation": "A",
       "originating_pr_number": 345,
-      "originating_commit": "ad0108205ac78562a429c79b75842e0d1ba7df63",
+      "originating_commit": "e004b6eaf21ca23ec5597edba2cf895eafbe8e6b",
       "governing_requirement": "PR #348: Offline PARTIAL Smart Money preview snapshot, gap reconciliation, and activation/rollback (Issue #165)",
-      "sha256": "3058f278e0b5c8d67e9254e7ec6954363b60aa38152f22e40b067c040df473e8",
+      "sha256": "cceb82a1a087912ede3f99ab8a3b9960a33d164832985aa849802d9dd16aa973",
       "size_bytes": 18762
     },
     "frontend/lib/__tests__/radarS4OperationalTruth.test.ts": {
@@ -820,6 +820,14 @@
       "governing_requirement": "PR #348: Offline PARTIAL Smart Money preview snapshot, gap reconciliation, and activation/rollback (Issue #165)",
       "sha256": "f3db137c9d534b0c8653e6de2e781fb4eb040d841fe124e20e5c587392675b18",
       "size_bytes": 140012
+    },
+    "frontend/lib/radarRanking.ts": {
+      "operation": "M",
+      "originating_pr_number": 345,
+      "originating_commit": "e004b6eaf21ca23ec5597edba2cf895eafbe8e6b",
+      "governing_requirement": "PR #348: Offline PARTIAL Smart Money preview snapshot, gap reconciliation, and activation/rollback (Issue #165)",
+      "sha256": "2e0029d56737f29dc3797a3fb4d6715836856d056b16529124e148550b775967",
+      "size_bytes": 10357
     }
   },
   "qualification_framework_files": {
