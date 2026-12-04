@@ -1233,11 +1233,11 @@
       "governing_requirement": "PR #370: unit and PG16 regression tests for 2-CIK catalog discovery (#165)"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "operation": "A",
+      "operation": "M",
       "sha256": "3230614e8d0aed8271bb982d0d5c13629138a93475848d4efaf59afc2c92b120",
       "size_bytes": 58386,
-      "originating_pr_number": null,
-      "governing_requirement": null
+      "originating_pr_number": 370,
+      "governing_requirement": "PR #370: register PR #370 alongside PR #369 in approved PR registry (#165)"
     }
   },
   "qualification_framework_files": {
@@ -1247,7 +1247,7 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #369 (incl. #364)",
+      "description": "Hardened diff integrity validation with approved PR registry through PR #370 (incl. #364, #369)",
       "sha256": "3230614e8d0aed8271bb982d0d5c13629138a93475848d4efaf59afc2c92b120",
       "size_bytes": 58386
     },
