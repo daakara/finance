@@ -2322,7 +2322,12 @@ class SmartMoneyEngine:
                             am_pit_filter = ""
                             part_pit_filter = ""
                             re_pit_filter = ""
-                            pg_params = [clean_sym, sec_cik, sec_cik, cutoff_str, cutoff_str]
+                            if sec_cik:
+                                issuer_filter_sql = "(f.ticker = %s OR f.cik = %s)"
+                                pg_params = [clean_sym, sec_cik, cutoff_str, cutoff_str]
+                            else:
+                                issuer_filter_sql = "f.ticker = %s"
+                                pg_params = [clean_sym, cutoff_str, cutoff_str]
                             if as_of_watermark:
                                 if replay_mode == "ARX_OBSERVED":
                                     pit_sql = " AND COALESCE(av.recorded_at, f.created_at) <= %s AND f.filing_date <= %s"
@@ -2351,7 +2356,7 @@ class SmartMoneyEngine:
                                 FROM form4_parsed_transactions tx
                                 JOIN form4_raw_filings f ON tx.accession_number = f.accession_number
                                 JOIN sm_source_availability_ledger av ON tx.accession_number = av.accession_number
-                                WHERE (f.ticker = %s OR (%s IS NOT NULL AND f.cik = %s)) AND (f.filing_date >= %s OR tx.transaction_date >= %s)
+                                WHERE {issuer_filter_sql} AND (f.filing_date >= %s OR tx.transaction_date >= %s)
                                   {pit_sql}
                                   -- 1. Exclude unresolved or ambiguous amendments
                                   AND NOT EXISTS (
