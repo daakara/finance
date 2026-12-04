@@ -1,7 +1,7 @@
 {
   "release_candidate_commit": "693ea46d53c151cda20fd526253ef64d5fcee09b",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 140,
+  "total_files": 142,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -887,11 +887,11 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "operation": "M",
-      "originating_pr_number": 356,
-      "originating_commit": "ee12afa36f0fce5e24bbc45261e7e14bf4369e48",
-      "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
-      "sha256": "feb2df253c0fbbf6351f98f17869032c476101746102e3bc901ade63ac978b98",
-      "size_bytes": 58331
+      "originating_pr_number": 358,
+      "originating_commit": "186d839f5fcd8678eda0753a530842d6ad371666",
+      "governing_requirement": "PR #358: Prod-lineage VCP definition and strategy content differentiation (PR #338 VCP scope)",
+      "sha256": "10aebbfc14cb38281abb94f5fcba7856e21940b8dfaef1641c9593415fa5305e",
+      "size_bytes": 58336
     },
     "scripts/research/acquire_nvda_fundamentals.py": {
       "operation": "A",
@@ -1124,6 +1124,22 @@
       "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
       "sha256": "7ff4cffc685317bdaaf0dde42f4331b5604497be7d33b2db6746d31786d247fb",
       "size_bytes": 2170
+    },
+    "frontend/app/strategy/[type]/page.tsx": {
+      "operation": "M",
+      "originating_pr_number": 358,
+      "originating_commit": "186d839f5fcd8678eda0753a530842d6ad371666",
+      "governing_requirement": "PR #358: Prod-lineage VCP definition and strategy content differentiation (PR #338 VCP scope)",
+      "sha256": "b8012efda1b7fd569cc08b72a44829470c332969d55be219f1cc01ad3c6d23de",
+      "size_bytes": 14075
+    },
+    "frontend/lib/glossaryCatalog.ts": {
+      "operation": "M",
+      "originating_pr_number": 358,
+      "originating_commit": "186d839f5fcd8678eda0753a530842d6ad371666",
+      "governing_requirement": "PR #358: Prod-lineage VCP definition and strategy content differentiation (PR #338 VCP scope)",
+      "sha256": "45c74aec50975b61eb38f7ebfb036cf987cb23c3ef8aceac4ece788dea4a59b3",
+      "size_bytes": 21362
     }
   },
   "qualification_framework_files": {
@@ -1133,9 +1149,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #356",
-      "sha256": "feb2df253c0fbbf6351f98f17869032c476101746102e3bc901ade63ac978b98",
-      "size_bytes": 58331
+      "description": "Hardened diff integrity validation with approved PR registry through PR #358",
+      "sha256": "10aebbfc14cb38281abb94f5fcba7856e21940b8dfaef1641c9593415fa5305e",
+      "size_bytes": 58336
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
