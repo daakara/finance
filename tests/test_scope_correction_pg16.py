@@ -750,3 +750,126 @@ def test_pg16_canonical_watermark_governing_receipt_and_active_snapshot_unchange
         conn.commit()
     _assert_canonical_invariants()
     _assert_mirrored_receipt_verbatim()
+
+
+def test_pg16_verified_zero_gap_precedence_over_stale_active_snapshot_and_web_role_fallback(
+    seeded_pg16_dsn: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With the old active snapshot still reporting 4 BRK-B disputes and canonical v2
+    correction in place:
+      1) A readable role (builder) sees verified zero effective BRK-B disputes, 9/13
+         issuers data-complete, and overall PARTIAL with ACLS, LLY, TSLA, VRTX pending.
+      2) A production-equivalent smart_money_web role (lacking SELECT on sm_source_gaps)
+         preserves the active-snapshot fallback cleanly without failing closed to 0.
+    """
+    from urllib.parse import urlparse, urlunparse
+    from analyst_dashboard.analyzers.smart_money import SmartMoneyEngine
+
+    stale_results = [
+        {
+            "symbol": "BRK-B",
+            "scanner_evidence": {
+                "coverage_status": "PARTIAL",
+                "unresolved_failures_count": 4,
+            },
+        }
+    ]
+    active_snap_id = "SNAP_SM_ACTIVE_1796324209_e90a65f5"
+    with psycopg2.connect(seeded_pg16_dsn) as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO scanner_snapshots (
+                snapshot_id, scanner_id, run_id, api_contract_version, ruleset_version,
+                evidence_schema_version, score_model_version, data_provenance_version,
+                universe_version, freshness_policy_version, implementation_release_sha,
+                semantic_fingerprint, generated_at, data_as_of, status_at_publication,
+                universe_id, universe_size, matched_count, results_json, provenance_json,
+                freshness_json, publication_decision
+            ) VALUES (
+                %s, 'smart_money', 'run_stale', '1.0', '1.0',
+                '1.0', '1.0', '1.0', '1.0', '1.0',
+                'ea5088ba175eb55c3787e8d4de5f72871051b2c1', 'fp_stale',
+                '2026-11-30T23:59:59+00:00', '2026-11-30T23:59:59+00:00', 'PARTIAL',
+                'u_13', 13, 9, %s, '{}'::jsonb, '{}'::jsonb, 'PUBLISH'
+            )
+            """,
+            (active_snap_id, Json(stale_results)),
+        )
+        cur.execute(
+            """
+            INSERT INTO scanner_active_snapshots (scan_type, active_snapshot_id, published_by)
+            VALUES ('SMART_MONEY', %s, 'operator_activation')
+            ON CONFLICT (scan_type) DO UPDATE SET active_snapshot_id = EXCLUDED.active_snapshot_id
+            """,
+            (active_snap_id,),
+        )
+        cur.execute(
+            """
+            DO $$
+            BEGIN
+                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'smart_money_web') THEN
+                    CREATE ROLE smart_money_web WITH LOGIN PASSWORD 'web_test_pw';
+                ELSE
+                    ALTER ROLE smart_money_web WITH LOGIN PASSWORD 'web_test_pw';
+                END IF;
+            END $$;
+            """
+        )
+        cur.execute("GRANT USAGE ON SCHEMA public TO smart_money_web;")
+        cur.execute(
+            """
+            GRANT SELECT ON
+                scanner_snapshots,
+                scanner_active_snapshots,
+                form4_parsed_transactions,
+                form4_raw_filings,
+                sm_amendments,
+                governed_issuers,
+                sm_source_availability_ledger,
+                sm_reconciliation_receipts,
+                sm_audit_events
+            TO smart_money_web;
+            """
+        )
+        cur.execute("REVOKE ALL ON sm_source_gaps FROM smart_money_web, PUBLIC;")
+        conn.commit()
+
+    _append_scope_correction_idempotent(seeded_pg16_dsn)
+
+    # 1. Builder / readable-gap role: verified zero takes precedence over stale active snapshot
+    monkeypatch.setenv("ARX_STORAGE_BACKEND", "postgres")
+    monkeypatch.setenv("SMART_MONEY_DATABASE_URL", seeded_pg16_dsn)
+    monkeypatch.setenv("DATABASE_URL", seeded_pg16_dsn)
+    monkeypatch.setenv("ARX_CONTINUOUS_INGESTION_AUTHORIZED", "true")
+
+    preview = SmartMoneyScannerRunner().build_canonical_preview_snapshot(
+        as_of_watermark="2026-11-30T23:59:59+00:00",
+        universe_symbols=UNIVERSE_13,
+        persist=False,
+    )
+    cov = preview["provenance"]["coverage_metadata"]
+    assert cov["coverage_status"] == "PARTIAL"
+    assert cov["data_complete_count"] == 9
+    assert cov["partial_issuers"] == []
+    assert cov["pending_issuers"] == ["ACLS", "LLY", "TSLA", "VRTX"]
+    brkb_ev = next(r["scanner_evidence"] for r in preview["results"] if r["symbol"] == "BRK-B")
+    assert brkb_ev["unresolved_failures_count"] == 0
+    assert brkb_ev["coverage_status"] == "SUPPORTED_SEC_ISSUER"
+
+    # 2. Production-equivalent smart_money_web role: sm_source_gaps unreadable -> preserves fallback
+    u = urlparse(seeded_pg16_dsn)
+    web_host = u.hostname or ""
+    web_port = f":{u.port}" if u.port else ""
+    web_dsn = urlunparse(u._replace(netloc=f"smart_money_web:web_test_pw@{web_host}{web_port}"))
+    monkeypatch.setenv("SMART_MONEY_DATABASE_URL", web_dsn)
+    monkeypatch.setenv("DATABASE_URL", web_dsn)
+
+    web_eval = SmartMoneyEngine.evaluate_smart_money_feeds(
+        symbol="BRK-B",
+        window_days=90,
+        as_of="2026-11-30T23:59:59+00:00",
+    )
+    sec_feed = web_eval["feeds"]["sec_form4"]
+    assert sec_feed["unresolved_failures_count"] == 4
+    assert sec_feed["coverage_status"] == "PARTIAL"
