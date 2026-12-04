@@ -1,7 +1,7 @@
 {
   "release_candidate_commit": "693ea46d53c151cda20fd526253ef64d5fcee09b",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 138,
+  "total_files": 140,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -359,11 +359,11 @@
     },
     "frontend/app/radar/page.tsx": {
       "operation": "M",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "43611c802841ebd85e3a91461b9466ab07b8efcdbfa792846d3b7326849e195b",
-      "size_bytes": 141648
+      "originating_pr_number": 356,
+      "originating_commit": "ee12afa36f0fce5e24bbc45261e7e14bf4369e48",
+      "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
+      "sha256": "1cce261e002ba4e3ee77752cedd8ee96cd575eef86a0b4df7a284571b9df3852",
+      "size_bytes": 142578
     },
     "frontend/app/screener/page.tsx": {
       "operation": "M",
@@ -375,11 +375,11 @@
     },
     "frontend/app/setups/page.tsx": {
       "operation": "M",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "e0e2cf13c4ee3aa6b246b5487fd95c9c75548f7b620644696ad163dce9e2576e",
-      "size_bytes": 61627
+      "originating_pr_number": 356,
+      "originating_commit": "ee12afa36f0fce5e24bbc45261e7e14bf4369e48",
+      "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
+      "sha256": "63f98152ee762d406901f6a63444216fe9c6bc672c4e47d9023077405dac2ad4",
+      "size_bytes": 62753
     },
     "frontend/app/smart-money/page.tsx": {
       "operation": "M",
@@ -887,11 +887,11 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "operation": "M",
-      "originating_pr_number": 355,
-      "originating_commit": "2abe066405cab4b81418f7c4927d334b6d5aaff1",
-      "governing_requirement": "PR #355: honor verified BRK-B issuer scope corrections (#165)",
-      "sha256": "7fd05e96c93d69ad6c04f3354c01caaa9973b9cfe463e83cbcf3168ddd84e225",
-      "size_bytes": 58326
+      "originating_pr_number": 356,
+      "originating_commit": "ee12afa36f0fce5e24bbc45261e7e14bf4369e48",
+      "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
+      "sha256": "feb2df253c0fbbf6351f98f17869032c476101746102e3bc901ade63ac978b98",
+      "size_bytes": 58331
     },
     "scripts/research/acquire_nvda_fundamentals.py": {
       "operation": "A",
@@ -1108,6 +1108,22 @@
       "governing_requirement": "PR #355: honor verified BRK-B issuer scope corrections (#165)",
       "sha256": "d3d06f02aa0d7766cae73276d65f3f141616ff218c5444d177dc4cc958e4791e",
       "size_bytes": 35210
+    },
+    "frontend/app/guide/page.tsx": {
+      "operation": "M",
+      "originating_pr_number": 356,
+      "originating_commit": "ee12afa36f0fce5e24bbc45261e7e14bf4369e48",
+      "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
+      "sha256": "3fdc31ed606662acef2d0243d0c8937f0e61e1ced2b61390d0e8fceeabc8787b",
+      "size_bytes": 5588
+    },
+    "frontend/app/screener/layout.tsx": {
+      "operation": "M",
+      "originating_pr_number": 356,
+      "originating_commit": "ee12afa36f0fce5e24bbc45261e7e14bf4369e48",
+      "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
+      "sha256": "7ff4cffc685317bdaaf0dde42f4331b5604497be7d33b2db6746d31786d247fb",
+      "size_bytes": 2170
     }
   },
   "qualification_framework_files": {
@@ -1117,9 +1133,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Diff integrity validator with approved PR registry through PR #355",
-      "sha256": "7fd05e96c93d69ad6c04f3354c01caaa9973b9cfe463e83cbcf3168ddd84e225",
-      "size_bytes": 58326
+      "description": "Hardened diff integrity validation with approved PR registry through PR #356",
+      "sha256": "feb2df253c0fbbf6351f98f17869032c476101746102e3bc901ade63ac978b98",
+      "size_bytes": 58331
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
