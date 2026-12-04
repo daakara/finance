@@ -23,8 +23,20 @@ SCOPE_DAILY_10 = "DAILY_10_ISSUER_FORM4"
 SCOPE_TRIAL_2 = "RECURRING_2_ISSUER_FORM4_TRIAL"
 SCOPE_TRIAL_10 = "RECURRING_10_ISSUER_FORM4_PILOT"
 SCOPE_HISTORICAL_BACKFILL = "HISTORICAL_BACKFILL"
+SCOPE_BRKB_DOC_VERIFY = "BRKB_DOC_VERIFICATION_READ_ONLY"
 HISTORICAL_BACKFILL_MAX_WINDOW_SECONDS = 15 * 60
 HISTORICAL_BACKFILL_MAX_ATTEMPTS = 12
+BRKB_DOC_VERIFY_MAX_WINDOW_SECONDS = 15 * 60
+BRKB_DOC_VERIFY_MAX_ATTEMPTS = 4
+BRKB_DOC_VERIFY_TICKER = "BRK-B"
+BRKB_DOC_VERIFY_CIK = "0001067983"
+BRKB_DOC_VERIFY_TARGETS: dict[str, str] = {
+    "0001193125-26-397059": "https://www.sec.gov/Archives/edgar/data/1067983/000119312526397059/ownership.xml",
+    "0001193125-26-403089": "https://www.sec.gov/Archives/edgar/data/1067983/000119312526403089/ownership.xml",
+    "0001193125-26-409451": "https://www.sec.gov/Archives/edgar/data/1067983/000119312526409451/ownership.xml",
+    "0001193125-26-414744": "https://www.sec.gov/Archives/edgar/data/1067983/000119312526414744/ownership.xml",
+}
+BRKB_DOC_VERIFY_ALLOWLIST_SHA256 = "fe0724ae427d1bc6431bb9043bbee880531cc046103f9383162cfa3c68af8e94"
 HISTORICAL_BACKFILL_JPM_TICKER = "JPM"
 HISTORICAL_BACKFILL_JPM_CIK = "0000019617"
 HISTORICAL_BACKFILL_JPM_ACCESSIONS = (
@@ -183,7 +195,13 @@ def require_continuous_authorization(
         raise RuntimeError("CONTINUOUS_AUTH_OWNER_REQUIRED")
 
     scope = values.get("ARX_CONTINUOUS_AUTH_SCOPE")
-    if scope not in (SCOPE_DAILY_10, SCOPE_TRIAL_2, SCOPE_TRIAL_10, SCOPE_HISTORICAL_BACKFILL):
+    if scope not in (
+        SCOPE_DAILY_10,
+        SCOPE_TRIAL_2,
+        SCOPE_TRIAL_10,
+        SCOPE_HISTORICAL_BACKFILL,
+        SCOPE_BRKB_DOC_VERIFY,
+    ):
         raise RuntimeError("CONTINUOUS_AUTH_SCOPE_MISMATCH")
 
     if values.get("ARX_CONTINUOUS_AUTH_UNIVERSE_ID") != _UNIVERSE:
@@ -239,6 +257,19 @@ def require_continuous_authorization(
             raise RuntimeError("BACKFILL_ACCESSION_OUT_OF_SCOPE")
         issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
         expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
+    elif scope == SCOPE_BRKB_DOC_VERIFY:
+        if not issuers or len(issuers) != 1:
+            raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+        item = issuers[0]
+        t = (item.get("ticker") or "").strip().upper()
+        c = str(item.get("cik", "")).strip().zfill(10)
+        if t != BRKB_DOC_VERIFY_TICKER or c != BRKB_DOC_VERIFY_CIK:
+            raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+        allowlist_sha = (values.get("ARX_DOC_VERIFY_ALLOWLIST_SHA256") or "").strip().lower()
+        if allowlist_sha != BRKB_DOC_VERIFY_ALLOWLIST_SHA256:
+            raise RuntimeError("DOC_VERIFY_ALLOWLIST_MISMATCH")
+        issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
+        expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
     else:
         issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
         expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
@@ -249,13 +280,21 @@ def require_continuous_authorization(
     max_window = (
         HISTORICAL_BACKFILL_MAX_WINDOW_SECONDS
         if scope == SCOPE_HISTORICAL_BACKFILL
-        else _MAX_SECONDS
+        else (
+            BRKB_DOC_VERIFY_MAX_WINDOW_SECONDS
+            if scope == SCOPE_BRKB_DOC_VERIFY
+            else _MAX_SECONDS
+        )
     )
     if window <= 0 or window > max_window:
         raise RuntimeError(
             "BACKFILL_WINDOW_EXCEEDED"
             if scope == SCOPE_HISTORICAL_BACKFILL and window > max_window
-            else "CONTINUOUS_AUTH_WINDOW_INVALID"
+            else (
+                "DOC_VERIFY_WINDOW_EXCEEDED"
+                if scope == SCOPE_BRKB_DOC_VERIFY and window > max_window
+                else "CONTINUOUS_AUTH_WINDOW_INVALID"
+            )
         )
     if current < issued:
         raise RuntimeError("CONTINUOUS_AUTH_NOT_YET_VALID")
