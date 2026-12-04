@@ -207,6 +207,7 @@ CREATE TABLE IF NOT EXISTS scanner_active_snapshots (
 CREATE TABLE IF NOT EXISTS governed_issuers (
     cik VARCHAR(16) PRIMARY KEY,
     ticker VARCHAR(16) NOT NULL,
+    ticker_aliases JSONB NOT NULL DEFAULT '[]'::jsonb,
     company_name TEXT NOT NULL,
     sic VARCHAR(8),
     fiscal_year_end VARCHAR(8),
@@ -216,7 +217,9 @@ CREATE TABLE IF NOT EXISTS governed_issuers (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE governed_issuers ADD COLUMN IF NOT EXISTS ticker_aliases JSONB NOT NULL DEFAULT '[]'::jsonb;
 CREATE INDEX IF NOT EXISTS idx_governed_ticker ON governed_issuers(ticker);
+CREATE INDEX IF NOT EXISTS idx_governed_ticker_aliases ON governed_issuers USING GIN (ticker_aliases);
 
 -- 10. Append-Only Audit Event Ledger
 CREATE TABLE IF NOT EXISTS sm_audit_events (

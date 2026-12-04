@@ -1748,6 +1748,7 @@ class SmartMoneyScannerRunner:
         results: List[Dict[str, Any]] = []
         unavailable_reasons: Dict[str, str] = {}
         verified_count = 0
+        verified_zero_count = 0
         partial_issuers: List[str] = []
         pending_issuers: List[str] = []
 
@@ -1766,15 +1767,18 @@ class SmartMoneyScannerRunner:
             elif sym == "BRK-B" and open_gap_accessions:
                 unresolved_cnt = max(unresolved_cnt, len(open_gap_accessions))
 
+            is_data_complete = obs_status in ("VERIFIED", "VERIFIED_ZERO")
             issuer_cov = (
                 "PARTIAL"
                 if unresolved_cnt > 0
-                else ("PENDING" if obs_status != "VERIFIED" else (sec_feed.get("coverage_status") or "SUPPORTED_SEC_ISSUER"))
+                else ("PENDING" if not is_data_complete else (sec_feed.get("coverage_status") or "SUPPORTED_SEC_ISSUER"))
             )
             if issuer_cov == "PARTIAL":
                 partial_issuers.append(sym)
             if obs_status == "VERIFIED":
                 verified_count += 1
+            elif obs_status == "VERIFIED_ZERO":
+                verified_zero_count += 1
             else:
                 pending_issuers.append(sym)
                 unavailable_reasons[sym] = obs_status
@@ -1823,15 +1827,17 @@ class SmartMoneyScannerRunner:
             "membership_hash": compute_hash(clean_symbols),
             "construction_status": "COMPLETE",
         }
+        data_complete_total = verified_count + verified_zero_count - len(partial_issuers)
         coverage_metadata = {
             "coverage_status": "PARTIAL",
-            "data_complete_count": verified_count - len(partial_issuers),
+            "data_complete_count": data_complete_total,
             "scanned_successfully_count": len(clean_symbols),
             "matched_count": verified_count,
+            "verified_zero_count": verified_zero_count,
             "unavailable_symbol_count": len(pending_issuers),
             "unresolved_symbol_count": len(partial_issuers),
-            "data_completeness_pct": round(((verified_count - len(partial_issuers)) / max(1, len(clean_symbols))) * 100.0, 2),
-            "scan_coverage_pct": round((verified_count / max(1, len(clean_symbols))) * 100.0, 2),
+            "data_completeness_pct": round((data_complete_total / max(1, len(clean_symbols))) * 100.0, 2),
+            "scan_coverage_pct": round(((verified_count + verified_zero_count) / max(1, len(clean_symbols))) * 100.0, 2),
             "unavailable_reasons": unavailable_reasons,
             "partial_issuers": partial_issuers,
             "pending_issuers": pending_issuers,
