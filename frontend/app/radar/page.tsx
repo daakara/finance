@@ -47,7 +47,12 @@ import {
 
 type CategoryFilter = 'ALL' | CanonicalRadarCategory;
 
-function RadarContent() {
+interface RadarContentProps {
+  onActiveAssetChange?: (asset: string | null) => void;
+  onHeroAssetChange?: (hero: { ticker: string; decisionContextId?: string } | null) => void;
+}
+
+function RadarContent({ onActiveAssetChange, onHeroAssetChange }: RadarContentProps = {}) {
   const searchParams = useSearchParams();
   const initialQ = searchParams?.get('q') || searchParams?.get('symbol') || searchParams?.get('ticker') || '';
   const [activeFilter, setActiveFilter] = useState<CategoryFilter>('ALL');
@@ -686,30 +691,16 @@ function RadarContent() {
   // The hero asset reflects the explicit user selection, or when an active search query matches a candidate
   const heroAsset = selectedAsset || (isSearching && filteredAssets.length > 0 ? filteredAssets[0] : null);
 
+  useEffect(() => {
+    onActiveAssetChange?.(activeCanonicalAsset);
+  }, [activeCanonicalAsset, onActiveAssetChange]);
+
+  useEffect(() => {
+    onHeroAssetChange?.(heroAsset ? { ticker: heroAsset.ticker, decisionContextId: heroAsset.decisionContextId } : null);
+  }, [heroAsset, onHeroAssetChange]);
+
   return (
-    <TerminalShell
-      activeHub="radar"
-      activeSymbol={activeCanonicalAsset}
-    >
-      <div className="space-y-4 sm:space-y-6 min-w-0">
-        {/* Hub Guidance & Orientation (A3-AC1, A3-AC2, A3-AC3) */}
-        <PageIntro
-          hubId="radar"
-          title="Radar"
-          purpose="Scan and filter the market universe for momentum and breakout candidates that warrant further analysis."
-          badge="Market Discovery"
-          symbol={activeCanonicalAsset}
-          primaryAction={{
-            label: heroAsset ? `Analyze ${heroAsset.ticker} →` : "Explore Radar Assets →",
-            href: heroAsset
-              ? `/?symbol=${heroAsset.ticker}${heroAsset.decisionContextId ? `&contextId=${encodeURIComponent(heroAsset.decisionContextId)}` : ""}`
-              : "#radar-candidates-table",
-          }}
-          secondaryAction={{
-            label: heroAsset ? `Review ${heroAsset.ticker} Setup →` : "Review All Setups →",
-            href: heroAsset ? `/setups?symbol=${heroAsset.ticker}` : "/setups",
-          }}
-        />
+    <>
 
 
         {/* Loading Indicator */}
@@ -2466,16 +2457,50 @@ function RadarContent() {
           </div>
         </div>
         )}
-      </div>
       <SynthesisMobileDock activeSymbol={activeCanonicalAsset} />
-    </TerminalShell>
+    </>
   );
 }
 
 export default function RadarPage() {
+  const [activeCanonicalAsset, setActiveCanonicalAsset] = useState<string | null>(null);
+  const [heroAsset, setHeroAsset] = useState<{ ticker: string; decisionContextId?: string } | null>(null);
+
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-2)] font-mono text-xs p-6">Loading Radar Stream...</div>}>
-      <RadarContent />
-    </Suspense>
+    <TerminalShell
+      activeHub="radar"
+      activeSymbol={activeCanonicalAsset}
+    >
+      <div className="space-y-4 sm:space-y-6 min-w-0">
+        <PageIntro
+          hubId="radar"
+          title="Market Opportunity Radar"
+          purpose="Scan and filter the market universe for momentum and breakout candidates that warrant further analysis."
+          badge="Market Discovery"
+          symbol={activeCanonicalAsset}
+          primaryAction={{
+            label: heroAsset ? `Analyze ${heroAsset.ticker} →` : "Explore Radar Assets →",
+            href: heroAsset
+              ? `/?symbol=${heroAsset.ticker}${heroAsset.decisionContextId ? `&contextId=${encodeURIComponent(heroAsset.decisionContextId)}` : ""}`
+              : "#radar-candidates-table",
+          }}
+          secondaryAction={{
+            label: heroAsset ? `Review ${heroAsset.ticker} Setup →` : "Review All Setups →",
+            href: heroAsset ? `/setups?symbol=${heroAsset.ticker}` : "/setups",
+          }}
+        />
+
+        <Suspense fallback={
+          <div className="p-8 text-center text-[var(--text-2)] font-mono text-xs animate-pulse">
+            ⏳ Scanning multi-factor equity tape and quantitative confluence filters...
+          </div>
+        }>
+          <RadarContent
+            onActiveAssetChange={setActiveCanonicalAsset}
+            onHeroAssetChange={setHeroAsset}
+          />
+        </Suspense>
+      </div>
+    </TerminalShell>
   );
 }
