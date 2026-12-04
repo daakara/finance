@@ -208,8 +208,8 @@ class TestNextJsFrontendStructure(unittest.TestCase):
         guide_content_comp = os.path.join("frontend", "components", "GuideContent.tsx")
         with open(guide_content_comp, "r", encoding="utf-8") as f:
             guide_comp_text = f.read()
-        self.assertIn("Chapter 8: The No-BS Plain-English Jargon Buster", guide_comp_text)
-        self.assertIn("finance:vernacular-change", guide_comp_text)
+        self.assertIn("ARX Terminal Quantitative Field Manual", guide_comp_text)
+        self.assertIn("/glossary/", guide_comp_text)
 
         with open(guide_path, "r", encoding="utf-8") as f:
             guide_content = f.read()
@@ -532,7 +532,7 @@ class TestNextJsFrontendStructure(unittest.TestCase):
         with open(why_modal_path, "r", encoding="utf-8") as f:
             w_content = f.read()
         self.assertIn("Observation (Fact)", w_content)
-        self.assertIn("Model Weighting Rule", w_content)
+        self.assertIn("Model Governance:", w_content)
         self.assertIn("modelProv", w_content)
 
         with open(engine_path, "r", encoding="utf-8") as f:
