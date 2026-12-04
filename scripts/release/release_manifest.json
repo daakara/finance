@@ -66,8 +66,8 @@
       "originating_pr_number": 355,
       "originating_commit": "2abe066405cab4b81418f7c4927d334b6d5aaff1",
       "governing_requirement": "PR #355: honor verified BRK-B issuer scope corrections (#165)",
-      "sha256": "56dbe236aed94503c3a1e27894ad2775d4ffb53f6e7caeaa3d54bdaa81540b85",
-      "size_bytes": 196048
+      "sha256": "22751d172aec35b944d8645b3ae996dc1051ca9e426649070acd441e97fae28a",
+      "size_bytes": 196140
     },
     "analyst_dashboard/corporate_events.py": {
       "operation": "M",

@@ -2390,6 +2390,7 @@ class SmartMoneyEngine:
                                 sec_cik = str(sec_rows[0]["issuer_cik"]).zfill(10)
                                 has_older_in_db = True
                                 gap_lookup_verified = False
+                                scope_excluded: set[str] = set()
                                 try:
                                     from analyst_dashboard.smart_money.storage.postgres_repository import load_scope_excluded_accessions
 
@@ -2422,7 +2423,7 @@ class SmartMoneyEngine:
                                     except Exception:
                                         pass
                                     open_gap_count = 0
-                                if open_gap_count == 0 and not gap_lookup_verified:
+                                if open_gap_count == 0 and not (gap_lookup_verified and bool(scope_excluded)):
                                     try:
                                         pg_cur.execute(
                                             """
