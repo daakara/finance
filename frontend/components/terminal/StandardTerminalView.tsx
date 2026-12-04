@@ -203,6 +203,65 @@ export default function StandardTerminalView({
                     </p>
                   </div>
                 )}
+
+                {/* 4-Pillar Status Strip: surfaces why the score is capped or low at a glance */}
+                {(insight.standard.confluenceBreakdown || []).length > 0 && (
+                  <div
+                    data-testid="verdict-pillar-strip"
+                    className="pt-1.5 border-t border-[var(--border-subtle)]/60 grid grid-cols-2 sm:grid-cols-4 gap-1.5 font-mono text-[10px]"
+                  >
+                    {(insight.standard.confluenceBreakdown || []).slice(0, 4).map((bar, idx) => {
+                      const st = (bar.status || "").toLowerCase().trim();
+                      const isUnverified = st === "unverified" || st === "synthetic";
+                      const isUnavailable = st === "unavailable" || st === "pipeline_held";
+                      const isSmartMoney =
+                        bar.pillar === "SMART_MONEY_FLOW" ||
+                        (!bar.pillar &&
+                          (bar.dimension === "Smart Money Flow" ||
+                            bar.dimension === "Corporate Insiders & Flow"));
+                      const isFilingsAvailableHeld =
+                        !isScorePending &&
+                        isSmartMoney &&
+                        bar.filingsAvailable === true &&
+                        bar.scoringEligibility === "Not assessed — ingestion-only trial." &&
+                        isUnavailable;
+                      const valueText = isScorePending
+                        ? "Pending"
+                        : isUnverified
+                        ? "Unverified"
+                        : isUnavailable
+                        ? "Unavailable"
+                        : `${bar.score}/100`;
+                      const valueClass = isScorePending || isUnavailable
+                        ? "text-slate-400"
+                        : isUnverified
+                        ? "text-amber-400"
+                        : bar.score >= 75
+                        ? "text-emerald-400"
+                        : bar.score >= 50
+                        ? "text-cyan-400"
+                        : bar.score >= 35
+                        ? "text-amber-400"
+                        : "text-rose-400";
+                      return (
+                        <div
+                          key={idx}
+                          className="px-2 py-1 rounded-lg bg-[var(--bg-app)]/70 border border-[var(--border-subtle)] flex items-center justify-between gap-1.5 min-w-0"
+                        >
+                          <span className="text-[var(--text-2)] truncate">{bar.dimension}</span>
+                          {isFilingsAvailableHeld ? (
+                            <div className="flex flex-col items-end shrink-0 leading-tight text-right">
+                              <span className="font-bold text-cyan-400">Filings available</span>
+                              <span className="text-[9px] text-slate-400">Not scored</span>
+                            </div>
+                          ) : (
+                            <span className={`font-bold shrink-0 ${valueClass}`}>{valueText}</span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               {/* 3. MOBILE SCORE DECK (Positioned strictly AFTER Rationale on mobile) */}

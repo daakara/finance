@@ -1,7 +1,7 @@
 {
   "release_candidate_commit": "693ea46d53c151cda20fd526253ef64d5fcee09b",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 142,
+  "total_files": 150,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -47,11 +47,11 @@
     },
     "analyst_dashboard/analyzers/scanner_runner.py": {
       "operation": "M",
-      "originating_pr_number": 355,
-      "originating_commit": "2abe066405cab4b81418f7c4927d334b6d5aaff1",
-      "governing_requirement": "PR #355: honor verified BRK-B issuer scope corrections (#165)",
-      "sha256": "9c943c10527dab4e61ddc5826b519d8c124fb108942f4809699f0ee20479b3bd",
-      "size_bytes": 98489
+      "originating_pr_number": 364,
+      "originating_commit": "adc4768f",
+      "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
+      "sha256": "bcaaec40587e192acec97074e8a0f0c8b1c293dcae0e16c32235922d1b109581",
+      "size_bytes": 98813
     },
     "analyst_dashboard/analyzers/self_healing_engine.py": {
       "operation": "M",
@@ -63,11 +63,11 @@
     },
     "analyst_dashboard/analyzers/smart_money.py": {
       "operation": "M",
-      "originating_pr_number": 355,
-      "originating_commit": "2abe066405cab4b81418f7c4927d334b6d5aaff1",
-      "governing_requirement": "PR #355: honor verified BRK-B issuer scope corrections (#165)",
-      "sha256": "22751d172aec35b944d8645b3ae996dc1051ca9e426649070acd441e97fae28a",
-      "size_bytes": 196140
+      "originating_pr_number": 364,
+      "originating_commit": "8f20b946",
+      "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
+      "sha256": "71eccd8cd1734d9d0a9e8f970661ef8df0d45ba28d3fa25178a90f6f81eaf84c",
+      "size_bytes": 201028
     },
     "analyst_dashboard/corporate_events.py": {
       "operation": "M",
@@ -215,11 +215,11 @@
     },
     "analyst_dashboard/smart_money/storage/postgres_repository.py": {
       "operation": "M",
-      "originating_pr_number": 355,
-      "originating_commit": "2abe066405cab4b81418f7c4927d334b6d5aaff1",
-      "governing_requirement": "PR #355: honor verified BRK-B issuer scope corrections (#165)",
-      "sha256": "d5dfe40ddb79579d452eb00a4ee7614c1d912ef57ce91eddd6bf2f8feb50db61",
-      "size_bytes": 166542
+      "originating_pr_number": 364,
+      "originating_commit": "065101fa",
+      "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
+      "sha256": "9ab9a02fb71c3e0c3c67a0bf7e7c0f61aa1c39e39a99c764f961fb965978b6de",
+      "size_bytes": 171952
     },
     "analyst_dashboard/smart_money/worker.py": {
       "operation": "M",
@@ -599,11 +599,11 @@
     },
     "frontend/components/terminal/StandardTerminalView.tsx": {
       "operation": "M",
-      "originating_pr_number": 329,
-      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
-      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
-      "sha256": "7b5703811ce996a97798998ad1d6f90bb871697d1a81a82f16194d525ab628cd",
-      "size_bytes": 28692
+      "originating_pr_number": 361,
+      "originating_commit": "7d115539",
+      "governing_requirement": "PR #361: Show Filings available / Not scored on held Smart Money Flow tile",
+      "sha256": "3cf33ba277ea129e13d1528589bc331ba7c74f2ae8f4a2ae157a5a28c2b54f03",
+      "size_bytes": 31981
     },
     "frontend/functions/api/assets/search.ts": {
       "operation": "A",
@@ -735,11 +735,11 @@
     },
     "frontend/lib/insightGenerator.ts": {
       "operation": "M",
-      "originating_pr_number": 332,
-      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
-      "governing_requirement": "PR #332: Presentation layer sanitization of regulatory disclosures in headlineExplanation",
-      "sha256": "7aedc973aadc05749f1b41a41f9ac3a3cf72cb1bff7289ebb0a87d6cc8a22f6e",
-      "size_bytes": 43015
+      "originating_pr_number": 361,
+      "originating_commit": "7d115539",
+      "governing_requirement": "PR #361: Show Filings available / Not scored on held Smart Money Flow tile",
+      "sha256": "80d7cec75a26756242c0506e3fe6841fb72d1d5931b0cf98e20a9678e1994113",
+      "size_bytes": 43271
     },
     "frontend/lib/institutionalFeeds.ts": {
       "operation": "M",
@@ -871,27 +871,27 @@
     },
     "frontend/types/insight.ts": {
       "operation": "M",
-      "originating_pr_number": 329,
-      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
-      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
-      "sha256": "5092fa1eb9c08432d5e830d9b0302ae9916e746acc5876d6920faf820e0e139d",
-      "size_bytes": 7482
+      "originating_pr_number": 361,
+      "originating_commit": "7d115539",
+      "governing_requirement": "PR #361: Show Filings available / Not scored on held Smart Money Flow tile",
+      "sha256": "87e92e9d7a6fd31a7e5ec0b0575b716ee86c665b21b969caaf70f6b07a693c2e",
+      "size_bytes": 7597
     },
     "requirements.txt": {
       "operation": "M",
-      "originating_pr_number": 319,
-      "originating_commit": "ac2d3c8f46a6e69ca55a5f367f7e3bbfd08a9ff6",
-      "governing_requirement": "Issue #165 / Sprint P3 #231: Cap sentry-sdk below 3.0.0 to prevent breaking change in worker exception capture",
-      "sha256": "514e6161fb66b25a3b6d2c29cb973c30a3171634fc0da27b31b7b8b3cbb28d28",
-      "size_bytes": 472
+      "originating_pr_number": 367,
+      "originating_commit": "261fdd32",
+      "governing_requirement": "PR #367: Constrain opentelemetry-api<1.46.0 for fastapi 0.165.1 compatibility",
+      "sha256": "6d61077b22293fbb95e0e9dc6c76a1c067461eed0c7f1e9eb1f5722a7975175b",
+      "size_bytes": 725
     },
     "scripts/release/rq02_diff_integrity.py": {
       "operation": "M",
-      "originating_pr_number": 358,
-      "originating_commit": "186d839f5fcd8678eda0753a530842d6ad371666",
-      "governing_requirement": "PR #358: Prod-lineage VCP definition and strategy content differentiation (PR #338 VCP scope)",
-      "sha256": "10aebbfc14cb38281abb94f5fcba7856e21940b8dfaef1641c9593415fa5305e",
-      "size_bytes": 58336
+      "originating_pr_number": 364,
+      "originating_commit": "65461cf3",
+      "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
+      "sha256": "f2dcb640f766fc03ed230d5d3f79dda275f9449fa762a2b7d5f1e640fdeb74c6",
+      "size_bytes": 58376
     },
     "scripts/research/acquire_nvda_fundamentals.py": {
       "operation": "A",
@@ -1135,11 +1135,75 @@
     },
     "frontend/lib/glossaryCatalog.ts": {
       "operation": "M",
-      "originating_pr_number": 358,
-      "originating_commit": "186d839f5fcd8678eda0753a530842d6ad371666",
-      "governing_requirement": "PR #358: Prod-lineage VCP definition and strategy content differentiation (PR #338 VCP scope)",
-      "sha256": "45c74aec50975b61eb38f7ebfb036cf987cb23c3ef8aceac4ece788dea4a59b3",
-      "size_bytes": 21362
+      "originating_pr_number": 365,
+      "originating_commit": "9d182a5c5bb895bae2be03f80b7509f5e5fe7f21",
+      "governing_requirement": "PR #365: Refine Cornish-Fisher VaR glossary entry (PR #338 VaR scope)",
+      "sha256": "96105e2d6a06da3355e72212dadd8e97b9f00f4cb0998a54b7c00131b2969e60",
+      "size_bytes": 22036
+    },
+    "frontend/components/__tests__/StandardVerdictPillarStrip.test.tsx": {
+      "operation": "A",
+      "originating_pr_number": 361,
+      "originating_commit": "7d115539",
+      "governing_requirement": "PR #361: Show Filings available / Not scored on held Smart Money Flow tile",
+      "sha256": "9d91266c1a1709c437487ff0bf703ce82da83acffedf1f4f13247ac518f1cc59",
+      "size_bytes": 5100
+    },
+    "frontend/lib/seoCatalogs.ts": {
+      "operation": "M",
+      "originating_pr_number": 366,
+      "originating_commit": "32520319",
+      "governing_requirement": "PR #366: Link stock detail pages to published /compare/[pair]/ pages",
+      "sha256": "576bb4c48463079aec94a9070806ea5650d4d0c4523ea3345fe5cfc75f40fa6b",
+      "size_bytes": 27336
+    },
+    "frontend/app/stock/[ticker]/page.tsx": {
+      "operation": "M",
+      "originating_pr_number": 366,
+      "originating_commit": "32520319",
+      "governing_requirement": "PR #366: Link stock detail pages to published /compare/[pair]/ pages",
+      "sha256": "5b499e8743a8c48e62fe6d20a97882e0ee0adb1c6645725247540f04bd07a6ce",
+      "size_bytes": 28595
+    },
+    "frontend/app/politician/[slug]/page.tsx": {
+      "operation": "M",
+      "originating_pr_number": 362,
+      "originating_commit": "cfe1cdd2",
+      "governing_requirement": "PR #362: Phase 2 bidirectional stock->strategy and politician->committee topic linking",
+      "sha256": "4edaf84052490d4c1590b94e5a9be2fb2bf06e2edf6affa21b2db174bb2f5a63",
+      "size_bytes": 13400
+    },
+    "frontend/lib/__tests__/bidirectionalTopicLinking.test.ts": {
+      "operation": "A",
+      "originating_pr_number": 366,
+      "originating_commit": "32520319",
+      "governing_requirement": "PR #366: Link stock detail pages to published /compare/[pair]/ pages",
+      "sha256": "7d232d166a88ea0f7784a7f216297c24e6ff3cf50c99259c36aa760d2d71f393",
+      "size_bytes": 2195
+    },
+    "frontend/scripts/verify-seo-phase1.mjs": {
+      "operation": "M",
+      "originating_pr_number": 363,
+      "originating_commit": "2bb902f7",
+      "governing_requirement": "PR #363: Align verify-seo-phase1.mjs with maintained route contract and directory-only stock discovery",
+      "sha256": "83338235ce1e8b1d4bd0b037fbed01691262b006ec834c7850a0689c210080f9",
+      "size_bytes": 19469
+    },
+    "analyst_dashboard/smart_money/storage/postgres_schema.py": {
+      "operation": "M",
+      "originating_pr_number": 364,
+      "originating_commit": "adc4768f",
+      "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
+      "sha256": "0884e2b168256921448c622eda23416a11084606034e3bc38eeb82818049ca64",
+      "size_bytes": 13677
+    },
+    "tests/test_shared_cik_and_verified_zero.py": {
+      "operation": "A",
+      "originating_pr_number": 364,
+      "originating_commit": "065101fa",
+      "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
+      "sha256": "a9599acfd75de532474bea0ccb73debbc23e2c949e254b73bd2a252ee3bc385a",
+      "size_bytes": 14237
     }
   },
   "qualification_framework_files": {
@@ -1149,9 +1213,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #358",
-      "sha256": "10aebbfc14cb38281abb94f5fcba7856e21940b8dfaef1641c9593415fa5305e",
-      "size_bytes": 58336
+      "description": "Hardened diff integrity validation with approved PR registry through PR #367 (incl. #364)",
+      "sha256": "f2dcb640f766fc03ed230d5d3f79dda275f9449fa762a2b7d5f1e640fdeb74c6",
+      "size_bytes": 58376
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",

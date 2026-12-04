@@ -808,12 +808,16 @@ export function generateQuantitativeInsight(
         ? confluence.pillars.map((p) => ({
             dimension: p.plainLabel || p.label,
             score: Math.round(p.score),
+            status: p.status,
+            pillar: p.pillar,
+            scoringEligibility: p.scoringEligibility,
+            filingsAvailable: p.filingsAvailable,
           }))
         : [
-            { dimension: "Chart Structure", score: 0 },
-            { dimension: "Company Health", score: 0 },
-            { dimension: "Smart Money Flow", score: 0 },
-            { dimension: "Market Tailwinds", score: 0 },
+            { dimension: "Chart Structure", score: 0, status: "unavailable" },
+            { dimension: "Company Health", score: 0, status: "unavailable" },
+            { dimension: "Smart Money Flow", score: 0, status: "unavailable" },
+            { dimension: "Market Tailwinds", score: 0, status: "unavailable" },
           ],
       keyLevels: {
         currentPrice: safePrice,

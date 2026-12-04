@@ -7,6 +7,7 @@ import SourcedFundamentalsCard from "../../../components/SourcedFundamentalsCard
 import { SHARED_WATCHLIST_ITEMS } from "../../../lib/constants";
 import { getMasterAsset, getAllMasterTickers, getMasterBaselinePrice } from "../../../lib/masterCatalog";
 import { isCohortSymbol, ODP05_COHORT_SYMBOLS, PUBLISHED_WATCH_SYMBOLS } from "../../../lib/opportunityDossiers";
+import { getStrategiesForTicker, getComparisonPairsForTicker } from "../../../lib/seoCatalogs";
 
 interface PageProps {
   params: {
@@ -472,7 +473,7 @@ export default function StockDetailPage({ params }: PageProps) {
           <HistoricalEdgeScorecard strategySlug="minervini-vcp" symbol={sym} />
         </section>
 
-        {/* Head-to-Head Comparison Links */}
+        {/* Head-to-Head Comparison & Strategy Framework Links */}
         <section className="bg-[#0b1019] p-5 rounded-2xl border border-[#1e293b] space-y-3">
           <h2 className="text-xs font-bold text-slate-300 uppercase tracking-wider">
             Popular Quantitative Comparisons with {sym}
@@ -482,7 +483,7 @@ export default function StockDetailPage({ params }: PageProps) {
               href={`/compare?a=${sym}&b=SPY`}
               className="px-3 py-1.5 rounded-lg bg-[#111722] hover:bg-[#1a2332] text-cyan-300 border border-[#243044] transition-colors"
             >
-              📊 {sym} vs. S&P 500 (SPY)
+              📊 {sym} vs. S&amp;P 500 (SPY)
             </Link>
             <Link
               href={`/compare?a=${sym}&b=QQQ`}
@@ -490,12 +491,30 @@ export default function StockDetailPage({ params }: PageProps) {
             >
               📈 {sym} vs. Nasdaq-100 (QQQ)
             </Link>
+            {getComparisonPairsForTicker(sym).map((pair) => (
+              <Link
+                key={pair.pair}
+                href={`/compare/${pair.pair}/`}
+                className="px-3 py-1.5 rounded-lg bg-[#111722] hover:bg-[#1a2332] text-indigo-300 border border-[#243044] transition-colors"
+              >
+                ⚖️ {pair.label} →
+              </Link>
+            ))}
             <Link
               href="/politician/nancy-pelosi"
               className="px-3 py-1.5 rounded-lg bg-[#111722] hover:bg-[#1a2332] text-purple-300 border border-[#243044] transition-colors"
             >
               🏛️ Congressional Traders Tracking {sym} →
             </Link>
+            {getStrategiesForTicker(sym).map((strat) => (
+              <Link
+                key={strat.slug}
+                href={`/strategy/${strat.slug}/`}
+                className="px-3 py-1.5 rounded-lg bg-[#111722] hover:bg-[#1a2332] text-emerald-300 border border-[#243044] transition-colors"
+              >
+                📐 {strat.name} Framework →
+              </Link>
+            ))}
           </div>
         </section>
 
