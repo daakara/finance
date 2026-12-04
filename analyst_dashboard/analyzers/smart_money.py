@@ -2236,15 +2236,19 @@ class SmartMoneyEngine:
             if backend == "postgres" and pg_read_enabled and not hold_sec_001_active:
                 try:
                     from analyst_dashboard.smart_money.storage.postgres_connection import get_connection
-                    from analyst_dashboard.smart_money.storage.postgres_repository import PostgresSmartMoneyRepository
                     from psycopg2.extras import RealDictCursor
-                    pg_repo = PostgresSmartMoneyRepository()
+                    pg_repo = None
                     with get_connection() as pg_conn:
                         try:
                             with pg_conn.cursor() as chk_cur:
                                 chk_cur.execute("SELECT to_regclass('governed_issuers');")
                                 has_gov_table = chk_cur.fetchone()[0] is not None
-                            gov_info = pg_repo.get_governed_issuer(clean_sym, conn=pg_conn) if has_gov_table else None
+                            if has_gov_table:
+                                from analyst_dashboard.smart_money.storage.postgres_repository import PostgresSmartMoneyRepository
+                                pg_repo = PostgresSmartMoneyRepository()
+                                gov_info = pg_repo.get_governed_issuer(clean_sym, conn=pg_conn)
+                            else:
+                                gov_info = None
                         except Exception:
                             gov_info = None
                         if gov_info:
