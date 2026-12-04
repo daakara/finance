@@ -712,3 +712,32 @@ export const COMPARISON_PAIRS: ComparisonPair[] = [
   { pair: "msft-vs-aapl", a: "MSFT", b: "AAPL", label: "Microsoft (MSFT) vs. Apple (AAPL)" },
   { pair: "cprx-vs-powi", a: "CPRX", b: "POWI", label: "Catalyst Pharma (CPRX) vs. Power Integrations (POWI)" },
 ];
+
+export function getStrategiesForTicker(symbol: string): StrategyDefinition[] {
+  const normalized = symbol.trim().toUpperCase();
+  if (!normalized) return [];
+  return STRATEGY_DATABASE.filter((strategy) =>
+    strategy.candidates.some((cand) => cand.symbol.toUpperCase() === normalized)
+  );
+}
+
+const COMMITTEE_MEMBERSHIP_RULES: { slug: string; patterns: string[] }[] = [
+  { slug: "armed-services", patterns: ["armed services"] },
+  { slug: "energy-commerce", patterns: ["energy & commerce", "energy and commerce"] },
+  { slug: "intelligence", patterns: ["intelligence"] },
+  { slug: "foreign-affairs", patterns: ["foreign affairs", "foreign relations"] },
+  { slug: "financial-services", patterns: ["financial services", "banking"] },
+];
+
+export function getCommitteeSlugForMembership(membership: string): string | null {
+  const normalized = membership.toLowerCase();
+  for (const rule of COMMITTEE_MEMBERSHIP_RULES) {
+    if (
+      rule.patterns.some((p) => normalized.includes(p)) &&
+      COMMITTEE_DATABASE.some((c) => c.slug === rule.slug)
+    ) {
+      return rule.slug;
+    }
+  }
+  return null;
+}

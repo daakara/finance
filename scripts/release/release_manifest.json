@@ -1071,11 +1071,11 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "operation": "M",
-      "originating_pr_number": 361,
-      "originating_commit": "10ae1268d30683308891ba920a0fa636d2603cb6",
-      "governing_requirement": "PR #361: Show Filings available / Not scored on held Smart Money Flow tile",
-      "sha256": "6228c099af2dd9f78e9e6041d76380dc3cd1813b9d1d510534d7af80c3e7300a",
-      "size_bytes": 58346
+      "originating_pr_number": 362,
+      "originating_commit": "18776b2da4e5d00fb10ee907895ad7ec5f80c090",
+      "governing_requirement": "PR #362: Phase 2 bidirectional stock->strategy and politician->committee topic linking",
+      "sha256": "910f2e7aafe911384a8e687758d5cea7080c7570fc74f17f33313391a66675ce",
+      "size_bytes": 58351
     },
     "frontend/app/guide/page.tsx": {
       "operation": "M",
@@ -1116,6 +1116,38 @@
       "governing_requirement": "PR #361: Show Filings available / Not scored on held Smart Money Flow tile",
       "sha256": "9d91266c1a1709c437487ff0bf703ce82da83acffedf1f4f13247ac518f1cc59",
       "size_bytes": 5100
+    },
+    "frontend/lib/seoCatalogs.ts": {
+      "operation": "M",
+      "originating_pr_number": 362,
+      "originating_commit": "18776b2da4e5d00fb10ee907895ad7ec5f80c090",
+      "governing_requirement": "PR #362: Phase 2 bidirectional stock->strategy and politician->committee topic linking",
+      "sha256": "174dfd4b1528e4625ef7a242506bb80d9759215e7c298444a605692e8eda71b1",
+      "size_bytes": 27039
+    },
+    "frontend/app/stock/[ticker]/page.tsx": {
+      "operation": "M",
+      "originating_pr_number": 362,
+      "originating_commit": "18776b2da4e5d00fb10ee907895ad7ec5f80c090",
+      "governing_requirement": "PR #362: Phase 2 bidirectional stock->strategy and politician->committee topic linking",
+      "sha256": "9185ab5b5e3fac6d85acce4c22979b4f0c31ab00833c9d23a4f72d26e22be04e",
+      "size_bytes": 28169
+    },
+    "frontend/app/politician/[slug]/page.tsx": {
+      "operation": "M",
+      "originating_pr_number": 362,
+      "originating_commit": "18776b2da4e5d00fb10ee907895ad7ec5f80c090",
+      "governing_requirement": "PR #362: Phase 2 bidirectional stock->strategy and politician->committee topic linking",
+      "sha256": "4edaf84052490d4c1590b94e5a9be2fb2bf06e2edf6affa21b2db174bb2f5a63",
+      "size_bytes": 13400
+    },
+    "frontend/lib/__tests__/bidirectionalTopicLinking.test.ts": {
+      "operation": "A",
+      "originating_pr_number": 362,
+      "originating_commit": "18776b2da4e5d00fb10ee907895ad7ec5f80c090",
+      "governing_requirement": "PR #362: Phase 2 bidirectional stock->strategy and politician->committee topic linking",
+      "sha256": "2f4f70e8b289c4b6376d33bba3fe5c2d0fb5a4c15b2bb52d180570633dc22df8",
+      "size_bytes": 1571
     }
   },
   "qualification_framework_files": {
@@ -1125,9 +1157,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #361",
-      "sha256": "6228c099af2dd9f78e9e6041d76380dc3cd1813b9d1d510534d7af80c3e7300a",
-      "size_bytes": 58346
+      "description": "Hardened diff integrity validation with approved PR registry through PR #362",
+      "sha256": "910f2e7aafe911384a8e687758d5cea7080c7570fc74f17f33313391a66675ce",
+      "size_bytes": 58351
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
