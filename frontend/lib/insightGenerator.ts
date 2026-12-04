@@ -809,6 +809,9 @@ export function generateQuantitativeInsight(
             dimension: p.plainLabel || p.label,
             score: Math.round(p.score),
             status: p.status,
+            pillar: p.pillar,
+            scoringEligibility: p.scoringEligibility,
+            filingsAvailable: p.filingsAvailable,
           }))
         : [
             { dimension: "Chart Structure", score: 0, status: "unavailable" },

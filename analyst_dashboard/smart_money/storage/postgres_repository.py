@@ -847,6 +847,65 @@ class PostgresSmartMoneyRepository:
             )
         return event_id
 
+    def count_doc_verify_attempts(self, budget_key: str) -> int:
+        """Count cumulative persisted HTTP attempts for a read-only doc verification budget key."""
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute(
+                """SELECT COUNT(*) AS n
+                   FROM sm_audit_events
+                   WHERE event_type = 'SEC_DOC_VERIFICATION_ATTEMPT'
+                     AND payload->>'doc_verify_budget_key' = %s""",
+                (str(budget_key),),
+            )
+            row = cur.fetchone()
+            return int(row["n"]) if row else 0
+
+    def reserve_doc_verify_attempt(
+        self,
+        *,
+        budget_key: str,
+        grant_id: str,
+        max_attempts: int,
+        payload: Dict[str, Any],
+    ) -> int:
+        """Atomically check remaining read-only verification budget and commit a pre-send charge."""
+        from analyst_dashboard.smart_money.cohort_catalog import evidence_sha256
+        from analyst_dashboard.smart_money.continuous_authorization import BRKB_DOC_VERIFY_MAX_ATTEMPTS
+        from analyst_dashboard.smart_money.continuous_pipeline import ContinuousBudgetExceededError
+
+        effective_max = min(int(max_attempts), BRKB_DOC_VERIFY_MAX_ATTEMPTS)
+        lock_key = f"DOC_VERIFY:{budget_key}"
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (lock_key,))
+            cur.execute(
+                """SELECT COUNT(*) AS n
+                   FROM sm_audit_events
+                   WHERE event_type = 'SEC_DOC_VERIFICATION_ATTEMPT'
+                     AND payload->>'doc_verify_budget_key' = %s""",
+                (str(budget_key),),
+            )
+            row = cur.fetchone()
+            used = int(row["n"]) if row else 0
+            if used >= effective_max:
+                raise ContinuousBudgetExceededError(
+                    f"PILOT_BUDGET_EXCEEDED: DOC_VERIFY_BUDGET_EXHAUSTED: Cumulative HTTP attempts "
+                    f"({used}) reached ceiling ({effective_max}) for {budget_key}."
+                )
+            new_total = used + 1
+            event_id = str(uuid.uuid4())
+            enriched_payload = {
+                **payload,
+                "doc_verify_budget_key": str(budget_key),
+                "cumulative_attempt_seq": new_total,
+                "phase": "RESERVED_PRE_SEND",
+            }
+            cur.execute(
+                """INSERT INTO sm_audit_events (event_id, event_type, subject_id, payload, event_hash)
+                   VALUES (%s, 'SEC_DOC_VERIFICATION_ATTEMPT', %s, %s, %s)""",
+                (event_id, str(grant_id), Json(enriched_payload), evidence_sha256(enriched_payload)),
+            )
+            return new_total
+
     def get_backfill_completed_accessions(
         self,
         ticker: str,
@@ -874,6 +933,16 @@ class PostgresSmartMoneyRepository:
             cur.execute(
                 """SELECT certified_watermark
                    FROM sm_reconciliation_receipts
+                   WHERE COALESCE(failure_reasons ->> 'provenance', '') <> 'HISTORICAL_BACKFILL'
+                     AND COALESCE(failure_reasons ->> 'backfill_budget_key', '') NOT LIKE 'HISTORICAL_BACKFILL:%'
+                     AND NOT (
+                         jsonb_typeof(failure_reasons) = 'object'
+                         AND (
+                             failure_reasons ? 'scope_correction_id'
+                             OR failure_reasons ? 'excluded_third_party_accessions'
+                             OR failure_reasons ? 'reversed_by'
+                         )
+                     )
                    ORDER BY interval_end DESC, created_at DESC
                    LIMIT 1"""
             )
@@ -1643,6 +1712,16 @@ class PostgresSmartMoneyRepository:
         """
         query = """
             SELECT * FROM sm_reconciliation_receipts
+            WHERE COALESCE(failure_reasons ->> 'provenance', '') <> 'HISTORICAL_BACKFILL'
+              AND COALESCE(failure_reasons ->> 'backfill_budget_key', '') NOT LIKE 'HISTORICAL_BACKFILL:%'
+              AND NOT (
+                  jsonb_typeof(failure_reasons) = 'object'
+                  AND (
+                      failure_reasons ? 'scope_correction_id'
+                      OR failure_reasons ? 'excluded_third_party_accessions'
+                      OR failure_reasons ? 'reversed_by'
+                  )
+              )
             ORDER BY created_at DESC, receipt_version DESC
             LIMIT 50;
         """
@@ -1940,6 +2019,20 @@ class PostgresSmartMoneyRepository:
               AND coverage_status = 'COMPLETE'
               AND missing_count = 0
               AND material_gap_count = 0
+              AND COALESCE(failure_reasons ->> 'provenance', '') <> 'HISTORICAL_BACKFILL'
+              AND COALESCE(failure_reasons ->> 'backfill_budget_key', '') NOT LIKE 'HISTORICAL_BACKFILL:%%'
+              AND NOT (
+                  jsonb_typeof(failure_reasons) = 'object'
+                  AND (
+                      failure_reasons ? 'scope_correction_id'
+                      OR failure_reasons ? 'excluded_third_party_accessions'
+                      OR failure_reasons ? 'reversed_by'
+                  )
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM sm_reconciliation_receipts newer
+                  WHERE newer.supersedes_receipt_id = sm_reconciliation_receipts.receipt_id
+              )
             ORDER BY receipt_version DESC, created_at DESC;
         """
         eod_end = f"{interval_end[:10]}T23:59:59Z" if len(interval_end) >= 10 else interval_end
@@ -3341,5 +3434,94 @@ class PostgresSmartMoneyRepository:
             "CANONICAL_DELETION_PROHIBITED: Destructive deletion of canonical Smart Money evidence is prohibited. "
             "No authorized legal retention authority is configured."
         )
+
+
+def _extract_accession_set(items: Any) -> Set[str]:
+    out: Set[str] = set()
+    if not isinstance(items, list):
+        return out
+    for item in items:
+        acc = item.get("accession_number") if isinstance(item, dict) else item
+        if isinstance(acc, str) and acc.strip():
+            out.add(acc.strip())
+    return out
+
+
+def load_scope_excluded_accessions(
+    cur: Any,
+    issuer_cik: Optional[str] = None,
+) -> Set[str]:
+    """Return accession numbers excluded from issuer scope only when audit correction,
+    prior receipt, and COMPLETE superseding receipt match on issuer, receipt ID, and accession set."""
+    norm_target = str(issuer_cik).zfill(10) if issuer_cik else None
+    cur.execute(
+        """
+        SELECT e.subject_id,
+               e.payload,
+               r.supersedes_receipt_id::text,
+               r.failure_reasons,
+               prev.failure_reasons AS prev_failure_reasons
+        FROM sm_audit_events e
+        JOIN sm_reconciliation_receipts r
+          ON r.supersedes_receipt_id::text = e.subject_id
+        LEFT JOIN sm_reconciliation_receipts prev
+          ON prev.receipt_id = r.supersedes_receipt_id
+        WHERE e.event_type = 'BRKB_ISSUER_SCOPE_CORRECTION'
+          AND r.coverage_status = 'COMPLETE'
+          AND r.missing_count = 0
+          AND r.material_gap_count = 0
+          AND NOT EXISTS (
+              SELECT 1
+              FROM sm_reconciliation_receipts newer
+              WHERE (
+                  newer.supersedes_receipt_id = r.receipt_id
+                  OR (
+                      newer.supersedes_receipt_id::text = e.subject_id
+                      AND (newer.receipt_version, newer.created_at, newer.receipt_id)
+                        > (r.receipt_version, r.created_at, r.receipt_id)
+                  )
+              )
+          )
+        """
+    )
+    excluded: Set[str] = set()
+    for row in cur.fetchall():
+        if isinstance(row, dict):
+            subj = str(row.get("subject_id") or "")
+            payload = row.get("payload")
+            sup_id = str(row.get("supersedes_receipt_id") or "")
+            rec_fr = row.get("failure_reasons")
+            prev_fr = row.get("prev_failure_reasons")
+        else:
+            subj = str(row[0] or "")
+            payload = row[1]
+            sup_id = str(row[2] or "")
+            rec_fr = row[3]
+            prev_fr = row[4]
+
+        if not isinstance(payload, dict) or not isinstance(rec_fr, dict):
+            continue
+        if str(payload.get("supersedes_receipt_id") or "") != subj or sup_id != subj:
+            continue
+
+        row_cik = str(payload.get("target_issuer_cik") or "").strip().zfill(10)
+        if not row_cik or (norm_target and row_cik != norm_target):
+            continue
+
+        budget_key = str(rec_fr.get("backfill_budget_key") or "")
+        if budget_key and budget_key.count(":") >= 2:
+            if budget_key.split(":")[1].zfill(10) != row_cik:
+                continue
+        if isinstance(prev_fr, dict):
+            prev_bk = str(prev_fr.get("backfill_budget_key") or "")
+            if prev_bk and budget_key and prev_bk != budget_key:
+                continue
+
+        ev_accs = _extract_accession_set(payload.get("excluded_accessions"))
+        rec_accs = _extract_accession_set(rec_fr.get("excluded_third_party_accessions"))
+        if not ev_accs or ev_accs != rec_accs:
+            continue
+        excluded.update(ev_accs)
+    return excluded
 
 
