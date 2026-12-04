@@ -396,7 +396,7 @@ def test_pg16_real_route_certified_zero_activity_adds_zero_points_and_leaves_com
     evals_on = _shadow_evals(caplog)
     assert len(evals_on) == 1
     ev = evals_on[0]
-    assert ev["shadow_scored"] is True
+    assert ev["shadow_scored"] is False
     assert ev["coverage_status"] == "COMPLETE"
     assert ev["certified_zero_activity"] is True
     assert ev["sec_form4_status"] == "VERIFIED_NO_ACTIVITY"
