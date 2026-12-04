@@ -2240,7 +2240,14 @@ class SmartMoneyEngine:
                     from psycopg2.extras import RealDictCursor
                     pg_repo = PostgresSmartMoneyRepository()
                     with get_connection() as pg_conn:
-                        gov_info = pg_repo.get_governed_issuer(clean_sym, conn=pg_conn)
+                        try:
+                            gov_info = pg_repo.get_governed_issuer(clean_sym, conn=pg_conn)
+                        except Exception:
+                            try:
+                                pg_conn.rollback()
+                            except Exception:
+                                pass
+                            gov_info = None
                         if gov_info:
                             is_governed_issuer = True
                             is_scannable = bool(gov_info.get("scannable", True))
