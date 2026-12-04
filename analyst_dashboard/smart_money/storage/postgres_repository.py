@@ -3402,3 +3402,80 @@ class PostgresSmartMoneyRepository:
         )
 
 
+def _extract_accession_set(items: Any) -> Set[str]:
+    out: Set[str] = set()
+    if not isinstance(items, list):
+        return out
+    for item in items:
+        acc = item.get("accession_number") if isinstance(item, dict) else item
+        if isinstance(acc, str) and acc.strip():
+            out.add(acc.strip())
+    return out
+
+
+def load_scope_excluded_accessions(
+    cur: Any,
+    issuer_cik: Optional[str] = None,
+) -> Set[str]:
+    """Return accession numbers excluded from issuer scope only when audit correction,
+    prior receipt, and COMPLETE superseding receipt match on issuer, receipt ID, and accession set."""
+    norm_target = str(issuer_cik).zfill(10) if issuer_cik else None
+    cur.execute(
+        """
+        SELECT e.subject_id,
+               e.payload,
+               r.supersedes_receipt_id::text,
+               r.failure_reasons,
+               prev.failure_reasons AS prev_failure_reasons
+        FROM sm_audit_events e
+        JOIN sm_reconciliation_receipts r
+          ON r.supersedes_receipt_id::text = e.subject_id
+        LEFT JOIN sm_reconciliation_receipts prev
+          ON prev.receipt_id = r.supersedes_receipt_id
+        WHERE e.event_type = 'BRKB_ISSUER_SCOPE_CORRECTION'
+          AND r.coverage_status = 'COMPLETE'
+          AND r.missing_count = 0
+          AND r.material_gap_count = 0
+        """
+    )
+    excluded: Set[str] = set()
+    for row in cur.fetchall():
+        if isinstance(row, dict):
+            subj = str(row.get("subject_id") or "")
+            payload = row.get("payload")
+            sup_id = str(row.get("supersedes_receipt_id") or "")
+            rec_fr = row.get("failure_reasons")
+            prev_fr = row.get("prev_failure_reasons")
+        else:
+            subj = str(row[0] or "")
+            payload = row[1]
+            sup_id = str(row[2] or "")
+            rec_fr = row[3]
+            prev_fr = row[4]
+
+        if not isinstance(payload, dict) or not isinstance(rec_fr, dict):
+            continue
+        if str(payload.get("supersedes_receipt_id") or "") != subj or sup_id != subj:
+            continue
+
+        row_cik = str(payload.get("target_issuer_cik") or "").strip().zfill(10)
+        if not row_cik or (norm_target and row_cik != norm_target):
+            continue
+
+        budget_key = str(rec_fr.get("backfill_budget_key") or "")
+        if budget_key and budget_key.count(":") >= 2:
+            if budget_key.split(":")[1].zfill(10) != row_cik:
+                continue
+        if isinstance(prev_fr, dict):
+            prev_bk = str(prev_fr.get("backfill_budget_key") or "")
+            if prev_bk and budget_key and prev_bk != budget_key:
+                continue
+
+        ev_accs = _extract_accession_set(payload.get("excluded_accessions"))
+        rec_accs = _extract_accession_set(rec_fr.get("excluded_third_party_accessions"))
+        if not ev_accs or ev_accs != rec_accs:
+            continue
+        excluded.update(ev_accs)
+    return excluded
+
+
