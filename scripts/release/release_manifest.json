@@ -1236,10 +1236,11 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "operation": "M",
-      "sha256": "3230614e8d0aed8271bb982d0d5c13629138a93475848d4efaf59afc2c92b120",
-      "size_bytes": 58386,
-      "originating_pr_number": 370,
-      "governing_requirement": "PR #370: register PR #370 alongside PR #369 in approved PR registry (#165)"
+      "originating_commit": "fb14b807457044a23703a8947eaad41ea9285c05",
+      "sha256": "4b3a5737f097eb870538ca41e3cdd4b2ea4335ec26cee986f67778d2e029fb58",
+      "size_bytes": 58391,
+      "originating_pr_number": 371,
+      "governing_requirement": "PR #371: Register PR #371 in APPROVED_PRS"
     },
     "tests/test_nvda_retained_window_pg16.py": {
       "operation": "A",
