@@ -15,11 +15,11 @@
     },
     ".github/workflows/sm-continuous-authorization.yml": {
       "operation": "M",
-      "originating_pr_number": 346,
+      "originating_pr_number": 353,
       "originating_commit": "e4a1830c51e70f17fbd6253659a623900326b2db",
-      "governing_requirement": "PR #346: qualify cohort canonical transfer runner (#165)",
-      "sha256": "712ce6e30b7863ae4bfa24c7a682d94a374321a99731a66ff46e8e7fbd8d56fc",
-      "size_bytes": 4057
+      "governing_requirement": "PR #353: isolated one-shot read-only BRK-B document verification path (#165)",
+      "sha256": "0e70955fbe8a5895ef6ecb8afdf6b22f38512d2a029bb3ffe28bbf2bc71ad043",
+      "size_bytes": 4204
     },
     ".gitignore": {
       "operation": "M",
@@ -143,8 +143,8 @@
     },
     "analyst_dashboard/smart_money/brkb_doc_verify.py": {
       "operation": "A",
-      "sha256": "786b8f059a5d4d34b5fe2d4762e9afb8625e8d0a401b65acb83f339376feb6ac",
-      "size_bytes": 9387,
+      "sha256": "a1f97185893401fd6a69282959bf6b200f5ed12a9f360afb99ac95316559702b",
+      "size_bytes": 10171,
       "originating_pr_number": 353,
       "originating_commit": "823536ebe5e4b3e92b3382f3f3ec2d7a71e3642d",
       "governing_requirement": "PR #353: isolated one-shot read-only BRK-B document verification path (#165)"
@@ -935,8 +935,8 @@
     },
     "tests/test_brkb_doc_verify.py": {
       "operation": "A",
-      "sha256": "7a0a7adb8f332c4e61f9c910335570596e872ce290e6692bc69234cd3ff3607d",
-      "size_bytes": 9063,
+      "sha256": "b693e5484dc197d4193e5f8528435ccc1b05d6bca917b9abc6218a8c5cd4e9cb",
+      "size_bytes": 12648,
       "originating_pr_number": 353,
       "originating_commit": "823536ebe5e4b3e92b3382f3f3ec2d7a71e3642d",
       "governing_requirement": "PR #353: isolated one-shot read-only BRK-B document verification path (#165)"

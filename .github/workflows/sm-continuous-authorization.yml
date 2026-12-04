@@ -5,6 +5,7 @@ on:
     paths:
       - "analyst_dashboard/smart_money/continuous_authorization.py"
       - "analyst_dashboard/smart_money/continuous_pipeline.py"
+      - "analyst_dashboard/smart_money/brkb_doc_verify.py"
       - "analyst_dashboard/smart_money/historical_backfill.py"
       - "analyst_dashboard/smart_money/smart_money_scheduler.py"
       - "analyst_dashboard/smart_money/cohort_catalog.py"
@@ -58,6 +59,7 @@ jobs:
             tests/test_smart_money_jpm_historical_backfill.py \
             tests/test_smart_money_ten_issuer_pilot_runner.py \
             tests/test_smart_money_two_issuer_trial.py \
+            tests/test_brkb_doc_verify.py \
             -v -rA
 
   postgres-backup-and-worker-gate:
@@ -91,4 +93,5 @@ jobs:
             tests/test_smart_money_worker_lease_recovery.py \
             tests/test_smart_money_postgres_runtime_integration.py \
             tests/test_smart_money_candidate_006_readiness_adversarial.py \
+            tests/test_brkb_doc_verify.py \
             -v -rA

@@ -1,11 +1,15 @@
-"""Boundary and isolation tests for one-shot BRK-B read-only document verification."""
+"""Boundary, redirect-isolation, and PG16 restart/concurrency tests for BRK-B verification."""
 from __future__ import annotations
 
 import hashlib
+import shutil
+import tempfile
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List
 
+import psycopg2
 import pytest
 import requests
 
@@ -23,6 +27,8 @@ from analyst_dashboard.smart_money.continuous_authorization import (
     require_continuous_authorization,
 )
 from analyst_dashboard.smart_money.continuous_pipeline import ContinuousBudgetExceededError
+from analyst_dashboard.smart_money.storage.postgres_repository import PostgresSmartMoneyRepository
+from analyst_dashboard.smart_money.storage.postgres_schema import initialize_postgres_schema
 
 
 class _InMemoryDocVerifyRepo:
@@ -97,6 +103,24 @@ def _set_valid_env(monkeypatch: pytest.MonkeyPatch, window_minutes: int = 15, of
     monkeypatch.setenv("SEC_USER_AGENT", "ARXResearch ops@arxterminal.dev")
 
 
+@pytest.fixture(scope="module")
+def pg16_dsn():
+    """Spin up an isolated PostgreSQL 16 instance via pgserver for concurrency/restart tests."""
+    pgserver = pytest.importorskip("pgserver")
+    pgdata = tempfile.mkdtemp(prefix="arx_brkb_verify_pg16_")
+    server = pgserver.get_server(pgdata)
+    uri = server.get_uri()
+    with psycopg2.connect(uri) as conn:
+        initialize_postgres_schema(conn)
+        conn.commit()
+    yield uri
+    try:
+        server.cleanup()
+    except Exception:
+        pass
+    shutil.rmtree(pgdata, ignore_errors=True)
+
+
 def test_auth_boundaries(monkeypatch: pytest.MonkeyPatch) -> None:
     issuers = [{"ticker": BRKB_DOC_VERIFY_TICKER, "cik": BRKB_DOC_VERIFY_CIK}]
 
@@ -163,10 +187,11 @@ def test_clean_four_requests_captures_metadata(monkeypatch: pytest.MonkeyPatch) 
         assert row["third_party_issuer"] is True
 
 
-def test_redirect_consumes_cap_and_leaves_fourth_open(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_redirect_outside_approved_urls_is_blocked(monkeypatch: pytest.MonkeyPatch) -> None:
     _set_valid_env(monkeypatch)
     repo = _InMemoryDocVerifyRepo()
     sent_urls: List[str] = []
+    redirect_target = "https://www.sec.gov/Archives/edgar/data/1067983/redirected.xml"
 
     def fake_send(self, request, **kwargs):
         sent_urls.append(request.url)
@@ -175,7 +200,7 @@ def test_redirect_consumes_cap_and_leaves_fourth_open(monkeypatch: pytest.Monkey
         if len(sent_urls) == 1:
             resp.status_code = 302
             resp.url = request.url
-            resp.headers["Location"] = "https://www.sec.gov/Archives/edgar/data/1067983/redirected.xml"
+            resp.headers["Location"] = redirect_target
             resp._content = b""
             return resp
         resp.status_code = 200
@@ -191,12 +216,13 @@ def test_redirect_consumes_cap_and_leaves_fourth_open(monkeypatch: pytest.Monkey
         allow_test_mode=True,
     )
 
-    assert len(sent_urls) == 4
+    assert redirect_target not in sent_urls
+    assert set(sent_urls) == set(BRKB_DOC_VERIFY_TARGETS.values())
     assert report["attempts_used_total"] == 4
+    assert report["results"][0]["verified"] is False
+    assert report["results"][0]["fetch_outcome"] == "REDIRECT_BLOCKED_302"
     assert report["verified_count"] == 3
     assert report["unverified_count"] == 1
-    assert report["results"][-1]["verified"] is False
-    assert report["results"][-1]["fetch_outcome"] == "UNVERIFIED_BUDGET_CAP_REACHED"
 
 
 def test_restart_cannot_reset_four_request_cap(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -229,13 +255,78 @@ def test_restart_cannot_reset_four_request_cap(monkeypatch: pytest.MonkeyPatch) 
     assert report["results"][2]["fetch_outcome"] == "UNVERIFIED_BUDGET_CAP_REACHED"
     assert report["results"][3]["fetch_outcome"] == "UNVERIFIED_BUDGET_CAP_REACHED"
 
-    # Subsequent run with 4/4 used sends 0 requests
-    sent_urls.clear()
-    report2 = run_brkb_doc_verification(
-        repository=repo,
+
+def test_pg16_restart_concurrency_and_write_isolation(pg16_dsn: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    _set_valid_env(monkeypatch)
+    sent_urls: List[str] = []
+
+    def fake_send(self, request, **kwargs):
+        sent_urls.append(request.url)
+        resp = requests.Response()
+        resp.status_code = 200
+        resp.url = request.url
+        resp._content = _sample_xml().encode("utf-8")
+        return resp
+
+    monkeypatch.setattr(requests.Session, "send", fake_send)
+
+    # Phase 1: Initial run verifies first 2 accessions (2/4 attempts persisted in PG16)
+    first_two = list(BRKB_DOC_VERIFY_TARGETS.keys())[:2]
+    report1 = run_brkb_doc_verification(
+        repository=PostgresSmartMoneyRepository(dsn=pg16_dsn),
+        accessions=first_two,
         rate_limiter=_NoopRateLimiter(),
         allow_test_mode=True,
     )
+    assert report1["attempts_used_total"] == 2
+    assert report1["verified_count"] == 2
+
+    # Phase 2: Simulated restart + 4 concurrent threads racing against the 4-request cap
+    def _worker(_idx: int) -> Dict[str, Any]:
+        return run_brkb_doc_verification(
+            repository=PostgresSmartMoneyRepository(dsn=pg16_dsn),
+            rate_limiter=_NoopRateLimiter(),
+            allow_test_mode=True,
+        )
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        concurrent_reports = list(pool.map(_worker, range(4)))
+
+    assert len(sent_urls) == 4
+    assert sum(r["attempts_used_run"] for r in concurrent_reports) == 2
+
+    # Verify PG16 state: only 4 SEC_DOC_VERIFICATION_ATTEMPT audit rows, 0 writes to data/gap/ledger tables
+    with psycopg2.connect(pg16_dsn) as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT event_type, COUNT(*) FROM sm_audit_events GROUP BY event_type ORDER BY event_type"
+        )
+        assert cur.fetchall() == [("SEC_DOC_VERIFICATION_ATTEMPT", 4)]
+        for tbl in (
+            "form4_raw_filings",
+            "form4_parsed_transactions",
+            "sm_source_availability_ledger",
+            "sm_source_gaps",
+            "sm_reconciliation_receipts",
+            "scanner_snapshots",
+        ):
+            cur.execute(f"SELECT COUNT(*) FROM {tbl}")
+            assert cur.fetchone()[0] == 0, f"Unexpected write to {tbl}"
+
+
+def test_pg16_expired_grant_cannot_send(pg16_dsn: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    _set_valid_env(monkeypatch, window_minutes=15, offset_minutes=-20)
+    sent_urls: List[str] = []
+
+    def fake_send(self, request, **kwargs):
+        sent_urls.append(request.url)
+        raise AssertionError("Expired grant must never reach HTTP send")
+
+    monkeypatch.setattr(requests.Session, "send", fake_send)
+
+    with pytest.raises(RuntimeError, match="CONTINUOUS_AUTH_EXPIRED"):
+        run_brkb_doc_verification(
+            repository=PostgresSmartMoneyRepository(dsn=pg16_dsn),
+            rate_limiter=_NoopRateLimiter(),
+            allow_test_mode=True,
+        )
     assert len(sent_urls) == 0
-    assert report2["attempts_used_run"] == 0
-    assert report2["unverified_count"] == 4

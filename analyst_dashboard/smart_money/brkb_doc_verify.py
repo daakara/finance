@@ -89,12 +89,17 @@ def run_brkb_doc_verification(
     if hasattr(limiter, "max_per_second") and float(limiter.max_per_second) > 5.0:
         limiter = SecRateLimiter(max_per_second=5.0)
 
+    _allowed_urls = frozenset(BRKB_DOC_VERIFY_TARGETS.values())
+
     def _guard_send() -> None:
         if os.environ.get("ARX_EMERGENCY_STOP_ACTIVE", "").strip().upper() in ("TRUE", "1", "YES"):
             raise RuntimeError("EMERGENCY_STOP_ACTIVE")
         require_continuous_authorization(issuers=issuers)
 
     def _reserve_attempt(ev: Dict[str, Any]) -> None:
+        req_url = str(ev.get("url") or "")
+        if req_url not in _allowed_urls:
+            raise RuntimeError(f"DOC_VERIFY_URL_OUT_OF_SCOPE: {req_url}")
         enriched = {
             **ev,
             "scope": SCOPE_BRKB_DOC_VERIFY,
@@ -148,7 +153,7 @@ def run_brkb_doc_verification(
             continue
 
         try:
-            resp = session.get(url, timeout=15)
+            resp = session.get(url, timeout=15, allow_redirects=False)
         except Exception as exc:
             err_msg = str(exc)
             outcome = (
@@ -164,6 +169,21 @@ def run_brkb_doc_verification(
                 "verified": False,
                 "fetch_outcome": outcome,
                 "http_status": None,
+                "issuer_cik": None,
+                "issuer_symbol": None,
+                "reporting_owner_ciks": [],
+                "xml_sha256": None,
+                "third_party_issuer": None,
+            })
+            continue
+
+        if 300 <= resp.status_code < 400:
+            results.append({
+                "accession_number": acc,
+                "url": url,
+                "verified": False,
+                "fetch_outcome": f"REDIRECT_BLOCKED_{resp.status_code}",
+                "http_status": int(resp.status_code),
                 "issuer_cik": None,
                 "issuer_symbol": None,
                 "reporting_owner_ciks": [],
