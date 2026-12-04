@@ -48,7 +48,7 @@
     "analyst_dashboard/analyzers/scanner_runner.py": {
       "operation": "M",
       "originating_pr_number": 364,
-      "originating_commit": "58c9d0a1",
+      "originating_commit": "adc4768f",
       "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
       "sha256": "bcaaec40587e192acec97074e8a0f0c8b1c293dcae0e16c32235922d1b109581",
       "size_bytes": 98813
@@ -64,7 +64,7 @@
     "analyst_dashboard/analyzers/smart_money.py": {
       "operation": "M",
       "originating_pr_number": 364,
-      "originating_commit": "bb01f4a3",
+      "originating_commit": "8f20b946",
       "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
       "sha256": "71eccd8cd1734d9d0a9e8f970661ef8df0d45ba28d3fa25178a90f6f81eaf84c",
       "size_bytes": 201028
@@ -888,10 +888,10 @@
     "scripts/release/rq02_diff_integrity.py": {
       "operation": "M",
       "originating_pr_number": 364,
-      "originating_commit": "58c9d0a1",
+      "originating_commit": "0bb63f08",
       "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
-      "sha256": "a2f038c08c28d703eae12722c35c8e65cdebec4ac71d512957e92eec2e6c00a6",
-      "size_bytes": 58361
+      "sha256": "4146da7aae1f89be404b1d48a6092ddcb1ebcce5dca9b2e7a4da5f0f4ac31452",
+      "size_bytes": 58371
     },
     "scripts/research/acquire_nvda_fundamentals.py": {
       "operation": "A",
@@ -1135,11 +1135,11 @@
     },
     "frontend/lib/glossaryCatalog.ts": {
       "operation": "M",
-      "originating_pr_number": 358,
-      "originating_commit": "186d839f5fcd8678eda0753a530842d6ad371666",
-      "governing_requirement": "PR #358: Prod-lineage VCP definition and strategy content differentiation (PR #338 VCP scope)",
-      "sha256": "45c74aec50975b61eb38f7ebfb036cf987cb23c3ef8aceac4ece788dea4a59b3",
-      "size_bytes": 21362
+      "originating_pr_number": 365,
+      "originating_commit": "9d182a5c5bb895bae2be03f80b7509f5e5fe7f21",
+      "governing_requirement": "PR #365: Refine Cornish-Fisher VaR glossary entry (PR #338 VaR scope)",
+      "sha256": "96105e2d6a06da3355e72212dadd8e97b9f00f4cb0998a54b7c00131b2969e60",
+      "size_bytes": 22036
     },
     "frontend/components/__tests__/StandardVerdictPillarStrip.test.tsx": {
       "operation": "A",
@@ -1151,19 +1151,19 @@
     },
     "frontend/lib/seoCatalogs.ts": {
       "operation": "M",
-      "originating_pr_number": 362,
-      "originating_commit": "cfe1cdd2",
-      "governing_requirement": "PR #362: Phase 2 bidirectional stock->strategy and politician->committee topic linking",
-      "sha256": "174dfd4b1528e4625ef7a242506bb80d9759215e7c298444a605692e8eda71b1",
-      "size_bytes": 27039
+      "originating_pr_number": 366,
+      "originating_commit": "32520319",
+      "governing_requirement": "PR #366: Link stock detail pages to published /compare/[pair]/ pages",
+      "sha256": "576bb4c48463079aec94a9070806ea5650d4d0c4523ea3345fe5cfc75f40fa6b",
+      "size_bytes": 27336
     },
     "frontend/app/stock/[ticker]/page.tsx": {
       "operation": "M",
-      "originating_pr_number": 362,
-      "originating_commit": "cfe1cdd2",
-      "governing_requirement": "PR #362: Phase 2 bidirectional stock->strategy and politician->committee topic linking",
-      "sha256": "9185ab5b5e3fac6d85acce4c22979b4f0c31ab00833c9d23a4f72d26e22be04e",
-      "size_bytes": 28169
+      "originating_pr_number": 366,
+      "originating_commit": "32520319",
+      "governing_requirement": "PR #366: Link stock detail pages to published /compare/[pair]/ pages",
+      "sha256": "5b499e8743a8c48e62fe6d20a97882e0ee0adb1c6645725247540f04bd07a6ce",
+      "size_bytes": 28595
     },
     "frontend/app/politician/[slug]/page.tsx": {
       "operation": "M",
@@ -1175,11 +1175,11 @@
     },
     "frontend/lib/__tests__/bidirectionalTopicLinking.test.ts": {
       "operation": "A",
-      "originating_pr_number": 362,
-      "originating_commit": "cfe1cdd2",
-      "governing_requirement": "PR #362: Phase 2 bidirectional stock->strategy and politician->committee topic linking",
-      "sha256": "2f4f70e8b289c4b6376d33bba3fe5c2d0fb5a4c15b2bb52d180570633dc22df8",
-      "size_bytes": 1571
+      "originating_pr_number": 366,
+      "originating_commit": "32520319",
+      "governing_requirement": "PR #366: Link stock detail pages to published /compare/[pair]/ pages",
+      "sha256": "7d232d166a88ea0f7784a7f216297c24e6ff3cf50c99259c36aa760d2d71f393",
+      "size_bytes": 2195
     },
     "frontend/scripts/verify-seo-phase1.mjs": {
       "operation": "M",
@@ -1192,7 +1192,7 @@
     "analyst_dashboard/smart_money/storage/postgres_schema.py": {
       "operation": "M",
       "originating_pr_number": 364,
-      "originating_commit": "58c9d0a1",
+      "originating_commit": "adc4768f",
       "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
       "sha256": "0884e2b168256921448c622eda23416a11084606034e3bc38eeb82818049ca64",
       "size_bytes": 13677
@@ -1213,9 +1213,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #364",
-      "sha256": "a2f038c08c28d703eae12722c35c8e65cdebec4ac71d512957e92eec2e6c00a6",
-      "size_bytes": 58361
+      "description": "Hardened diff integrity validation with approved PR registry through PR #366 (incl. #364)",
+      "sha256": "4146da7aae1f89be404b1d48a6092ddcb1ebcce5dca9b2e7a4da5f0f4ac31452",
+      "size_bytes": 58371
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
