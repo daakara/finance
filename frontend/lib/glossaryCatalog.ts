@@ -54,17 +54,17 @@ export const GLOSSARY_CATALOG: GlossaryTerm[] = [
   {
     slug: "cornish-fisher-var",
     name: "Cornish-Fisher Modified Value-at-Risk (M-VaR)",
-    metaTitle: "Cornish-Fisher Modified Value-at-Risk (M-VaR) | Risk Analytics",
-    shortDefinition: "An econometric risk metric that calculates downside Value-at-Risk by adjusting standard Gaussian quantiles for empirical skewness and excess kurtosis.",
+    metaTitle: "Cornish-Fisher Modified VaR: Mathematical Expansion & Skewness Adjustment",
+    shortDefinition: "An econometric risk metric calculating downside Value-at-Risk (M-VaR) by adjusting standard normal quantiles for empirical return skewness and fat-tail kurtosis, bounded by a strict minimum sample size requirement.",
     category: "Econometric & Mathematical Modeling",
     latexFormula: "\\tilde{z}_\\alpha = z_\\alpha + \\frac{S}{6}(z_\\alpha^2 - 1) + \\frac{K}{24}(z_\\alpha^3 - 3z_\\alpha) - \\frac{S^2}{36}(2z_\\alpha^3 - 5z_\\alpha)",
     detailedExplanation: [
-      "Standard Gaussian Value-at-Risk (VaR) assumes that financial asset returns follow a symmetric normal distribution. In real-world capital markets, equity distributions exhibit severe negative skewness (crash hazard) and high excess kurtosis (fat tails). Standard VaR systematically underestimates potential downside losses during market distress.",
-      "The Cornish-Fisher expansion applies a polynomial adjustment to the standard normal critical value $z_\\alpha$ using sample skewness ($S$) and excess kurtosis ($K$). For example, in a portfolio with $S = -0.85$ and $K = 4.20$, the standard 99% Gaussian quantile ($z_{0.01} = -2.326$) adjusts to a modified quantile of $\\tilde{z} = -3.412$, expanding estimated 1-day potential losses from -$4,650 to -$6,825.",
-      "This modified critical value allows portfolio managers to price tail-risk exposure accurately without relying on computationally demanding Monte Carlo simulations. However, risk managers must note that the polynomial expansion can become non-monotonic under extreme skewness ($|S| > 1.5$), requiring bounded boundary validation."
+      "Standard Gaussian Value-at-Risk (VaR) assumes that financial asset returns follow a symmetric normal distribution. In real-world capital markets, equity distributions exhibit severe negative skewness (crash hazard) and high excess kurtosis (fat tails). Standard Gaussian VaR systematically underestimates potential downside losses during market distress.",
+      "The Cornish-Fisher expansion applies a polynomial adjustment to the standard normal critical value $z_\\alpha$ using sample skewness ($S$) and excess kurtosis ($K$). For example, for a 99% left-tail quantile ($z_{0.01} = -2.326$) under negative skewness ($S = -0.85$) and positive excess kurtosis ($K = 4.20$), the expansion shifts the critical value to $\\tilde{z}_{0.01} \\approx -3.661$, widening downside tail coverage beyond the Gaussian assumption.",
+      "Data-Sufficiency and Sample Limitation: Estimating reliable higher-order moments requires adequate statistical depth. ARX Terminal enforces a strict data-sufficiency gate requiring at least 30 valid finite return observations ($N_{\\text{rets}} \\ge 30$, typically requiring $\\ge 31$ valid closing price observations across unbridged exchange sessions) before computing Cornish-Fisher adjustments. When historical observations are below 30 or when higher moments are non-finite, the metric fails closed, returning an explicit UNAVAILABLE state rather than generating unverified tail-risk estimates. In statistical literature, polynomial expansions can exhibit quantile inversion under extreme asymmetry; ARX Terminal mitigates distortion by clipping extreme sample moments and enforcing empirical monotonicity fallbacks across confidence horizons."
     ],
-    arxApplication: "ARX Terminal computes 95% and 99% Cornish-Fisher Modified VaR across individual assets and multi-asset portfolios, incorporating Kupiec POF backtest validation for historical verification.",
-    keyTakeaway: "Cornish-Fisher M-VaR prevents dangerous underestimation of downside losses by explicitly incorporating market crash skewness and fat-tailed kurtosis.",
+    arxApplication: "ARX Terminal applies Cornish-Fisher Modified VaR at 95% and 99% confidence horizons for single assets and multi-asset portfolios, subject to the 30-return sufficiency gate and validated via Kupiec POF backtesting.",
+    keyTakeaway: "Cornish-Fisher M-VaR adjusts for asymmetry and fat tails, provided return history satisfies the 30 valid return observations data-sufficiency floor.",
     relatedTerms: ["arx-model", "kupiec-pof-test", "amihud-illiquidity"],
     relatedRoute: { title: "Analyze Portfolio Cornish-Fisher VaR", url: "/portfolio/" }
   },
