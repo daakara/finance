@@ -1,7 +1,7 @@
 {
-  "release_candidate_commit": "cab65a5353e2a8d278439a69097e18d70a341f6e",
+  "release_candidate_commit": "efc0675402561e9193a276f4e502b937bd913117",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 132,
+  "total_files": 134,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -1022,12 +1022,12 @@
       "size_bytes": 51021
     },
     "frontend/lib/__tests__/technicalSeoPolicy.test.ts": {
-      "operation": "A",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "7217d95ccb556a6dae04ff3129a5b27f741c97aed95bfd535b5003f235a92530",
-      "size_bytes": 1698
+      "operation": "M",
+      "originating_pr_number": 354,
+      "originating_commit": "02ba8d67bf7883660d9b702595ee0803367f06c1",
+      "governing_requirement": "PR #354: Edge X-Robots-Tag noindex for parameterized hubs & structure test alignment",
+      "sha256": "015dc9fe23864e9dd1475e0631b95e21f362cd2bfd9ede0cf02304d81082c8da",
+      "size_bytes": 2824
     },
     "frontend/lib/canonicalRoutes.ts": {
       "operation": "A",
@@ -1055,11 +1055,27 @@
     },
     "tests/test_nextjs_frontend_structure.py": {
       "operation": "M",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "7ad971356a57a9273872ad62a07953f4ce18ce5f79c682468878a42db08ff29b",
-      "size_bytes": 34387
+      "originating_pr_number": 354,
+      "originating_commit": "02ba8d67bf7883660d9b702595ee0803367f06c1",
+      "governing_requirement": "PR #354: Edge X-Robots-Tag noindex for parameterized hubs & structure test alignment",
+      "sha256": "5a2d213a8752a3918e3b61ddef8cbfd923756cb36bcd1dd8e5f4bd1acd40ad77",
+      "size_bytes": 34359
+    },
+    "frontend/functions/_middleware.ts": {
+      "operation": "A",
+      "originating_pr_number": 354,
+      "originating_commit": "02ba8d67bf7883660d9b702595ee0803367f06c1",
+      "governing_requirement": "PR #354: Edge X-Robots-Tag noindex for parameterized hubs & structure test alignment",
+      "sha256": "9c226dc3cc958bd3a7e5f06b23c670b6c02c03689a4d41d5542478d555e4f2e1",
+      "size_bytes": 1198
+    },
+    "scripts/release/rq02_diff_integrity.py": {
+      "operation": "M",
+      "originating_pr_number": 354,
+      "originating_commit": "02ba8d67bf7883660d9b702595ee0803367f06c1",
+      "governing_requirement": "PR #354: Edge X-Robots-Tag noindex for parameterized hubs & structure test alignment",
+      "sha256": "810f4c0430eeb1aded94949e57d43c95c974ec6204f459521c5c77bfb793e260",
+      "size_bytes": 58321
     }
   },
   "qualification_framework_files": {
@@ -1069,9 +1085,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #351",
-      "sha256": "d6d919f759f5bffcde970b315362921bee1a61cd80c87cdd90b23f42af4e52b8",
-      "size_bytes": 58311
+      "description": "Hardened diff integrity validation with approved PR registry through PR #354",
+      "sha256": "810f4c0430eeb1aded94949e57d43c95c974ec6204f459521c5c77bfb793e260",
+      "size_bytes": 58321
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
