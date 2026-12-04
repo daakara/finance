@@ -2214,6 +2214,9 @@ class SmartMoneyEngine:
             sec_rows = []
             has_older_in_db = False
             open_gap_count = 0
+            is_governed_issuer = False
+            is_scannable = True
+            verified_zero_receipt = None
             backend = "sqlite"
             try:
                 from analyst_dashboard.smart_money.storage.config import get_storage_backend
@@ -2233,8 +2236,15 @@ class SmartMoneyEngine:
             if backend == "postgres" and pg_read_enabled and not hold_sec_001_active:
                 try:
                     from analyst_dashboard.smart_money.storage.postgres_connection import get_connection
+                    from analyst_dashboard.smart_money.storage.postgres_repository import PostgresSmartMoneyRepository
                     from psycopg2.extras import RealDictCursor
+                    pg_repo = PostgresSmartMoneyRepository()
                     with get_connection() as pg_conn:
+                        gov_info = pg_repo.get_governed_issuer(clean_sym, conn=pg_conn)
+                        if gov_info:
+                            is_governed_issuer = True
+                            is_scannable = bool(gov_info.get("scannable", True))
+                            sec_cik = str(gov_info["cik"]).zfill(10)
                         with pg_conn.cursor(cursor_factory=RealDictCursor) as pg_cur:
                             pg_cur.execute("""
                                 SELECT column_name
@@ -2306,7 +2316,7 @@ class SmartMoneyEngine:
                             am_pit_filter = ""
                             part_pit_filter = ""
                             re_pit_filter = ""
-                            pg_params = [clean_sym, cutoff_str, cutoff_str]
+                            pg_params = [clean_sym, sec_cik, sec_cik, cutoff_str, cutoff_str]
                             if as_of_watermark:
                                 if replay_mode == "ARX_OBSERVED":
                                     pit_sql = " AND COALESCE(av.recorded_at, f.created_at) <= %s AND f.filing_date <= %s"
@@ -2335,7 +2345,7 @@ class SmartMoneyEngine:
                                 FROM form4_parsed_transactions tx
                                 JOIN form4_raw_filings f ON tx.accession_number = f.accession_number
                                 JOIN sm_source_availability_ledger av ON tx.accession_number = av.accession_number
-                                WHERE f.ticker = %s AND (f.filing_date >= %s OR tx.transaction_date >= %s)
+                                WHERE (f.ticker = %s OR (%s IS NOT NULL AND f.cik = %s)) AND (f.filing_date >= %s OR tx.transaction_date >= %s)
                                   {pit_sql}
                                   -- 1. Exclude unresolved or ambiguous amendments
                                   AND NOT EXISTS (
@@ -2389,6 +2399,7 @@ class SmartMoneyEngine:
                             if sec_rows:
                                 sec_cik = str(sec_rows[0]["issuer_cik"]).zfill(10)
                                 has_older_in_db = True
+                            if sec_cik:
                                 gap_lookup_verified = False
                                 scope_excluded: set[str] = set()
                                 try:
@@ -2423,7 +2434,7 @@ class SmartMoneyEngine:
                                     except Exception:
                                         pass
                                     open_gap_count = 0
-                                if open_gap_count == 0 and not (gap_lookup_verified and bool(scope_excluded)):
+                                if sec_rows and open_gap_count == 0 and not (gap_lookup_verified and bool(scope_excluded)):
                                     try:
                                         pg_cur.execute(
                                             """
@@ -2444,6 +2455,31 @@ class SmartMoneyEngine:
                                                 break
                                     except Exception:
                                         pass
+                                if not sec_rows and is_governed_issuer and is_scannable and open_gap_count == 0:
+                                    try:
+                                        from analyst_dashboard.smart_money.radar_adapter import RadarSmartMoneyAdapter
+                                        eff_wm = as_of_watermark or f"{eval_date.isoformat()}T23:59:59Z"
+                                        candidate_receipt = pg_repo.get_authoritative_receipt_for_interval(
+                                            interval_start=cutoff_str,
+                                            interval_end=eval_date.isoformat(),
+                                            certified_watermark=eff_wm,
+                                            issuer_cik=sec_cik,
+                                            conn=pg_conn,
+                                        )
+                                        is_cov_valid, _ = RadarSmartMoneyAdapter.validate_issuer_coverage_receipt(
+                                            receipt=candidate_receipt,
+                                            clean_sym=clean_sym,
+                                            clean_cik=sec_cik,
+                                            interval_start_iso=cutoff_str,
+                                            as_of_watermark=eff_wm,
+                                            window_days=window_days,
+                                        )
+                                        if is_cov_valid and candidate_receipt:
+                                            acc_inv = candidate_receipt.get("accession_inventory") or []
+                                            if len(acc_inv) == 0 and int(candidate_receipt.get("accounted_count") or 0) == 0:
+                                                verified_zero_receipt = candidate_receipt
+                                    except Exception:
+                                        verified_zero_receipt = None
                 except Exception as pg_err:
                     logger.debug(f"Smart money PostgreSQL query for {clean_sym} Form 4 failed: {pg_err}")
                     sec_rows = []
@@ -2772,6 +2808,28 @@ class SmartMoneyEngine:
                     "replay_mode": replay_mode,
                     "as_of_watermark": as_of_watermark,
                 }
+            elif verified_zero_receipt is not None:
+                sec_feed = {
+                    "status": "VERIFIED_ZERO",
+                    "status_label": "Verified (Zero Activity)",
+                    "coverage": "SUPPORTED_SEC_ISSUER",
+                    "coverage_status": "SUPPORTED_SEC_ISSUER",
+                    "evidence_status": "VERIFIED_ZERO",
+                    "cik": sec_cik,
+                    "observations": [],
+                    "observation_count": 0,
+                    "direction": "NONE",
+                    "confidence": "NONE",
+                    "explanation": f"Active governed issuer {clean_sym} ({sec_cik}) certified with 0 Form 4 insider transactions in trailing {window_days}d.",
+                    "provenance": "SEC EDGAR Form 4 (Certified Zero-Activity Receipt)",
+                    "distinct_dates": None,
+                    "latest_filing_date": None,
+                    "latest_successful_sec_source_check": None,
+                    "latest_successful_ingestion": None,
+                    "unresolved_failures_count": 0,
+                    "replay_mode": replay_mode,
+                    "as_of_watermark": as_of_watermark,
+                }
             elif has_older_in_db:
                 sec_feed = {
                     "status": "PIPELINE_PENDING",
@@ -2953,6 +3011,10 @@ class SmartMoneyEngine:
         elif is_crypto or (is_etf and options_feed["status"] != "VERIFIED"):
             overall_status = "INAPPLICABLE"
             overall_direction = "UNVERIFIED"
+            overall_confidence = "NONE"
+        elif sec_feed["status"] == "VERIFIED_ZERO":
+            overall_status = "VERIFIED_ZERO"
+            overall_direction = "NONE"
             overall_confidence = "NONE"
         else:
             overall_status = "PIPELINE_PENDING"

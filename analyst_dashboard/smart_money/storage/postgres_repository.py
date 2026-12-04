@@ -2411,24 +2411,59 @@ class PostgresSmartMoneyRepository:
         """
 
         def _exec(cur):
+            clean_symbols = [str(s).upper().strip() for s in symbols if str(s).strip()]
+            sym_to_cik: Dict[str, str] = {}
+            if clean_symbols:
+                cur.execute(
+                    """
+                    SELECT cik, UPPER(ticker) AS ticker, COALESCE(ticker_aliases, '[]'::jsonb) AS ticker_aliases
+                    FROM governed_issuers
+                    WHERE UPPER(ticker) = ANY(%s)
+                       OR COALESCE(ticker_aliases, '[]'::jsonb) ?| %s;
+                    """,
+                    (clean_symbols, clean_symbols),
+                )
+                for g_row in cur.fetchall():
+                    g_cik = str(g_row["cik"]).zfill(10)
+                    p_tick = str(g_row["ticker"]).upper().strip()
+                    if p_tick in clean_symbols:
+                        sym_to_cik[p_tick] = g_cik
+                    for al in (g_row.get("ticker_aliases") or []):
+                        al_u = str(al).upper().strip()
+                        if al_u in clean_symbols:
+                            sym_to_cik[al_u] = g_cik
+
+            resolved_ciks = sorted(set(sym_to_cik.values()))
+            effective_query = query.replace(
+                "AND f.ticker = ANY(%s)",
+                "AND (f.ticker = ANY(%s) OR f.cik = ANY(%s))",
+            )
             params = (
                 as_of_watermark,
                 min_date,
                 as_of_watermark,
-                [s.upper().strip() for s in symbols],
+                clean_symbols,
+                resolved_ciks,
                 as_of_watermark,
                 as_of_watermark,
                 as_of_watermark,
                 as_of_watermark,
             )
-            cur.execute(query, params)
+            cur.execute(effective_query, params)
             rows = cur.fetchall()
-            out: Dict[str, List[Dict[str, Any]]] = {s.upper().strip(): [] for s in symbols}
+            out: Dict[str, List[Dict[str, Any]]] = {s: [] for s in clean_symbols}
             for r in rows:
-                sym = r["symbol"].upper()
-                if sym not in out:
-                    out[sym] = []
-                out[sym].append(dict(r))
+                row_dict = dict(r)
+                row_sym = str(row_dict.get("symbol") or "").upper().strip()
+                row_cik = str(row_dict.get("issuer_cik") or "").strip().zfill(10) if row_dict.get("issuer_cik") else None
+                matched_syms = [
+                    s for s in clean_symbols
+                    if s == row_sym or (row_cik is not None and sym_to_cik.get(s) == row_cik)
+                ]
+                if not matched_syms and row_sym:
+                    matched_syms = [row_sym]
+                for target_sym in matched_syms:
+                    out.setdefault(target_sym, []).append(row_dict)
             return out
 
         if conn is not None:
@@ -2929,11 +2964,12 @@ class PostgresSmartMoneyRepository:
 
         query = """
             INSERT INTO governed_issuers (
-                cik, ticker, company_name, sic, fiscal_year_end,
+                cik, ticker, ticker_aliases, company_name, sic, fiscal_year_end,
                 scannable, universe_build_id, manifest_hash, updated_at
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW())
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, NOW())
             ON CONFLICT (cik) DO UPDATE SET
                 ticker = EXCLUDED.ticker,
+                ticker_aliases = EXCLUDED.ticker_aliases,
                 company_name = EXCLUDED.company_name,
                 scannable = EXCLUDED.scannable,
                 universe_build_id = EXCLUDED.universe_build_id,
@@ -2943,9 +2979,17 @@ class PostgresSmartMoneyRepository:
 
         def _exec(cur):
             for iss in issuers:
+                raw_aliases = iss.get("ticker_aliases") or iss.get("covered_tickers") or []
+                clean_primary = str(iss["ticker"]).upper().strip()
+                clean_aliases = sorted({
+                    str(a).upper().strip()
+                    for a in raw_aliases
+                    if str(a).strip() and str(a).upper().strip() != clean_primary
+                })
                 cur.execute(query, (
                     iss["cik"],
-                    iss["ticker"],
+                    clean_primary,
+                    Json(clean_aliases),
                     iss["company_name"],
                     iss.get("sic"),
                     iss.get("fiscal_year_end"),
@@ -2963,15 +3007,20 @@ class PostgresSmartMoneyRepository:
                 return _exec(cur)
 
     def get_governed_issuer(self, ticker: str, conn: Optional[PgConnection] = None) -> Optional[Dict[str, Any]]:
-        """Retrieves authoritative governed issuer record for a ticker."""
+        """Retrieves authoritative governed issuer record for a primary ticker or verified alias."""
+        clean_ticker = ticker.upper().strip()
         query = """
-            SELECT cik, ticker, company_name, sic, fiscal_year_end,
+            SELECT cik, ticker, COALESCE(ticker_aliases, '[]'::jsonb) AS ticker_aliases,
+                   company_name, sic, fiscal_year_end,
                    scannable, universe_build_id, manifest_hash, updated_at
             FROM governed_issuers
-            WHERE ticker = %s LIMIT 1;
+            WHERE UPPER(ticker) = %s
+               OR COALESCE(ticker_aliases, '[]'::jsonb) ? %s
+            ORDER BY CASE WHEN UPPER(ticker) = %s THEN 0 ELSE 1 END
+            LIMIT 1;
         """
         def _exec(cur):
-            cur.execute(query, (ticker.upper().strip(),))
+            cur.execute(query, (clean_ticker, clean_ticker, clean_ticker))
             row = cur.fetchone()
             return dict(row) if row else None
 
