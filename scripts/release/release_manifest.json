@@ -1,7 +1,7 @@
 {
   "release_candidate_commit": "693ea46d53c151cda20fd526253ef64d5fcee09b",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 150,
+  "total_files": 151,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -63,11 +63,11 @@
     },
     "analyst_dashboard/analyzers/smart_money.py": {
       "operation": "M",
-      "originating_pr_number": 364,
+      "originating_pr_number": 369,
       "originating_commit": "8f20b946",
-      "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
-      "sha256": "71eccd8cd1734d9d0a9e8f970661ef8df0d45ba28d3fa25178a90f6f81eaf84c",
-      "size_bytes": 201028
+      "governing_requirement": "PR #369: flatten effective nested Form 4 transactions and fail closed on non-COMPLETE zero-result envelopes (#165)",
+      "sha256": "1290a6c14cb6f07b90adc1b538ebeb4337800e8f90273b51c90ae72cfb489c6b",
+      "size_bytes": 203315
     },
     "analyst_dashboard/corporate_events.py": {
       "operation": "M",
@@ -87,11 +87,11 @@
     },
     "analyst_dashboard/data/sec_edgar_fetcher.py": {
       "operation": "M",
-      "originating_pr_number": 339,
+      "originating_pr_number": 369,
       "originating_commit": "752cc56806c1f253ac5fbe8f7a1ed7d35ccf9a42",
-      "governing_requirement": "PR #339: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
-      "sha256": "989e75e02571ccc23259202ba6b681708844491fd997ad83d13dc13d21259ae7",
-      "size_bytes": 109942
+      "governing_requirement": "PR #369: add default-off ARX_NVDA_FORM4_SHADOW_SCORING flag, receipt inventory count, and strict ledger availability check (#165)",
+      "sha256": "6d08742b9a186e580e2dd0afea536d9d4f076f51696fca113efb3a1953a53f31",
+      "size_bytes": 109312
     },
     "analyst_dashboard/provenance/evidence_contract.py": {
       "operation": "M",
@@ -239,11 +239,11 @@
     },
     "api/routes/analytics.py": {
       "operation": "M",
-      "originating_pr_number": 347,
+      "originating_pr_number": 369,
       "originating_commit": "66940fd315fd4be8b0d2c29cd4aa56a6c9854cf8",
-      "governing_requirement": "PR #347: Enforce as_of availability cutoff on dated Smart Money reads (Issue #165)",
-      "sha256": "db606bf930c74209ba75f40691b8ac18b00c34746c0536ea46f0b9ddd02d0cf4",
-      "size_bytes": 97805
+      "governing_requirement": "PR #369: add isolated evaluate_nvda_form4_shadow_score observer without mutating public analytics response (#165)",
+      "sha256": "ed76db7d6ef458570d5d4a88e5464bc9151b1644027ed12614f07d09ff889edf",
+      "size_bytes": 106288
     },
     "api/routes/market.py": {
       "operation": "M",
@@ -887,11 +887,11 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "operation": "M",
-      "originating_pr_number": 364,
+      "originating_pr_number": 369,
       "originating_commit": "65461cf3",
       "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
-      "sha256": "f2dcb640f766fc03ed230d5d3f79dda275f9449fa762a2b7d5f1e640fdeb74c6",
-      "size_bytes": 58376
+      "sha256": "590fca6ebb02ba966eff783ecd71f0984e975e994bbf366c484faf81c036072b",
+      "size_bytes": 58381
     },
     "scripts/research/acquire_nvda_fundamentals.py": {
       "operation": "A",
@@ -1204,6 +1204,13 @@
       "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
       "sha256": "a9599acfd75de532474bea0ccb73debbc23e2c949e254b73bd2a252ee3bc385a",
       "size_bytes": 14237
+    },
+    "tests/test_nvda_form4_shadow_scoring.py": {
+      "operation": "A",
+      "sha256": "0e4b676e0d44f745a8942e2438dbc15bd826e817cb27aa7ed08842d2ea9e748d",
+      "size_bytes": 6259,
+      "originating_pr_number": 369,
+      "governing_requirement": "PR #369: unit tests for default-off NVDA-only Form 4 shadow scoring and fail-closed guards (#165)"
     }
   },
   "qualification_framework_files": {

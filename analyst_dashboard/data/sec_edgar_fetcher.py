@@ -1255,9 +1255,9 @@ class SecEdgarFetcher:
                             "r.source_url",
                         ]
                         if has_ledger:
-                            select_parts.append("l.public_availability_at")
+                            select_parts.extend(["l.public_availability_at", "l.source AS ledger_source", "l.source_reference AS ledger_source_reference"])
                         else:
-                            select_parts.append("NULL AS public_availability_at")
+                            select_parts.extend(["NULL AS public_availability_at", "NULL AS ledger_source", "NULL AS ledger_source_reference"])
 
                         if has_amendments:
                             select_parts.extend(["am.base_accession", "am.amendment_number"])
@@ -1317,6 +1317,9 @@ class SecEdgarFetcher:
 
                             acc_dt = _format_canonical_sec_timestamp(r.get("accepted_datetime"))
                             pub_dt = _format_canonical_sec_timestamp(r.get("public_availability_at"))
+                            l_src = str(r.get("ledger_source") or "").upper()
+                            l_ref = str(r.get("ledger_source_reference") or "").upper()
+                            is_proxy_ledger = any(tok in l_src or tok in l_ref for tok in ("PROXY", "FALLBACK", "ESTIMATED", "DERIVED"))
                             avail_from = pub_dt or acc_dt
 
                             if is_amend:
@@ -1334,7 +1337,7 @@ class SecEdgarFetcher:
                                 "accession_number": acc_num,
                                 "sec_url": r.get("source_url") or f"https://www.sec.gov/Archives/edgar/data/{cik_int}/{clean_acc}/{acc_num}.txt",
                                 "is_amendment": is_amend,
-                                "has_ledger_public_availability": bool(pub_dt),
+                                "has_ledger_public_availability": bool(pub_dt) and (not is_proxy_ledger),
                             }
                             if r.get("content_hash"):
                                 item["xml_hash"] = str(r["content_hash"])
