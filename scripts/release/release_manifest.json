@@ -1,7 +1,7 @@
 {
   "release_candidate_commit": "693ea46d53c151cda20fd526253ef64d5fcee09b",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 151,
+  "total_files": 150,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -885,14 +885,6 @@
       "sha256": "6d61077b22293fbb95e0e9dc6c76a1c067461eed0c7f1e9eb1f5722a7975175b",
       "size_bytes": 725
     },
-    "scripts/release/rq02_diff_integrity.py": {
-      "operation": "M",
-      "originating_pr_number": 369,
-      "originating_commit": "65461cf3",
-      "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
-      "sha256": "590fca6ebb02ba966eff783ecd71f0984e975e994bbf366c484faf81c036072b",
-      "size_bytes": 58381
-    },
     "scripts/research/acquire_nvda_fundamentals.py": {
       "operation": "A",
       "originating_pr_number": 318,
@@ -1220,9 +1212,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #367 (incl. #364)",
-      "sha256": "f2dcb640f766fc03ed230d5d3f79dda275f9449fa762a2b7d5f1e640fdeb74c6",
-      "size_bytes": 58376
+      "description": "Hardened diff integrity validation with approved PR registry through PR #369 (incl. #364)",
+      "sha256": "590fca6ebb02ba966eff783ecd71f0984e975e994bbf366c484faf81c036072b",
+      "size_bytes": 58381
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
