@@ -1203,6 +1203,20 @@
       "size_bytes": 6259,
       "originating_pr_number": 369,
       "governing_requirement": "PR #369: unit tests for default-off NVDA-only Form 4 shadow scoring and fail-closed guards (#165)"
+    },
+    ".github/workflows/sm-backup-pg16-compat.yml": {
+      "operation": "M",
+      "sha256": "c70afada036d1662cc90a71eade99288a4aac7d9a45283f420ef629dac042e10",
+      "size_bytes": 2847,
+      "originating_pr_number": 369,
+      "governing_requirement": "PR #369: run PG16 real-route parity and zero-row certified-zero tests in CI (#165)"
+    },
+    "tests/test_nvda_form4_shadow_pg16_route.py": {
+      "operation": "A",
+      "sha256": "d41065b075b69a0878b719c7e3341c92581dacb6bb78bf01688f437bf9bfbc9b",
+      "size_bytes": 15582,
+      "originating_pr_number": 369,
+      "governing_requirement": "PR #369: PG16 real-route parity and zero-row certified-zero integration tests (#165)"
     }
   },
   "qualification_framework_files": {
