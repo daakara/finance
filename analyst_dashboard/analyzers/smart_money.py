@@ -2241,12 +2241,11 @@ class SmartMoneyEngine:
                     pg_repo = PostgresSmartMoneyRepository()
                     with get_connection() as pg_conn:
                         try:
-                            gov_info = pg_repo.get_governed_issuer(clean_sym, conn=pg_conn)
+                            with pg_conn.cursor() as chk_cur:
+                                chk_cur.execute("SELECT to_regclass('governed_issuers');")
+                                has_gov_table = chk_cur.fetchone()[0] is not None
+                            gov_info = pg_repo.get_governed_issuer(clean_sym, conn=pg_conn) if has_gov_table else None
                         except Exception:
-                            try:
-                                pg_conn.rollback()
-                            except Exception:
-                                pass
                             gov_info = None
                         if gov_info:
                             is_governed_issuer = True
