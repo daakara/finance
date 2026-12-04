@@ -11,6 +11,7 @@ interface PageProps {
 
 import {
   POLITICIAN_DATABASE,
+  getCommitteeSlugForMembership,
   type PoliticianProfile,
   type PoliticianTrade,
 } from "../../../lib/seoCatalogs";
@@ -159,14 +160,25 @@ export default function PoliticianProfilePage({ params }: PageProps) {
           <div className="pt-3 border-t border-[#1e293b] space-y-2 text-xs">
             <span className="text-slate-500 uppercase font-bold text-[11px] block">Committee Jurisdiction Oversight:</span>
             <div className="flex flex-wrap gap-1.5">
-              {profile.committees.map((comm, idx) => (
-                <span
-                  key={idx}
-                  className="px-2.5 py-1 rounded-lg bg-[#111722] text-slate-300 border border-[#243044] text-[11px]"
-                >
-                  ⚖️ {comm}
-                </span>
-              ))}
+              {profile.committees.map((comm, idx) => {
+                const committeeSlug = getCommitteeSlugForMembership(comm);
+                return committeeSlug ? (
+                  <Link
+                    key={idx}
+                    href={`/committee/${committeeSlug}/`}
+                    className="px-2.5 py-1 rounded-lg bg-[#111722] hover:bg-[#1a2332] text-cyan-300 border border-[#243044] text-[11px] transition-colors"
+                  >
+                    ⚖️ {comm} →
+                  </Link>
+                ) : (
+                  <span
+                    key={idx}
+                    className="px-2.5 py-1 rounded-lg bg-[#111722] text-slate-300 border border-[#243044] text-[11px]"
+                  >
+                    ⚖️ {comm}
+                  </span>
+                );
+              })}
             </div>
           </div>
         </header>
