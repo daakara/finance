@@ -215,11 +215,11 @@
     },
     "analyst_dashboard/smart_money/storage/postgres_repository.py": {
       "operation": "M",
-      "originating_pr_number": 364,
+      "originating_pr_number": 372,
       "originating_commit": "065101fa",
-      "governing_requirement": "PR #370: persistent pre-send catalog discovery attempt reservation (#165)",
-      "sha256": "d6844954babb6ff1267f3ae87eadae2ed069b93f4cc88853506e3d17549343e6",
-      "size_bytes": 174157
+      "governing_requirement": "PR #372: count catalog discovery attempts by issuer (#165)",
+      "sha256": "f012bcbc42647b7e80a0ab091036dc974ed40163bf20e00a100c7e7b86c66b05",
+      "size_bytes": 174951
     },
     "analyst_dashboard/smart_money/worker.py": {
       "operation": "M",
@@ -1220,24 +1220,24 @@
     },
     "analyst_dashboard/smart_money/expansion_catalog_discovery.py": {
       "operation": "A",
-      "sha256": "2cc3f9a75735b251541fe1bb347ab1b8fe41f5b4a00eff346b73c888ab643aaf",
-      "size_bytes": 13976,
-      "originating_pr_number": 370,
-      "governing_requirement": "PR #370: one-shot 2-CIK SEC catalog discovery runner (#165)"
+      "sha256": "7e78a2ad5f02964b7d5d35701c6e9d29c45e81203cd25c1a0a60dd2497ed8f6e",
+      "size_bytes": 19499,
+      "originating_pr_number": 372,
+      "governing_requirement": "PR #372: retain 90d Form 4/4-A entries, unresolved amendment links, and per-CIK prior caps (#165)"
     },
     "tests/test_expansion_catalog_discovery.py": {
       "operation": "A",
-      "sha256": "4759e1ebb91466e468bb7e948b4493861498b4263805e0e675d45fc3b9b5d582",
-      "size_bytes": 16033,
-      "originating_pr_number": 370,
-      "governing_requirement": "PR #370: unit and PG16 regression tests for 2-CIK catalog discovery (#165)"
+      "sha256": "0950d9b342f36dce468c0d322a18787023bf9b07182e30526828f4712cf06b08",
+      "size_bytes": 23345,
+      "originating_pr_number": 372,
+      "governing_requirement": "PR #372: tests for 90d cutoff, unresolved 4/A links, and per-CIK prior caps (#165)"
     },
     "scripts/release/rq02_diff_integrity.py": {
       "operation": "M",
-      "sha256": "3230614e8d0aed8271bb982d0d5c13629138a93475848d4efaf59afc2c92b120",
-      "size_bytes": 58386,
-      "originating_pr_number": 370,
-      "governing_requirement": "PR #370: register PR #370 alongside PR #369 in approved PR registry (#165)"
+      "sha256": "af9bb5bb3e6ff899b04b3664aaabe4c0abf727a7e065a8ccb23993077603082e",
+      "size_bytes": 58391,
+      "originating_pr_number": 372,
+      "governing_requirement": "PR #372: register PR #372 in approved PR registry (#165)"
     }
   },
   "qualification_framework_files": {
@@ -1247,9 +1247,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #370 (incl. #364, #369)",
-      "sha256": "3230614e8d0aed8271bb982d0d5c13629138a93475848d4efaf59afc2c92b120",
-      "size_bytes": 58386
+      "description": "Hardened diff integrity validation with approved PR registry through PR #372 (incl. #364, #369, #370)",
+      "sha256": "af9bb5bb3e6ff899b04b3664aaabe4c0abf727a7e065a8ccb23993077603082e",
+      "size_bytes": 58391
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",

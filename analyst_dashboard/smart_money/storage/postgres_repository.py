@@ -946,6 +946,23 @@ class PostgresSmartMoneyRepository:
             budget_key=budget_key,
         )
 
+    def count_catalog_discovery_attempts_by_issuer(self, budget_key: str) -> Dict[str, int]:
+        """Count cumulative persisted catalog discovery HTTP attempts grouped by issuer ticker."""
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute(
+                """SELECT UPPER(COALESCE(payload->>'issuer', '')) AS issuer, COUNT(*) AS n
+                   FROM sm_audit_events
+                   WHERE event_type = 'SEC_CATALOG_DISCOVERY_ATTEMPT'
+                     AND payload->>'discovery_budget_key' = %s
+                   GROUP BY 1""",
+                (str(budget_key),),
+            )
+            return {
+                str(row["issuer"]): int(row["n"])
+                for row in cur.fetchall()
+                if row and str(row["issuer"]).strip()
+            }
+
     def reserve_catalog_discovery_attempt(
         self,
         *,
