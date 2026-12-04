@@ -728,6 +728,13 @@ def is_sec_egress_authorized() -> bool:
     return get_sec_egress_role() == "OWNER"
 
 
+def is_nvda_form4_shadow_scoring_enabled(symbol: str) -> bool:
+    """Default-off feature flag enabling offline/shadow Form 4 scoring strictly for NVDA."""
+    if not symbol or symbol.upper().strip() != "NVDA":
+        return False
+    return os.environ.get("ARX_NVDA_FORM4_SHADOW_SCORING", "false").strip().lower() == "true"
+
+
 class SecRateLimiter:
     """
     Thread-safe rate limiter enforcing max SEC requests per second process-globally.
@@ -1327,6 +1334,7 @@ class SecEdgarFetcher:
                                 "accession_number": acc_num,
                                 "sec_url": r.get("source_url") or f"https://www.sec.gov/Archives/edgar/data/{cik_int}/{clean_acc}/{acc_num}.txt",
                                 "is_amendment": is_amend,
+                                "has_ledger_public_availability": bool(pub_dt),
                             }
                             if r.get("content_hash"):
                                 item["xml_hash"] = str(r["content_hash"])
@@ -1340,6 +1348,7 @@ class SecEdgarFetcher:
 
                         cov_status = "SUPPORTED_SEC_ISSUER" if cik else "UNSUPPORTED_ISSUER"
                         cert_watermark = None
+                        receipt_inv_count = None
                         try:
                             cur.execute(
                                 "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'sm_reconciliation_receipts'"
@@ -1360,6 +1369,9 @@ class SecEdgarFetcher:
                                     if is_valid and valid_rc:
                                         cov_status = valid_rc.get("coverage_status") or cov_status
                                         cert_watermark = _format_canonical_sec_timestamp(valid_rc.get("certified_watermark"))
+                                        fr_dict = valid_rc.get("failure_reasons") if isinstance(valid_rc.get("failure_reasons"), dict) else {}
+                                        inv_list = fr_dict.get("accession_inventory")
+                                        receipt_inv_count = len(inv_list) if isinstance(inv_list, list) else valid_rc.get("accounted_count")
                                         break
                         except Exception as rc_err:
                             logger.debug(f"Coverage receipt check skipped: {rc_err}")
@@ -1513,6 +1525,7 @@ class SecEdgarFetcher:
                                 "cached": True,
                                 "coverage_status": cov_status,
                                 "certified_watermark": cert_watermark,
+                                "receipt_inventory_count": receipt_inv_count,
                                 "as_of": evidence_as_of,
                                 "served_at": served_at,
                                 "is_pipeline_held": True,
@@ -1528,6 +1541,7 @@ class SecEdgarFetcher:
                                 "cached": True,
                                 "coverage_status": cov_status,
                                 "certified_watermark": cert_watermark,
+                                "receipt_inventory_count": receipt_inv_count,
                                 "as_of": evidence_as_of,
                                 "served_at": served_at,
                                 "is_pipeline_held": True,

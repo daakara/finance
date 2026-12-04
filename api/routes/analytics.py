@@ -252,7 +252,8 @@ def _build_smart_money_confluence_inputs(
         return {"status": "neutral"}
 
     # Verified signal inputs for frozen ConfluenceEngine
-    sec_records = res.get("sec_insider_trades", [])
+    sec_sub_txs = (res.get("subdomains", {}).get("sec_form_4", {}).get("effective_transactions"))
+    sec_records = sec_sub_txs if isinstance(sec_sub_txs, list) else res.get("sec_insider_trades", [])
     return {
         "has_insider_buy": res.get("has_insider_buy", False),
         "has_insider_sell": res.get("has_insider_sell", False),
@@ -260,10 +261,167 @@ def _build_smart_money_confluence_inputs(
         "has_congress_buy": res.get("has_congress_buy", False),
         "has_congress_sell": res.get("has_congress_sell", False),
         "has_options_flow": res.get("has_options_flow", False),
-        "insider_buy_count_90d": sum(1 for t in sec_records if "PURCHASE" in (t.get("transaction_type") or "").upper() or t.get("transaction_code") == "P"),
-        "insider_sell_count_90d": sum(1 for t in sec_records if "SALE" in (t.get("transaction_type") or "").upper() or t.get("transaction_code") == "S"),
+        "insider_buy_count_90d": sum(1 for t in sec_records if "PURCHASE" in (t.get("transaction_type") or "").upper() or str(t.get("transaction_code") or "").upper() == "P"),
+        "insider_sell_count_90d": sum(1 for t in sec_records if "SALE" in (t.get("transaction_type") or "").upper() or str(t.get("transaction_code") or "").upper() == "S"),
     }
 
+
+def evaluate_nvda_form4_shadow_score(
+    symbol: str,
+    sec_envelope: Optional[Dict[str, Any]],
+    technical_data: Dict[str, Any],
+    fundamental_data: Optional[Dict[str, Any]],
+    catalyst_data: Optional[Dict[str, Any]],
+    macro_data: Optional[Dict[str, Any]],
+    fundamental_provenance: Optional[Dict[str, Any]],
+    asset_class: str = "EQUITY",
+    security_type: str = "COMMON_STOCK",
+) -> Optional[Dict[str, Any]]:
+    """
+    Isolated NVDA-only Form 4 shadow scoring evaluator (default-off).
+    Scoring cutoff: certified_watermark from validated COMPLETE issuer receipt; only transactions
+    with explicit sm_source_availability_ledger.public_availability_at <= certified_watermark
+    are eligible (acceptance-proxy fallbacks are rejected fail-closed).
+    Operates strictly on a deep copy of sec_envelope; never mutates public analytics inputs or response.
+    """
+    import copy
+    from analyst_dashboard.data.sec_edgar_fetcher import is_nvda_form4_shadow_scoring_enabled
+
+    if not is_nvda_form4_shadow_scoring_enabled(symbol):
+        return None
+
+    if not sec_envelope or sec_envelope.get("status") not in ("AVAILABLE_WITH_RESULTS", "AVAILABLE_NO_RESULTS"):
+        return {
+            "symbol": symbol.upper().strip(),
+            "shadow_scored": False,
+            "reason": f"UNAVAILABLE_ENVELOPE:{sec_envelope.get('status') if sec_envelope else 'NONE'}",
+            "coverage_status": sec_envelope.get("coverage_status") if sec_envelope else "UNKNOWN",
+            "smart_money_pillar": {"score": 0.0, "status": "unavailable"},
+        }
+
+    cov_status = sec_envelope.get("coverage_status")
+    cert_watermark = sec_envelope.get("certified_watermark")
+    if cov_status != "COMPLETE" or not cert_watermark:
+        return {
+            "symbol": symbol.upper().strip(),
+            "shadow_scored": False,
+            "reason": f"COVERAGE_NOT_COMPLETE:{cov_status}",
+            "coverage_status": cov_status or "UNKNOWN",
+            "smart_money_pillar": {"score": 0.0, "status": "unavailable"},
+        }
+
+    sec_status = sec_envelope.get("status")
+    items = sec_envelope.get("items") or []
+    inv_count = sec_envelope.get("receipt_inventory_count")
+
+    # Reject truncated public preview when receipt inventory exceeds preview limit (LIMIT 25)
+    if sec_status == "AVAILABLE_WITH_RESULTS" and inv_count is not None and int(inv_count) > len(items):
+        return {
+            "symbol": symbol.upper().strip(),
+            "shadow_scored": False,
+            "reason": f"INVENTORY_EXCEEDS_PREVIEW_LIMIT:{inv_count}>{len(items)}",
+            "coverage_status": cov_status,
+            "certified_watermark": cert_watermark,
+            "smart_money_pillar": {"score": 0.0, "status": "unavailable"},
+        }
+
+    # Reject acceptance-proxy evidence (must have explicit ledger public_availability_at)
+    if sec_status == "AVAILABLE_WITH_RESULTS" and any(it.get("has_ledger_public_availability") is False for it in items):
+        return {
+            "symbol": symbol.upper().strip(),
+            "shadow_scored": False,
+            "reason": "ACCEPTANCE_PROXY_REJECTED:MISSING_LEDGER_PUBLIC_AVAILABILITY",
+            "coverage_status": cov_status,
+            "certified_watermark": cert_watermark,
+            "smart_money_pillar": {"score": 0.0, "status": "unavailable"},
+        }
+
+    # Fail closed if filings exist without parsed transaction records
+    if sec_status == "AVAILABLE_WITH_RESULTS" and any(
+        (it.get("has_parsed_transaction") is False) or (len(it.get("transactions") or []) == 0 and it.get("transaction_code") is None)
+        for it in items
+    ):
+        return {
+            "symbol": symbol.upper().strip(),
+            "shadow_scored": False,
+            "reason": "MISSING_TRANSACTION_DATA",
+            "coverage_status": cov_status,
+            "certified_watermark": cert_watermark,
+            "smart_money_pillar": {"score": 0.0, "status": "unavailable"},
+        }
+
+    shadow_env = copy.deepcopy(sec_envelope)
+    shadow_env["is_pipeline_held"] = False
+    shadow_env["shadow_scoring_active"] = True
+
+    shadow_smart_data = smart_money_engine.assess_symbol(
+        symbol=symbol.upper().strip(),
+        asset_class=asset_class,
+        security_type=security_type,
+        include_curated=False,
+        live_sec=shadow_env,
+    )
+    sec_sub = shadow_smart_data["subdomains"]["sec_form_4"]
+    eff_txs = sec_sub.get("effective_transactions", [])
+
+    is_certified_zero = (sec_status == "AVAILABLE_NO_RESULTS")
+    directional_txs = [
+        tx for tx in eff_txs
+        if str(tx.get("transaction_code") or "").strip().upper() in ("P", "S")
+        or "PURCHASE" in str(tx.get("transaction_type") or "").upper()
+        or "SALE" in str(tx.get("transaction_type") or "").upper()
+    ]
+    is_empty_eligible_set = (not is_certified_zero) and (len(eff_txs) == 0 or len(directional_txs) == 0)
+
+    if is_certified_zero or is_empty_eligible_set:
+        # Zero scoring contribution: composite equals flag-off value
+        shadow_conf_inputs = None
+    else:
+        shadow_conf_inputs = _build_smart_money_confluence_inputs(
+            symbol.upper().strip(),
+            asset_class=asset_class,
+            security_type=security_type,
+            include_curated=False,
+            live_sec=shadow_env,
+        )
+
+    shadow_conf = confluence_engine.calculate_confluence(
+        symbol=symbol.upper().strip(),
+        technical_data=technical_data,
+        smart_money_data=shadow_conf_inputs,
+        fundamental_data=fundamental_data,
+        catalyst_data=catalyst_data,
+        macro_data=macro_data,
+        fundamental_provenance=fundamental_provenance,
+        asset_class=asset_class,
+    )
+    sm_pillar = next((p for p in shadow_conf.get("pillars", []) if p.get("pillar") == "SMART_MONEY_FLOW"), {})
+    resolved_form4_status = (
+        "VERIFIED_NO_ACTIVITY" if is_certified_zero
+        else ("EMPTY_ELIGIBLE_TRADE_SET" if is_empty_eligible_set else sec_sub["status"])
+    )
+    return {
+        "symbol": symbol.upper().strip(),
+        "shadow_scored": not (is_certified_zero or is_empty_eligible_set),
+        "certified_zero_activity": is_certified_zero,
+        "empty_eligible_trade_set": is_empty_eligible_set,
+        "coverage_status": cov_status,
+        "scoring_cutoff": cert_watermark,
+        "certified_watermark": cert_watermark,
+        "sec_form4_status": resolved_form4_status,
+        "options_status": shadow_smart_data["subdomains"]["options_flow"]["status"],
+        "congress_status": shadow_smart_data["subdomains"]["congressional_stock_act"]["status"],
+        "overall_status": shadow_smart_data["overall_status"],
+        "eligible_tx_count": len(eff_txs),
+        "directional_tx_count": len(directional_txs),
+        "smart_money_pillar": {
+            "score": sm_pillar.get("score"),
+            "status": sm_pillar.get("status"),
+            "pointContribution": round(float(sm_pillar.get("score", 0.0)) * 0.25, 2) if sm_pillar.get("score") is not None else 0.0,
+        },
+        "confluenceScore": shadow_conf.get("confluenceScore"),
+        "confluenceRating": shadow_conf.get("confluenceRating"),
+    }
 
 def format_sec_confluence_pillar(
     confluence_output: Dict[str, Any],
@@ -1734,6 +1892,28 @@ def get_asset_analytics(
             smart_data=smart_data,
             live_sec=sec_envelope,
         )
+
+        # Isolated NVDA-only Form 4 shadow evaluation (default-off; never mutates public response)
+        try:
+            shadow_eval = evaluate_nvda_form4_shadow_score(
+                symbol=upper_sym,
+                sec_envelope=sec_envelope,
+                technical_data={
+                    **technicals,
+                    **optimal_execution_plan,
+                    "current_price": current_price,
+                },
+                fundamental_data=fund_data,
+                catalyst_data=catalyst_report,
+                macro_data=macro_inputs,
+                fundamental_provenance=fund_prov,
+                asset_class=resolved_asset_class,
+                security_type=sec_type_val,
+            )
+            if shadow_eval is not None:
+                logger.info(f"NVDA_FORM4_SHADOW_EVAL: {shadow_eval}")
+        except Exception as _shadow_err:
+            logger.debug(f"Shadow Form 4 evaluation skipped for {upper_sym}: {_shadow_err}")
 
         # Canonical Decision Trace (Single source of truth for actionability & explainability)
         decision_trace = DecisionTraceEngine.build_decision_trace(
