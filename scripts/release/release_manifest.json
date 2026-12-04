@@ -218,8 +218,8 @@
       "originating_pr_number": 355,
       "originating_commit": "2abe066405cab4b81418f7c4927d334b6d5aaff1",
       "governing_requirement": "PR #355: honor verified BRK-B issuer scope corrections (#165)",
-      "sha256": "3b6a3fe504b08164efc1767c7714c474c866268cc3140644727f9d3980464859",
-      "size_bytes": 164172
+      "sha256": "d5dfe40ddb79579d452eb00a4ee7614c1d912ef57ce91eddd6bf2f8feb50db61",
+      "size_bytes": 166542
     },
     "analyst_dashboard/smart_money/worker.py": {
       "operation": "M",
@@ -1106,8 +1106,8 @@
       "originating_pr_number": 355,
       "originating_commit": "2abe066405cab4b81418f7c4927d334b6d5aaff1",
       "governing_requirement": "PR #355: honor verified BRK-B issuer scope corrections (#165)",
-      "sha256": "a7d4b83e0207734427bf5407e120926c1404194628e5f2778d65fa7188231c86",
-      "size_bytes": 15438
+      "sha256": "d3d06f02aa0d7766cae73276d65f3f141616ff218c5444d177dc4cc958e4791e",
+      "size_bytes": 35210
     },
     "frontend/app/guide/page.tsx": {
       "operation": "M",
