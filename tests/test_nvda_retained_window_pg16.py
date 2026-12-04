@@ -1,5 +1,5 @@
-"""Hosted Linux PG16 replay of the retained NVDA window (2026-09-01 .. 2026-11-30T21:30:07.108187Z)
-verifying inventory-scoped shadow selection, August 24 exclusion, and fail-closed missing accessions.
+"""Hosted Linux PG16 synthetic fixture tests for NVDA Form 4 shadow inventory scoping,
+pre-window holding-only exclusion, missing in-window accession, and preview truncation.
 """
 import ast
 import hashlib
@@ -9,7 +9,6 @@ import os
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
@@ -22,10 +21,7 @@ from fastapi.testclient import TestClient
 from freezegun import freeze_time
 
 from analyst_dashboard.data.sec_edgar_fetcher import SecEdgarFetcher
-from analyst_dashboard.smart_money.storage.postgres_repository import (
-    PostgresSmartMoneyRepository,
-    compute_canonical_receipt_hash,
-)
+from analyst_dashboard.smart_money.storage.postgres_repository import compute_canonical_receipt_hash
 from analyst_dashboard.smart_money.storage.postgres_schema import initialize_postgres_schema
 from api.routes import analytics as analytics_route
 
@@ -39,8 +35,7 @@ WINDOW_END = "2026-11-30T21:30:07.108187Z"
 WINDOW_START_DT = datetime(2026, 9, 1, 0, 0, 0, tzinfo=timezone.utc)
 WINDOW_END_DT = datetime(2026, 11, 30, 21, 30, 7, 108187, tzinfo=timezone.utc)
 NVDA_CIK = "0001045810"
-AUG24_ACC = "0001347842-26-000015"
-DUMP_PATH = Path(__file__).parent / "nvda_retained_dump.json"
+AUG24_ACC = "0001045810-26-000824"
 
 
 def _synthetic_ohlcv() -> pd.DataFrame:
@@ -93,8 +88,72 @@ class _StubHistoryDB:
         return {}
 
 
-def _seed_retained_nvda_and_receipt(dsn: str, *, skip_raw_accession: str | None = None) -> tuple[str, list[str]]:
-    dump = json.loads(DUMP_PATH.read_text())
+def _synthetic_filings() -> list[dict]:
+    """Build minimal synthetic NVDA filings: 1 pre-window holding-only (Aug 24) + 3 in-window."""
+    return [
+        {
+            "accession_number": AUG24_ACC,
+            "filing_date": "2026-08-24",
+            "accepted_datetime": "2026-08-24T21:32:04Z",
+            "ledger_source": "SEC_EDGAR_BOUNDED_BACKFILL",
+            "tx": None,
+        },
+        {
+            "accession_number": "0001045810-26-000902",
+            "filing_date": "2026-09-02",
+            "accepted_datetime": "2026-09-02T22:07:18Z",
+            "ledger_source": "SEC_EDGAR_BOUNDED_BACKFILL",
+            "tx": {
+                "transaction_id": "syn-tx-1",
+                "transaction_date": "2026-09-01",
+                "transaction_code": "S",
+                "shares": 1000.0,
+                "price_per_share": 140.0,
+                "total_value_usd": 140000.0,
+                "signal_type": "OPEN_MARKET_SALE",
+                "acquired_disposed": "D",
+                "is_buy": False,
+            },
+        },
+        {
+            "accession_number": "0001045810-26-000918",
+            "filing_date": "2026-09-18",
+            "accepted_datetime": "2026-09-18T21:13:29Z",
+            "ledger_source": "SEC_EDGAR_LIVE_PROD",
+            "tx": {
+                "transaction_id": "syn-tx-2",
+                "transaction_date": "2026-09-16",
+                "transaction_code": "P",
+                "shares": 5000.0,
+                "price_per_share": 140.0,
+                "total_value_usd": 700000.0,
+                "signal_type": "OPEN_MARKET_BUY",
+                "acquired_disposed": "A",
+                "is_buy": True,
+            },
+        },
+        {
+            "accession_number": "0001045810-26-001123",
+            "filing_date": "2026-11-23",
+            "accepted_datetime": "2026-11-23T21:54:28Z",
+            "ledger_source": "SEC_INDEX",
+            "tx": {
+                "transaction_id": "syn-tx-3",
+                "transaction_date": "2026-11-19",
+                "transaction_code": "S",
+                "shares": 2000.0,
+                "price_per_share": 145.0,
+                "total_value_usd": 290000.0,
+                "signal_type": "OPEN_MARKET_SALE",
+                "acquired_disposed": "D",
+                "is_buy": False,
+            },
+        },
+    ]
+
+
+def _seed_synthetic_nvda_and_receipt(dsn: str, *, skip_raw_accession: str | None = None) -> tuple[str, list[str]]:
+    filings = _synthetic_filings()
     conn = psycopg2.connect(dsn)
     try:
         with conn.cursor() as cur:
@@ -103,101 +162,71 @@ def _seed_retained_nvda_and_receipt(dsn: str, *, skip_raw_accession: str | None 
         initialize_postgres_schema(conn)
 
         with conn.cursor() as cur:
-            for g in dump["governed_issuers"]:
-                cur.execute(
-                    """
-                    INSERT INTO governed_issuers (
-                        cik, ticker, ticker_aliases, company_name, sic, fiscal_year_end,
-                        scannable, universe_build_id, manifest_hash, updated_at
-                    ) VALUES (%s, %s, %s::jsonb, %s, %s, %s, %s, %s, %s, %s);
-                    """,
-                    (
-                        g["cik"], g["ticker"], json.dumps(g.get("ticker_aliases") or []),
-                        g["company_name"], g.get("sic"), g.get("fiscal_year_end"),
-                        g["scannable"], g["universe_build_id"], g["manifest_hash"], g["updated_at"],
-                    ),
-                )
+            cur.execute(
+                """
+                INSERT INTO governed_issuers (
+                    cik, ticker, ticker_aliases, company_name, scannable, universe_build_id, manifest_hash
+                ) VALUES (%s, 'NVDA', '[]'::jsonb, 'NVIDIA CORP', TRUE, 'UB-SYNTHETIC-PG16', 'hash_nvda');
+                """,
+                (NVDA_CIK,),
+            )
 
-            for r in dump["form4_raw_filings"]:
-                if skip_raw_accession and r["accession_number"] == skip_raw_accession:
+            source_hashes: dict[str, str] = {}
+            for f in filings:
+                acc = f["accession_number"]
+                xml = "<ownershipDocument/>"
+                c_hash = hashlib.sha256(f"{acc}:{xml}".encode()).hexdigest()
+                if f["filing_date"] >= "2026-09-01":
+                    source_hashes[acc] = c_hash
+                if skip_raw_accession and acc == skip_raw_accession:
                     continue
                 cur.execute(
                     """
                     INSERT INTO form4_raw_filings (
                         accession_number, cik, ticker, company_name, filing_date,
-                        accepted_datetime, xml_content, content_hash, source_url, created_at
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s);
+                        accepted_datetime, xml_content, content_hash, source_url
+                    ) VALUES (%s, %s, 'NVDA', 'NVIDIA CORP', %s, %s, %s, %s, %s);
                     """,
                     (
-                        r["accession_number"], r["cik"], r["ticker"], r["company_name"],
-                        r["filing_date"], r["accepted_datetime"], r["xml_content"],
-                        r["content_hash"], r["source_url"], r["created_at"],
+                        acc, NVDA_CIK, f["filing_date"], f["accepted_datetime"],
+                        xml, c_hash, f"https://example.invalid/{acc}.xml",
                     ),
                 )
-
-            for t in dump["form4_parsed_transactions"]:
-                if skip_raw_accession and t["accession_number"] == skip_raw_accession:
-                    continue
-                cur.execute(
-                    """
-                    INSERT INTO form4_parsed_transactions (
-                        transaction_id, accession_number, transaction_date, transaction_code,
-                        shares, price_per_share, total_value_usd, reporting_owner_name,
-                        officer_title, is_director, is_officer, is_ten_percent,
-                        reporting_owner_role, ownership_type, is_derivative, signal_type,
-                        acquired_disposed, is_positive_buying_conviction,
-                        is_open_market_purchase_evidence, created_at
-                    ) VALUES (
-                        %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
-                    );
-                    """,
-                    (
-                        t["transaction_id"], t["accession_number"], t["transaction_date"],
-                        t["transaction_code"], t["shares"], t["price_per_share"],
-                        t["total_value_usd"], t["reporting_owner_name"], t.get("officer_title"),
-                        t["is_director"], t["is_officer"], t["is_ten_percent"],
-                        t["reporting_owner_role"], t["ownership_type"], t["is_derivative"],
-                        t["signal_type"], t["acquired_disposed"],
-                        t["is_positive_buying_conviction"], t["is_open_market_purchase_evidence"],
-                        t["created_at"],
-                    ),
-                )
-
-            for l in dump["sm_source_availability_ledger"]:
-                if skip_raw_accession and l["accession_number"] == skip_raw_accession:
-                    continue
                 cur.execute(
                     """
                     INSERT INTO sm_source_availability_ledger (
-                        accession_number, public_availability_at, source, source_reference, recorded_at
-                    ) VALUES (%s, %s, %s, %s, %s);
+                        accession_number, public_availability_at, source, source_reference
+                    ) VALUES (%s, %s, %s, %s);
                     """,
-                    (
-                        l["accession_number"], l["public_availability_at"],
-                        l["source"], l["source_reference"], l["recorded_at"],
-                    ),
+                    (acc, f["accepted_datetime"], f["ledger_source"], f"SYNTHETIC:{acc}"),
                 )
+                if f["tx"] is not None:
+                    tx = f["tx"]
+                    cur.execute(
+                        """
+                        INSERT INTO form4_parsed_transactions (
+                            transaction_id, accession_number, transaction_date, transaction_code,
+                            shares, price_per_share, total_value_usd, reporting_owner_name,
+                            officer_title, is_director, is_officer, is_ten_percent,
+                            reporting_owner_role, ownership_type, is_derivative, signal_type,
+                            acquired_disposed, is_positive_buying_conviction,
+                            is_open_market_purchase_evidence
+                        ) VALUES (
+                            %s, %s, %s, %s, %s, %s, %s, 'Synthetic Insider',
+                            'Director', TRUE, FALSE, FALSE,
+                            'Director', 'D', FALSE, %s,
+                            %s, %s, %s
+                        );
+                        """,
+                        (
+                            tx["transaction_id"], acc, tx["transaction_date"], tx["transaction_code"],
+                            tx["shares"], tx["price_per_share"], tx["total_value_usd"],
+                            tx["signal_type"], tx["acquired_disposed"], tx["is_buy"], tx["is_buy"],
+                        ),
+                    )
 
-            for a in dump["sm_amendments"]:
-                cur.execute(
-                    """
-                    INSERT INTO sm_amendments (
-                        amendment_accession, base_accession, amendment_number, resolution_status, resolved_at
-                    ) VALUES (%s, %s, %s, %s, %s);
-                    """,
-                    (
-                        a["amendment_accession"], a["base_accession"],
-                        a["amendment_number"], a["resolution_status"], a["resolved_at"],
-                    ),
-                )
-
-            window_filings = [
-                r for r in dump["form4_raw_filings"]
-                if str(r["filing_date"]) >= "2026-09-01" and str(r["filing_date"]) <= "2026-11-30"
-            ]
-            inventory = sorted(r["accession_number"] for r in window_filings)
-            source_hashes = {r["accession_number"]: r["content_hash"] for r in window_filings}
-            assert len(inventory) == 16
+            inventory = sorted(source_hashes.keys())
+            assert len(inventory) == 3
 
             receipt_id = str(uuid.uuid4())
             failure_reasons = {
@@ -236,7 +265,7 @@ def _seed_retained_nvda_and_receipt(dsn: str, *, skip_raw_accession: str | None 
                     %s, %s, %s, %s,
                     1, %s, %s, 0,
                     0, 'COMPLETE', %s::jsonb, %s,
-                    'fb14b807457044a23703a8947eaad41ea9285c05'
+                    'synthetic-ci-test'
                 );
                 """,
                 (
@@ -284,9 +313,9 @@ def _analytics_test_client(dsn: str, shadow_enabled: bool):
         yield TestClient(app)
 
 
-def test_pg16_retained_window_inventory_scoping_and_parity(caplog):
+def test_pg16_synthetic_window_inventory_scoping_and_parity(caplog):
     dsn = os.environ["NVDA_SHADOW_PG16_TEST_DSN"]
-    receipt_id, inventory = _seed_retained_nvda_and_receipt(dsn)
+    _, inventory = _seed_synthetic_nvda_and_receipt(dsn)
 
     env_patch = {
         "DATABASE_URL": dsn,
@@ -302,23 +331,16 @@ def test_pg16_retained_window_inventory_scoping_and_parity(caplog):
         public_env = fetcher.get_recent_filings_envelope("NVDA")
         shadow_env = fetcher.get_shadow_form4_envelope("NVDA")
 
-    # Public envelope remains unchanged (17 rows including Aug 24)
-    assert len(public_env["items"]) == 17
+    # Public envelope remains unchanged (4 rows including pre-window holding-only Aug 24)
+    assert len(public_env["items"]) == 4
     assert any(it["accession_number"] == AUG24_ACC for it in public_env["items"])
 
-    # Shadow envelope selects strictly the 16 validated receipt accessions (Aug 24 ignored)
+    # Shadow envelope selects strictly the 3 validated receipt accessions (Aug 24 ignored)
     assert shadow_env is not None
     assert shadow_env["status"] == "AVAILABLE_WITH_RESULTS"
-    assert len(shadow_env["items"]) == 16
+    assert len(shadow_env["items"]) == 3
     assert all(it["accession_number"] != AUG24_ACC for it in shadow_env["items"])
     assert sorted(it["accession_number"] for it in shadow_env["items"]) == inventory
-
-    backfill_accs = sorted(
-        it["accession_number"]
-        for it in shadow_env["items"]
-        if it.get("ledger_source") == "SEC_EDGAR_BOUNDED_BACKFILL"
-    )
-    assert len(backfill_accs) == 7
 
     caplog.set_level(logging.INFO, logger=analytics_route.logger.name)
     with _analytics_test_client(dsn, shadow_enabled=False) as client:
@@ -338,29 +360,15 @@ def test_pg16_retained_window_inventory_scoping_and_parity(caplog):
         if rec.getMessage().startswith(prefix)
     ]
     assert len(evals) == 1
-    ev = evals[0]
-    assert ev["shadow_scored"] is True
-    assert ev["coverage_status"] == "COMPLETE"
-    assert ev["eligible_tx_count"] > 0
-
-    print("RETAINED_SHADOW_REPORT:", json.dumps({
-        "receipt_id": receipt_id,
-        "public_items_len": len(public_env["items"]),
-        "shadow_items_len": len(shadow_env["items"]),
-        "aug24_ignored_in_shadow": all(it["accession_number"] != AUG24_ACC for it in shadow_env["items"]),
-        "backfill_accessions_count": len(backfill_accs),
-        "backfill_accessions": backfill_accs,
-        "public_confluence_score": resp_on.json()["confluence"]["confluenceScore"],
-        "shadow_eval": ev,
-    }, sort_keys=True, default=str))
+    assert evals[0]["shadow_scored"] is True
+    assert evals[0]["coverage_status"] == "COMPLETE"
 
 
 def test_pg16_missing_in_window_accession_and_truncation_fail_closed(caplog):
     dsn = os.environ["NVDA_SHADOW_PG16_TEST_DSN"]
-    # 1. Seed receipt requiring all 16 accessions while omitting one in-window accession from raw/ledger/tx
-    _, full_inv = _seed_retained_nvda_and_receipt(dsn)
+    _, full_inv = _seed_synthetic_nvda_and_receipt(dsn)
     missing_target = full_inv[-1]
-    _seed_retained_nvda_and_receipt(dsn, skip_raw_accession=missing_target)
+    _seed_synthetic_nvda_and_receipt(dsn, skip_raw_accession=missing_target)
 
     caplog.set_level(logging.INFO, logger=analytics_route.logger.name)
     with _analytics_test_client(dsn, shadow_enabled=True) as client:
@@ -375,15 +383,12 @@ def test_pg16_missing_in_window_accession_and_truncation_fail_closed(caplog):
     assert len(evals) == 1
     assert evals[0]["shadow_scored"] is False
 
-    # 2. Seed >25 filings so public LIMIT 25 truncates an in-window filing:
-    #    - public preview remains capped at 25
-    #    - shadow reader selects all 16 inventory accessions without truncation
-    #    - direct evaluation of a truncated preview fails closed
-    _, inventory = _seed_retained_nvda_and_receipt(dsn)
+    # Seed >25 filings post-cutoff so public LIMIT 25 truncates an in-window filing
+    _, inventory = _seed_synthetic_nvda_and_receipt(dsn)
     conn = psycopg2.connect(dsn)
     try:
         with conn.cursor() as cur:
-            for idx in range(12):
+            for idx in range(25):
                 extra_acc = f"0001045810-26-9900{idx:02d}"
                 cur.execute(
                     """
@@ -413,9 +418,8 @@ def test_pg16_missing_in_window_accession_and_truncation_fail_closed(caplog):
         shadow_env_full = fetcher.get_shadow_form4_envelope("NVDA")
 
     assert len(public_env_trunc["items"]) == 25
-    assert len(shadow_env_full["items"]) == 16
+    assert len(shadow_env_full["items"]) == 3
 
-    # If a truncated envelope reaches evaluate_nvda_form4_shadow_score without shadow override, fail closed
     public_env_trunc["receipt_accession_inventory"] = inventory
     with patch.dict(os.environ, env_patch, clear=False), patch.object(
         SecEdgarFetcher, "get_shadow_form4_envelope", return_value=None

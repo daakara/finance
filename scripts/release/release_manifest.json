@@ -1348,5 +1348,47 @@
     }
   },
   "candidate_commit_sha": "f32514608a13d1ab46a1243465e5e7c24930b845",
-  "target_commit_sha": "d5ee805abce8029b9c2adf4f1230b8a4de84e486"
+  "target_commit_sha": "d5ee805abce8029b9c2adf4f1230b8a4de84e486",
+  "approved_files": {
+    ".github/workflows/sm-backup-pg16-compat.yml": {
+      "operation": "M",
+      "originating_pr_number": 371,
+      "originating_commit": "fb14b807457044a23703a8947eaad41ea9285c05",
+      "governing_requirement": "PR #371: Scope NVDA shadow reader to exact receipt accession inventory (#165)",
+      "sha256": "7644d7c0eb6a6284f0ba081e5002e6ee7c8a5a1128594179a12f5c4412173105",
+      "size_bytes": 4075
+    },
+    "analyst_dashboard/data/sec_edgar_fetcher.py": {
+      "operation": "M",
+      "originating_pr_number": 371,
+      "originating_commit": "fb14b807457044a23703a8947eaad41ea9285c05",
+      "governing_requirement": "PR #371: Scope NVDA shadow reader to exact receipt accession inventory (#165)",
+      "sha256": "72954c334afbc81d80eaf7783dad35efa086809e46d9bed95a7aa9c17c68a1cc",
+      "size_bytes": 121086
+    },
+    "api/routes/analytics.py": {
+      "operation": "M",
+      "originating_pr_number": 371,
+      "originating_commit": "fb14b807457044a23703a8947eaad41ea9285c05",
+      "governing_requirement": "PR #371: Scope NVDA shadow reader to exact receipt accession inventory (#165)",
+      "sha256": "37224723d865c1fb10ec0b694563e380f1cb4c79882d40eb6a46e8cef8e6518f",
+      "size_bytes": 107609
+    },
+    "tests/test_nvda_form4_shadow_scoring.py": {
+      "operation": "M",
+      "originating_pr_number": 371,
+      "originating_commit": "fb14b807457044a23703a8947eaad41ea9285c05",
+      "governing_requirement": "PR #371: Scope NVDA shadow reader to exact receipt accession inventory (#165)",
+      "sha256": "f0d7ed98bc9be1fe04dcc46e0731120e59979ef9c483165e9021b54f64d72355",
+      "size_bytes": 7841
+    },
+    "tests/test_nvda_retained_window_pg16.py": {
+      "operation": "A",
+      "originating_pr_number": 371,
+      "originating_commit": "fb14b807457044a23703a8947eaad41ea9285c05",
+      "governing_requirement": "PR #371: Scope NVDA shadow reader to exact receipt accession inventory (#165)",
+      "sha256": "9c048959636f4d37030d8169f856a471b7b8a7a939dbc8b7e480ddac430ccba3",
+      "size_bytes": 16999
+    }
+  }
 }
