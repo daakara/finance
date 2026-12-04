@@ -185,6 +185,7 @@ export interface QuantitativeInsight {
       dimension: string;
       score: number;
       label?: string;
+      status?: string;
     }[];
     keyLevels: {
       currentPrice: number;
