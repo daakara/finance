@@ -2,19 +2,19 @@
   "control_id": "RQ-01",
   "name": "Candidate Identity & Lineage",
   "status": "PASS",
-  "start_time": "2026-11-25T10:16:55.289292+00:00",
-  "end_time": "2026-11-25T10:16:55.407132+00:00",
-  "duration_sec": 0.117,
-  "candidate_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
-  "source_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
-  "execution_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
+  "start_time": "2026-12-04T04:14:18.203016+00:00",
+  "end_time": "2026-12-04T04:14:19.065738+00:00",
+  "duration_sec": 0.862,
+  "candidate_sha": "2304c778ac3d493972eacc578155d3e92a79b9e3",
+  "source_sha": "2304c778ac3d493972eacc578155d3e92a79b9e3",
+  "execution_sha": "2304c778ac3d493972eacc578155d3e92a79b9e3",
   "target_branch": "release/production",
   "execution_context": {
     "repository": "daakara/finance",
     "event_name": "local_execution",
     "pr_number": null,
-    "source_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
-    "execution_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
+    "source_sha": "2304c778ac3d493972eacc578155d3e92a79b9e3",
+    "execution_sha": "2304c778ac3d493972eacc578155d3e92a79b9e3",
     "base_sha": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
     "target_branch": "release/production",
     "workflow_run_id": "local_run",
@@ -24,7 +24,7 @@
   "assertions": [
     {
       "assertion": "HEAD is valid 40-char hex SHA",
-      "observed": "504501971e1efe669a0ef65c38e92723171f84e5",
+      "observed": "2304c778ac3d493972eacc578155d3e92a79b9e3",
       "passed": true
     },
     {
@@ -45,8 +45,8 @@
     {
       "assertion": "Candidate SHA incorporates authorized candidate",
       "observed": {
-        "candidate_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
-        "expected": "2f402be15a2540ab74300607fff9b70551ea886f",
+        "candidate_sha": "2304c778ac3d493972eacc578155d3e92a79b9e3",
+        "expected": "693ea46d53c151cda20fd526253ef64d5fcee09b",
         "ancestor": true
       },
       "passed": true
@@ -61,8 +61,8 @@
   "errors": [],
   "metadata": {
     "is_merge_commit": false,
-    "checked_out_head": "504501971e1efe669a0ef65c38e92723171f84e5",
+    "checked_out_head": "2304c778ac3d493972eacc578155d3e92a79b9e3",
     "policy_version": "2.2.0-D074A4"
   },
-  "receipt_digest": "11aa8122796f20b110e12efbf9b1ed9004ba92258d2509281f3b7729af0313fb"
+  "receipt_digest": "fb8992a89ca35adcf45a7ecd5cd2032778cde1020ba69534c372a390068c6eaf"
 }
