@@ -1906,6 +1906,83 @@ class SecEdgarFetcher:
                 "cached": True,
             }
 
+    def get_shadow_zero_activity_envelope(self, symbol: str) -> Optional[Dict[str, Any]]:
+        """
+        Shadow-only read helper for a governed issuer with zero form4_raw_filings rows
+        and a valid COMPLETE reconciliation receipt with catalog zero_activity_proof.
+        Never alters public _get_cached_recent_filings_envelope behavior.
+        """
+        if not is_nvda_form4_shadow_scoring_enabled(symbol):
+            return None
+        clean_sym = symbol.upper().strip()
+        cik = self.resolve_cik(clean_sym)
+        clean_cik = str(cik).strip().zfill(10) if cik else None
+
+        try:
+            from analyst_dashboard.smart_money.storage.config import get_storage_backend
+            if get_storage_backend() != "postgres":
+                return None
+            from analyst_dashboard.smart_money.storage.postgres_connection import get_connection
+            from psycopg2.extras import RealDictCursor
+
+            with get_connection() as conn:
+                with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                    # Query governed_issuers directly (works across both public and pg_temp)
+                    try:
+                        if clean_cik:
+                            cur.execute(
+                                "SELECT cik, ticker FROM governed_issuers WHERE cik = %s OR ticker = %s LIMIT 1",
+                                (clean_cik, clean_sym),
+                            )
+                        else:
+                            cur.execute(
+                                "SELECT cik, ticker FROM governed_issuers WHERE ticker = %s LIMIT 1",
+                                (clean_sym,),
+                            )
+                        gov_row = cur.fetchone()
+                    except Exception:
+                        gov_row = None
+                    if not gov_row:
+                        return None
+                    gov_cik = str(gov_row.get("cik") or clean_cik or "").strip().zfill(10)
+
+                    cur.execute(
+                        "SELECT 1 FROM form4_raw_filings WHERE (cik = %s OR ticker = %s) LIMIT 1",
+                        (gov_cik, clean_sym),
+                    )
+                    if cur.fetchone() is not None:
+                        return None
+
+                    cur.execute(
+                        "SELECT * FROM sm_reconciliation_receipts ORDER BY receipt_version DESC, created_at DESC"
+                    )
+                    for r_row in cur.fetchall():
+                        is_valid, valid_rc, _ = _validate_issuer_reconciliation_receipt(
+                            dict(r_row), clean_ticker=clean_sym, clean_cik=gov_cik, cur=cur
+                        )
+                        if not is_valid or not valid_rc:
+                            continue
+                        cov = valid_rc.get("coverage_status")
+                        wm = _format_canonical_sec_timestamp(valid_rc.get("certified_watermark"))
+                        fr = valid_rc.get("failure_reasons") if isinstance(valid_rc.get("failure_reasons"), dict) else {}
+                        if cov == "COMPLETE" and wm and fr.get("zero_activity_proof"):
+                            return {
+                                "status": "AVAILABLE_NO_RESULTS",
+                                "status_code": 200,
+                                "cik": gov_cik,
+                                "reason": None,
+                                "error_detail": None,
+                                "items": [],
+                                "cached": True,
+                                "coverage_status": "COMPLETE",
+                                "certified_watermark": wm,
+                                "receipt_inventory_count": 0,
+                                "is_pipeline_held": True,
+                            }
+        except Exception as exc:
+            logger.debug(f"Shadow zero-activity lookup skipped for {clean_sym}: {exc}")
+        return None
+
     def get_recent_filings_envelope(
         self, symbol: str, form_types: Optional[List[str]] = None
     ) -> Dict[str, Any]:

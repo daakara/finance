@@ -290,6 +290,11 @@ def evaluate_nvda_form4_shadow_score(
     if not is_nvda_form4_shadow_scoring_enabled(symbol):
         return None
 
+    if sec_envelope and sec_envelope.get("status") == "CONFIGURATION_BLOCKED":
+        shadow_zero_env = sec_fetcher.get_shadow_zero_activity_envelope(symbol)
+        if shadow_zero_env is not None:
+            sec_envelope = shadow_zero_env
+
     if not sec_envelope or sec_envelope.get("status") not in ("AVAILABLE_WITH_RESULTS", "AVAILABLE_NO_RESULTS"):
         return {
             "symbol": symbol.upper().strip(),

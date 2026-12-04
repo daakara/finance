@@ -90,8 +90,8 @@
       "originating_pr_number": 369,
       "originating_commit": "752cc56806c1f253ac5fbe8f7a1ed7d35ccf9a42",
       "governing_requirement": "PR #369: add default-off ARX_NVDA_FORM4_SHADOW_SCORING flag, receipt inventory count, and strict ledger availability check (#165)",
-      "sha256": "6d08742b9a186e580e2dd0afea536d9d4f076f51696fca113efb3a1953a53f31",
-      "size_bytes": 109312
+      "sha256": "24c77f2c9ffccdaef74557040b1c337db5673c4009a433ec2d7412c0996c0b86",
+      "size_bytes": 113282
     },
     "analyst_dashboard/provenance/evidence_contract.py": {
       "operation": "M",
@@ -242,8 +242,8 @@
       "originating_pr_number": 369,
       "originating_commit": "66940fd315fd4be8b0d2c29cd4aa56a6c9854cf8",
       "governing_requirement": "PR #369: add isolated evaluate_nvda_form4_shadow_score observer without mutating public analytics response (#165)",
-      "sha256": "ed76db7d6ef458570d5d4a88e5464bc9151b1644027ed12614f07d09ff889edf",
-      "size_bytes": 106288
+      "sha256": "a5cc120bf8c2b27e83a22eafc5b8d3c6d3d8515018fa74c5a654421816912d53",
+      "size_bytes": 106536
     },
     "api/routes/market.py": {
       "operation": "M",
