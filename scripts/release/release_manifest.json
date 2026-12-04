@@ -64,10 +64,10 @@
     "analyst_dashboard/analyzers/smart_money.py": {
       "operation": "M",
       "originating_pr_number": 364,
-      "originating_commit": "58c9d0a1",
+      "originating_commit": "6de297c7",
       "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
-      "sha256": "bb7c3d7a08efbc593a2c63a0813b33a17181cc1be82df9683c080b9ebe2f8b56",
-      "size_bytes": 200213
+      "sha256": "73eb473429cdec680ddcbc604c6d5437091bc3721cd87da714132245c03573e0",
+      "size_bytes": 200499
     },
     "analyst_dashboard/corporate_events.py": {
       "operation": "M",
