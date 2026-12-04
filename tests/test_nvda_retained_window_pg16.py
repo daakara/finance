@@ -93,7 +93,7 @@ class _StubHistoryDB:
         return {}
 
 
-def _seed_retained_nvda_and_receipt(dsn: str) -> tuple[str, list[str]]:
+def _seed_retained_nvda_and_receipt(dsn: str, *, skip_raw_accession: str | None = None) -> tuple[str, list[str]]:
     dump = json.loads(DUMP_PATH.read_text())
     conn = psycopg2.connect(dsn)
     try:
@@ -119,6 +119,8 @@ def _seed_retained_nvda_and_receipt(dsn: str) -> tuple[str, list[str]]:
                 )
 
             for r in dump["form4_raw_filings"]:
+                if skip_raw_accession and r["accession_number"] == skip_raw_accession:
+                    continue
                 cur.execute(
                     """
                     INSERT INTO form4_raw_filings (
@@ -134,6 +136,8 @@ def _seed_retained_nvda_and_receipt(dsn: str) -> tuple[str, list[str]]:
                 )
 
             for t in dump["form4_parsed_transactions"]:
+                if skip_raw_accession and t["accession_number"] == skip_raw_accession:
+                    continue
                 cur.execute(
                     """
                     INSERT INTO form4_parsed_transactions (
@@ -160,6 +164,8 @@ def _seed_retained_nvda_and_receipt(dsn: str) -> tuple[str, list[str]]:
                 )
 
             for l in dump["sm_source_availability_ledger"]:
+                if skip_raw_accession and l["accession_number"] == skip_raw_accession:
+                    continue
                 cur.execute(
                     """
                     INSERT INTO sm_source_availability_ledger (
@@ -351,19 +357,10 @@ def test_pg16_retained_window_inventory_scoping_and_parity(caplog):
 
 def test_pg16_missing_in_window_accession_and_truncation_fail_closed(caplog):
     dsn = os.environ["NVDA_SHADOW_PG16_TEST_DSN"]
-    _, inventory = _seed_retained_nvda_and_receipt(dsn)
-
-    # 1. Remove one in-window accession -> receipt validation rejects AND shadow fails closed
-    missing_target = inventory[-1]
-    conn = psycopg2.connect(dsn)
-    try:
-        with conn.cursor() as cur:
-            cur.execute("DELETE FROM sm_source_availability_ledger WHERE accession_number = %s", (missing_target,))
-            cur.execute("DELETE FROM form4_parsed_transactions WHERE accession_number = %s", (missing_target,))
-            cur.execute("DELETE FROM form4_raw_filings WHERE accession_number = %s", (missing_target,))
-        conn.commit()
-    finally:
-        conn.close()
+    # 1. Seed receipt requiring all 16 accessions while omitting one in-window accession from raw/ledger/tx
+    _, full_inv = _seed_retained_nvda_and_receipt(dsn)
+    missing_target = full_inv[-1]
+    _seed_retained_nvda_and_receipt(dsn, skip_raw_accession=missing_target)
 
     caplog.set_level(logging.INFO, logger=analytics_route.logger.name)
     with _analytics_test_client(dsn, shadow_enabled=True) as client:
@@ -382,7 +379,7 @@ def test_pg16_missing_in_window_accession_and_truncation_fail_closed(caplog):
     #    - public preview remains capped at 25
     #    - shadow reader selects all 16 inventory accessions without truncation
     #    - direct evaluation of a truncated preview fails closed
-    _seed_retained_nvda_and_receipt(dsn)
+    _, inventory = _seed_retained_nvda_and_receipt(dsn)
     conn = psycopg2.connect(dsn)
     try:
         with conn.cursor() as cur:
