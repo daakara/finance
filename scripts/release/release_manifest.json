@@ -599,11 +599,11 @@
     },
     "frontend/components/terminal/StandardTerminalView.tsx": {
       "operation": "M",
-      "originating_pr_number": 329,
-      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
-      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
-      "sha256": "7b5703811ce996a97798998ad1d6f90bb871697d1a81a82f16194d525ab628cd",
-      "size_bytes": 28692
+      "originating_pr_number": 360,
+      "originating_commit": "5cadf5703ccd8455e093614f46ad94bcf43fa4b0",
+      "governing_requirement": "PR #360: Inline 4-pillar status strip inside StandardTerminalView verdict banner",
+      "sha256": "86f7bd3d62f86e108f922d3558bac1d47e69acec1b89ac6e1d94223d75157f31",
+      "size_bytes": 30903
     },
     "frontend/functions/api/assets/search.ts": {
       "operation": "A",
@@ -735,11 +735,11 @@
     },
     "frontend/lib/insightGenerator.ts": {
       "operation": "M",
-      "originating_pr_number": 332,
-      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
-      "governing_requirement": "PR #332: Presentation layer sanitization of regulatory disclosures in headlineExplanation",
-      "sha256": "7aedc973aadc05749f1b41a41f9ac3a3cf72cb1bff7289ebb0a87d6cc8a22f6e",
-      "size_bytes": 43015
+      "originating_pr_number": 360,
+      "originating_commit": "5cadf5703ccd8455e093614f46ad94bcf43fa4b0",
+      "governing_requirement": "PR #360: Inline 4-pillar status strip inside StandardTerminalView verdict banner",
+      "sha256": "d017cda897675227d0da84b4b3196152c81cd9a4537f2a41a2936f13b68c9400",
+      "size_bytes": 43137
     },
     "frontend/lib/institutionalFeeds.ts": {
       "operation": "M",
@@ -871,11 +871,11 @@
     },
     "frontend/types/insight.ts": {
       "operation": "M",
-      "originating_pr_number": 329,
-      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
-      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
-      "sha256": "5092fa1eb9c08432d5e830d9b0302ae9916e746acc5876d6920faf820e0e139d",
-      "size_bytes": 7482
+      "originating_pr_number": 360,
+      "originating_commit": "5cadf5703ccd8455e093614f46ad94bcf43fa4b0",
+      "governing_requirement": "PR #360: Inline 4-pillar status strip inside StandardTerminalView verdict banner",
+      "sha256": "f02bf009c269935b7fe9778de7d7ffe07c89a383da82ee0f7cf27a32b2a76859",
+      "size_bytes": 7505
     },
     "requirements.txt": {
       "operation": "M",
@@ -887,11 +887,11 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "operation": "M",
-      "originating_pr_number": 358,
-      "originating_commit": "186d839f5fcd8678eda0753a530842d6ad371666",
-      "governing_requirement": "PR #358: Prod-lineage VCP definition and strategy content differentiation (PR #338 VCP scope)",
-      "sha256": "10aebbfc14cb38281abb94f5fcba7856e21940b8dfaef1641c9593415fa5305e",
-      "size_bytes": 58336
+      "originating_pr_number": 360,
+      "originating_commit": "5cadf5703ccd8455e093614f46ad94bcf43fa4b0",
+      "governing_requirement": "PR #360: Inline 4-pillar status strip inside StandardTerminalView verdict banner",
+      "sha256": "ea57c31f931cbb310275c7043534ad7c411b3534d754dc556827f0e7b8615f3f",
+      "size_bytes": 58341
     },
     "scripts/research/acquire_nvda_fundamentals.py": {
       "operation": "A",
@@ -1140,6 +1140,14 @@
       "governing_requirement": "PR #358: Prod-lineage VCP definition and strategy content differentiation (PR #338 VCP scope)",
       "sha256": "45c74aec50975b61eb38f7ebfb036cf987cb23c3ef8aceac4ece788dea4a59b3",
       "size_bytes": 21362
+    },
+    "frontend/components/__tests__/StandardVerdictPillarStrip.test.tsx": {
+      "operation": "A",
+      "originating_pr_number": 360,
+      "originating_commit": "5cadf5703ccd8455e093614f46ad94bcf43fa4b0",
+      "governing_requirement": "PR #360: Inline 4-pillar status strip inside StandardTerminalView verdict banner",
+      "sha256": "10963c956f8cc2dd4f83f243611ae6660af7b90cc54c880c3d96c321ff799bef",
+      "size_bytes": 2685
     }
   },
   "qualification_framework_files": {
@@ -1149,9 +1157,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #358",
-      "sha256": "10aebbfc14cb38281abb94f5fcba7856e21940b8dfaef1641c9593415fa5305e",
-      "size_bytes": 58336
+      "description": "Hardened diff integrity validation with approved PR registry through PR #360",
+      "sha256": "ea57c31f931cbb310275c7043534ad7c411b3534d754dc556827f0e7b8615f3f",
+      "size_bytes": 58341
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
