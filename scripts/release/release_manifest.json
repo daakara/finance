@@ -169,17 +169,17 @@
       "operation": "M",
       "originating_pr_number": 353,
       "originating_commit": "823536ebe5e4b3e92b3382f3f3ec2d7a71e3642d",
-      "governing_requirement": "PR #353: isolated one-shot read-only BRK-B document verification path (#165)",
-      "sha256": "4b9f2493e5fa9198e8b5bd489a40780e11b010a7b59c10d42b971ba56aa7d1f2",
-      "size_bytes": 13124
+      "governing_requirement": "PR #370: 2-CIK expansion catalog discovery authorization scope (#165)",
+      "sha256": "a5ceda3a28867a719a826a1a2725833b4969d5f309870ae46a303fb9da59f648",
+      "size_bytes": 16438
     },
     "analyst_dashboard/smart_money/continuous_pipeline.py": {
       "operation": "M",
       "originating_pr_number": 353,
       "originating_commit": "823536ebe5e4b3e92b3382f3f3ec2d7a71e3642d",
-      "governing_requirement": "PR #353: isolated one-shot read-only BRK-B document verification path (#165)",
-      "sha256": "995c590b676737b6648695882b1eea3a8ed4bd6667b6b8d30a17cce1bcdc1f28",
-      "size_bytes": 130660
+      "governing_requirement": "PR #370: wire-level cap support for 2-CIK expansion catalog discovery (#165)",
+      "sha256": "5b5ff4aecd7bbe7658c798819799473842a1cb33a83964f4dcdc29c4d3fd2fad",
+      "size_bytes": 131240
     },
     "analyst_dashboard/smart_money/historical_backfill.py": {
       "operation": "A",
@@ -217,9 +217,9 @@
       "operation": "M",
       "originating_pr_number": 364,
       "originating_commit": "065101fa",
-      "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
-      "sha256": "9ab9a02fb71c3e0c3c67a0bf7e7c0f61aa1c39e39a99c764f961fb965978b6de",
-      "size_bytes": 171952
+      "governing_requirement": "PR #370: persistent pre-send catalog discovery attempt reservation (#165)",
+      "sha256": "d6844954babb6ff1267f3ae87eadae2ed069b93f4cc88853506e3d17549343e6",
+      "size_bytes": 174157
     },
     "analyst_dashboard/smart_money/worker.py": {
       "operation": "M",
@@ -1217,6 +1217,27 @@
       "size_bytes": 15582,
       "originating_pr_number": 369,
       "governing_requirement": "PR #369: PG16 real-route parity and zero-row certified-zero integration tests (#165)"
+    },
+    "analyst_dashboard/smart_money/expansion_catalog_discovery.py": {
+      "operation": "A",
+      "sha256": "2cc3f9a75735b251541fe1bb347ab1b8fe41f5b4a00eff346b73c888ab643aaf",
+      "size_bytes": 13976,
+      "originating_pr_number": 370,
+      "governing_requirement": "PR #370: one-shot 2-CIK SEC catalog discovery runner (#165)"
+    },
+    "tests/test_expansion_catalog_discovery.py": {
+      "operation": "A",
+      "sha256": "4759e1ebb91466e468bb7e948b4493861498b4263805e0e675d45fc3b9b5d582",
+      "size_bytes": 16033,
+      "originating_pr_number": 370,
+      "governing_requirement": "PR #370: unit and PG16 regression tests for 2-CIK catalog discovery (#165)"
+    },
+    "scripts/release/rq02_diff_integrity.py": {
+      "operation": "A",
+      "sha256": "3230614e8d0aed8271bb982d0d5c13629138a93475848d4efaf59afc2c92b120",
+      "size_bytes": 58386,
+      "originating_pr_number": null,
+      "governing_requirement": null
     }
   },
   "qualification_framework_files": {
@@ -1227,8 +1248,8 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "description": "Hardened diff integrity validation with approved PR registry through PR #369 (incl. #364)",
-      "sha256": "590fca6ebb02ba966eff783ecd71f0984e975e994bbf366c484faf81c036072b",
-      "size_bytes": 58381
+      "sha256": "3230614e8d0aed8271bb982d0d5c13629138a93475848d4efaf59afc2c92b120",
+      "size_bytes": 58386
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
