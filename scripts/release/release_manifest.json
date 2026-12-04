@@ -879,19 +879,19 @@
     },
     "requirements.txt": {
       "operation": "M",
-      "originating_pr_number": 319,
-      "originating_commit": "ac2d3c8f46a6e69ca55a5f367f7e3bbfd08a9ff6",
-      "governing_requirement": "Issue #165 / Sprint P3 #231: Cap sentry-sdk below 3.0.0 to prevent breaking change in worker exception capture",
-      "sha256": "514e6161fb66b25a3b6d2c29cb973c30a3171634fc0da27b31b7b8b3cbb28d28",
-      "size_bytes": 472
+      "originating_pr_number": 367,
+      "originating_commit": "261fdd32",
+      "governing_requirement": "PR #367: Constrain opentelemetry-api<1.46.0 for fastapi 0.165.1 compatibility",
+      "sha256": "6d61077b22293fbb95e0e9dc6c76a1c067461eed0c7f1e9eb1f5722a7975175b",
+      "size_bytes": 725
     },
     "scripts/release/rq02_diff_integrity.py": {
       "operation": "M",
-      "originating_pr_number": 366,
-      "originating_commit": "32520319",
-      "governing_requirement": "PR #366: Link stock detail pages to published /compare/[pair]/ pages",
-      "sha256": "7d1c60ea602494ea89abfdd7418eed3ed5fc269d051361f232ed9754532861ca",
-      "size_bytes": 58366
+      "originating_pr_number": 367,
+      "originating_commit": "261fdd32",
+      "governing_requirement": "PR #367: Constrain opentelemetry-api<1.46.0 for fastapi 0.165.1 compatibility",
+      "sha256": "44e56cbb93b8b68a2f615737873839e860cc20efa6598c5b2cd40b538daf999f",
+      "size_bytes": 58371
     },
     "scripts/research/acquire_nvda_fundamentals.py": {
       "operation": "A",
@@ -1197,9 +1197,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #366",
-      "sha256": "7d1c60ea602494ea89abfdd7418eed3ed5fc269d051361f232ed9754532861ca",
-      "size_bytes": 58366
+      "description": "Hardened diff integrity validation with approved PR registry through PR #367",
+      "sha256": "44e56cbb93b8b68a2f615737873839e860cc20efa6598c5b2cd40b538daf999f",
+      "size_bytes": 58371
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
