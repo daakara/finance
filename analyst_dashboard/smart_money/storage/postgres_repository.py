@@ -933,6 +933,16 @@ class PostgresSmartMoneyRepository:
             cur.execute(
                 """SELECT certified_watermark
                    FROM sm_reconciliation_receipts
+                   WHERE COALESCE(failure_reasons ->> 'provenance', '') <> 'HISTORICAL_BACKFILL'
+                     AND COALESCE(failure_reasons ->> 'backfill_budget_key', '') NOT LIKE 'HISTORICAL_BACKFILL:%'
+                     AND NOT (
+                         jsonb_typeof(failure_reasons) = 'object'
+                         AND (
+                             failure_reasons ? 'scope_correction_id'
+                             OR failure_reasons ? 'excluded_third_party_accessions'
+                             OR failure_reasons ? 'reversed_by'
+                         )
+                     )
                    ORDER BY interval_end DESC, created_at DESC
                    LIMIT 1"""
             )
@@ -1702,6 +1712,16 @@ class PostgresSmartMoneyRepository:
         """
         query = """
             SELECT * FROM sm_reconciliation_receipts
+            WHERE COALESCE(failure_reasons ->> 'provenance', '') <> 'HISTORICAL_BACKFILL'
+              AND COALESCE(failure_reasons ->> 'backfill_budget_key', '') NOT LIKE 'HISTORICAL_BACKFILL:%'
+              AND NOT (
+                  jsonb_typeof(failure_reasons) = 'object'
+                  AND (
+                      failure_reasons ? 'scope_correction_id'
+                      OR failure_reasons ? 'excluded_third_party_accessions'
+                      OR failure_reasons ? 'reversed_by'
+                  )
+              )
             ORDER BY created_at DESC, receipt_version DESC
             LIMIT 50;
         """
@@ -1999,6 +2019,20 @@ class PostgresSmartMoneyRepository:
               AND coverage_status = 'COMPLETE'
               AND missing_count = 0
               AND material_gap_count = 0
+              AND COALESCE(failure_reasons ->> 'provenance', '') <> 'HISTORICAL_BACKFILL'
+              AND COALESCE(failure_reasons ->> 'backfill_budget_key', '') NOT LIKE 'HISTORICAL_BACKFILL:%%'
+              AND NOT (
+                  jsonb_typeof(failure_reasons) = 'object'
+                  AND (
+                      failure_reasons ? 'scope_correction_id'
+                      OR failure_reasons ? 'excluded_third_party_accessions'
+                      OR failure_reasons ? 'reversed_by'
+                  )
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM sm_reconciliation_receipts newer
+                  WHERE newer.supersedes_receipt_id = sm_reconciliation_receipts.receipt_id
+              )
             ORDER BY receipt_version DESC, created_at DESC;
         """
         eod_end = f"{interval_end[:10]}T23:59:59Z" if len(interval_end) >= 10 else interval_end

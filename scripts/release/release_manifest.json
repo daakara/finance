@@ -35,7 +35,7 @@
       "size_bytes": 33262,
       "originating_pr_number": 324,
       "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish–Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
     },
     "analyst_dashboard/analyzers/scanner_contract.py": {
       "operation": "M",
@@ -59,7 +59,7 @@
       "size_bytes": 4673,
       "originating_pr_number": 324,
       "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish–Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
     },
     "analyst_dashboard/analyzers/smart_money.py": {
       "operation": "M",
@@ -218,8 +218,8 @@
       "originating_pr_number": 355,
       "originating_commit": "2abe066405cab4b81418f7c4927d334b6d5aaff1",
       "governing_requirement": "PR #355: honor verified BRK-B issuer scope corrections (#165)",
-      "sha256": "3b6a3fe504b08164efc1767c7714c474c866268cc3140644727f9d3980464859",
-      "size_bytes": 164172
+      "sha256": "d5dfe40ddb79579d452eb00a4ee7614c1d912ef57ce91eddd6bf2f8feb50db61",
+      "size_bytes": 166542
     },
     "analyst_dashboard/smart_money/worker.py": {
       "operation": "M",
@@ -259,7 +259,7 @@
       "size_bytes": 14402,
       "originating_pr_number": 324,
       "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish–Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
     },
     "api/routes/screener.py": {
       "operation": "M",
@@ -323,7 +323,7 @@
       "size_bytes": 9494,
       "originating_pr_number": 324,
       "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish–Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
     },
     "frontend/app/compare/page.tsx": {
       "operation": "M",
@@ -411,7 +411,7 @@
       "size_bytes": 10583,
       "originating_pr_number": 324,
       "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish–Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
     },
     "frontend/components/CommandPaletteModal.tsx": {
       "operation": "M",
@@ -499,7 +499,7 @@
       "size_bytes": 11768,
       "originating_pr_number": 324,
       "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish–Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
     },
     "frontend/components/UniversalOmniSearch.tsx": {
       "operation": "M",
@@ -563,7 +563,7 @@
       "size_bytes": 8563,
       "originating_pr_number": 324,
       "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish–Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
     },
     "frontend/components/discovery/DiscoveryLandingView.tsx": {
       "operation": "M",
@@ -955,7 +955,7 @@
       "size_bytes": 2048,
       "originating_pr_number": 324,
       "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish–Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
     },
     "tests/test_cornish_fisher_sufficiency_gate.py": {
       "operation": "A",
@@ -963,7 +963,7 @@
       "size_bytes": 22657,
       "originating_pr_number": 324,
       "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish–Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
     },
     "tests/test_corporate_events_boundaries.py": {
       "operation": "M",
@@ -1106,8 +1106,8 @@
       "originating_pr_number": 355,
       "originating_commit": "2abe066405cab4b81418f7c4927d334b6d5aaff1",
       "governing_requirement": "PR #355: honor verified BRK-B issuer scope corrections (#165)",
-      "sha256": "a7d4b83e0207734427bf5407e120926c1404194628e5f2778d65fa7188231c86",
-      "size_bytes": 15438
+      "sha256": "d3d06f02aa0d7766cae73276d65f3f141616ff218c5444d177dc4cc958e4791e",
+      "size_bytes": 35210
     }
   },
   "qualification_framework_files": {
