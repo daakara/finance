@@ -1,7 +1,7 @@
 {
-  "release_candidate_commit": "efc0675402561e9193a276f4e502b937bd913117",
+  "release_candidate_commit": "0265fba7e15ca6934e6d3cad8310a64db500ea1d",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 134,
+  "total_files": 136,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -343,11 +343,11 @@
     },
     "frontend/app/radar/page.tsx": {
       "operation": "M",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "43611c802841ebd85e3a91461b9466ab07b8efcdbfa792846d3b7326849e195b",
-      "size_bytes": 141648
+      "originating_pr_number": 356,
+      "originating_commit": "7d8a47b7a8e580fa0a6a25a7538ca6ac1734345a",
+      "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
+      "sha256": "1cce261e002ba4e3ee77752cedd8ee96cd575eef86a0b4df7a284571b9df3852",
+      "size_bytes": 142578
     },
     "frontend/app/stock/page.tsx": {
       "operation": "M",
@@ -991,11 +991,11 @@
     },
     "frontend/app/setups/page.tsx": {
       "operation": "M",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "e0e2cf13c4ee3aa6b246b5487fd95c9c75548f7b620644696ad163dce9e2576e",
-      "size_bytes": 61627
+      "originating_pr_number": 356,
+      "originating_commit": "7d8a47b7a8e580fa0a6a25a7538ca6ac1734345a",
+      "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
+      "sha256": "63f98152ee762d406901f6a63444216fe9c6bc672c4e47d9023077405dac2ad4",
+      "size_bytes": 62753
     },
     "frontend/app/smart-money/page.tsx": {
       "operation": "M",
@@ -1071,11 +1071,27 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "operation": "M",
-      "originating_pr_number": 354,
-      "originating_commit": "02ba8d67bf7883660d9b702595ee0803367f06c1",
-      "governing_requirement": "PR #354: Edge X-Robots-Tag noindex for parameterized hubs & structure test alignment",
-      "sha256": "810f4c0430eeb1aded94949e57d43c95c974ec6204f459521c5c77bfb793e260",
-      "size_bytes": 58321
+      "originating_pr_number": 356,
+      "originating_commit": "7d8a47b7a8e580fa0a6a25a7538ca6ac1734345a",
+      "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
+      "sha256": "feb2df253c0fbbf6351f98f17869032c476101746102e3bc901ade63ac978b98",
+      "size_bytes": 58331
+    },
+    "frontend/app/guide/page.tsx": {
+      "operation": "M",
+      "originating_pr_number": 356,
+      "originating_commit": "7d8a47b7a8e580fa0a6a25a7538ca6ac1734345a",
+      "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
+      "sha256": "3fdc31ed606662acef2d0243d0c8937f0e61e1ced2b61390d0e8fceeabc8787b",
+      "size_bytes": 5588
+    },
+    "frontend/app/screener/layout.tsx": {
+      "operation": "M",
+      "originating_pr_number": 356,
+      "originating_commit": "7d8a47b7a8e580fa0a6a25a7538ca6ac1734345a",
+      "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
+      "sha256": "7ff4cffc685317bdaaf0dde42f4331b5604497be7d33b2db6746d31786d247fb",
+      "size_bytes": 2170
     }
   },
   "qualification_framework_files": {
@@ -1085,9 +1101,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #354",
-      "sha256": "810f4c0430eeb1aded94949e57d43c95c974ec6204f459521c5c77bfb793e260",
-      "size_bytes": 58321
+      "description": "Hardened diff integrity validation with approved PR registry through PR #356",
+      "sha256": "feb2df253c0fbbf6351f98f17869032c476101746102e3bc901ade63ac978b98",
+      "size_bytes": 58331
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
