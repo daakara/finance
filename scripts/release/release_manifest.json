@@ -1,7 +1,7 @@
 {
   "release_candidate_commit": "693ea46d53c151cda20fd526253ef64d5fcee09b",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 136,
+  "total_files": 137,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -663,11 +663,11 @@
     },
     "frontend/lib/__tests__/technicalSeoPolicy.test.ts": {
       "operation": "A",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "7217d95ccb556a6dae04ff3129a5b27f741c97aed95bfd535b5003f235a92530",
-      "size_bytes": 1698
+      "originating_pr_number": 354,
+      "originating_commit": "07e560a5e2e8298712c3d948336b44a53dec70bb",
+      "governing_requirement": "PR #354: Edge X-Robots-Tag noindex for parameterized hubs & structure test alignment",
+      "sha256": "015dc9fe23864e9dd1475e0631b95e21f362cd2bfd9ede0cf02304d81082c8da",
+      "size_bytes": 2824
     },
     "frontend/lib/api.ts": {
       "operation": "M",
@@ -887,10 +887,11 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "operation": "M",
-      "sha256": "c42684e56f4cb448204026855ca903dd86e591b8b2010c6b86a4a1f3dac21b54",
-      "size_bytes": 58316,
-      "originating_pr_number": 353,
-      "governing_requirement": "PR #353: isolated one-shot read-only BRK-B document verification path (#165)"
+      "originating_pr_number": 354,
+      "originating_commit": "07e560a5e2e8298712c3d948336b44a53dec70bb",
+      "governing_requirement": "PR #354: Register PR #354 in APPROVED_PRS",
+      "sha256": "810f4c0430eeb1aded94949e57d43c95c974ec6204f459521c5c77bfb793e260",
+      "size_bytes": 58321
     },
     "scripts/research/acquire_nvda_fundamentals.py": {
       "operation": "A",
@@ -998,11 +999,11 @@
     },
     "tests/test_nextjs_frontend_structure.py": {
       "operation": "M",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "7ad971356a57a9273872ad62a07953f4ce18ce5f79c682468878a42db08ff29b",
-      "size_bytes": 34387
+      "originating_pr_number": 354,
+      "originating_commit": "07e560a5e2e8298712c3d948336b44a53dec70bb",
+      "governing_requirement": "PR #354: Edge X-Robots-Tag noindex for parameterized hubs & structure test alignment",
+      "sha256": "5a2d213a8752a3918e3b61ddef8cbfd923756cb36bcd1dd8e5f4bd1acd40ad77",
+      "size_bytes": 34359
     },
     "tests/test_offline_fundamentals_reader.py": {
       "operation": "A",
@@ -1091,6 +1092,14 @@
       "governing_requirement": "PR #348: Offline PARTIAL Smart Money preview snapshot, gap reconciliation, and activation/rollback (Issue #165)",
       "sha256": "d09bf2c7401a71b62a4d6c893769f3bb80551b4d4b4320c77a852a2f7f20596e",
       "size_bytes": 112650
+    },
+    "frontend/functions/_middleware.ts": {
+      "operation": "A",
+      "originating_pr_number": 354,
+      "originating_commit": "07e560a5e2e8298712c3d948336b44a53dec70bb",
+      "governing_requirement": "PR #354: Edge X-Robots-Tag noindex for parameterized hubs & structure test alignment",
+      "sha256": "9c226dc3cc958bd3a7e5f06b23c670b6c02c03689a4d41d5542478d555e4f2e1",
+      "size_bytes": 1198
     }
   },
   "qualification_framework_files": {
@@ -1100,9 +1109,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #353",
-      "sha256": "c42684e56f4cb448204026855ca903dd86e591b8b2010c6b86a4a1f3dac21b54",
-      "size_bytes": 58316
+      "description": "Hardened diff integrity validation with approved PR registry through PR #354",
+      "sha256": "810f4c0430eeb1aded94949e57d43c95c974ec6204f459521c5c77bfb793e260",
+      "size_bytes": 58321
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
