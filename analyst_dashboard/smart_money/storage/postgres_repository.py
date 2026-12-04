@@ -3436,6 +3436,18 @@ def load_scope_excluded_accessions(
           AND r.coverage_status = 'COMPLETE'
           AND r.missing_count = 0
           AND r.material_gap_count = 0
+          AND NOT EXISTS (
+              SELECT 1
+              FROM sm_reconciliation_receipts newer
+              WHERE (
+                  newer.supersedes_receipt_id = r.receipt_id
+                  OR (
+                      newer.supersedes_receipt_id::text = e.subject_id
+                      AND (newer.receipt_version, newer.created_at, newer.receipt_id)
+                        > (r.receipt_version, r.created_at, r.receipt_id)
+                  )
+              )
+          )
         """
     )
     excluded: Set[str] = set()
