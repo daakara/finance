@@ -1,7 +1,7 @@
 {
   "release_candidate_commit": "693ea46d53c151cda20fd526253ef64d5fcee09b",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 137,
+  "total_files": 138,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -15,11 +15,11 @@
     },
     ".github/workflows/sm-continuous-authorization.yml": {
       "operation": "M",
-      "originating_pr_number": 353,
-      "originating_commit": "e4a1830c51e70f17fbd6253659a623900326b2db",
-      "governing_requirement": "PR #353: isolated one-shot read-only BRK-B document verification path (#165)",
-      "sha256": "0e70955fbe8a5895ef6ecb8afdf6b22f38512d2a029bb3ffe28bbf2bc71ad043",
-      "size_bytes": 4204
+      "originating_pr_number": 355,
+      "originating_commit": "2abe066405cab4b81418f7c4927d334b6d5aaff1",
+      "governing_requirement": "PR #355: honor verified BRK-B issuer scope corrections (#165)",
+      "sha256": "fa7a4a47bf91dd123acb18ceaeeba1b3c66b0848ade3c1d68b666f0e9a9f4852",
+      "size_bytes": 4350
     },
     ".gitignore": {
       "operation": "M",
@@ -35,7 +35,7 @@
       "size_bytes": 33262,
       "originating_pr_number": 324,
       "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish–Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
     },
     "analyst_dashboard/analyzers/scanner_contract.py": {
       "operation": "M",
@@ -47,11 +47,11 @@
     },
     "analyst_dashboard/analyzers/scanner_runner.py": {
       "operation": "M",
-      "originating_pr_number": 345,
-      "originating_commit": "e4e4dbdbce5300649f0ab4af3ee29d1887fc0930",
-      "governing_requirement": "PR #348: Offline PARTIAL Smart Money preview snapshot, gap reconciliation, and activation/rollback (Issue #165)",
-      "sha256": "fbfc0eb200d052b360f1f75d1e02b10400fe303332d01aacfc850290d6eae334",
-      "size_bytes": 97970
+      "originating_pr_number": 355,
+      "originating_commit": "2abe066405cab4b81418f7c4927d334b6d5aaff1",
+      "governing_requirement": "PR #355: honor verified BRK-B issuer scope corrections (#165)",
+      "sha256": "9c943c10527dab4e61ddc5826b519d8c124fb108942f4809699f0ee20479b3bd",
+      "size_bytes": 98489
     },
     "analyst_dashboard/analyzers/self_healing_engine.py": {
       "operation": "M",
@@ -59,15 +59,15 @@
       "size_bytes": 4673,
       "originating_pr_number": 324,
       "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish–Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
     },
     "analyst_dashboard/analyzers/smart_money.py": {
       "operation": "M",
-      "originating_pr_number": 345,
-      "originating_commit": "e4e4dbdbce5300649f0ab4af3ee29d1887fc0930",
-      "governing_requirement": "PR #348: Offline PARTIAL Smart Money preview snapshot, gap reconciliation, and activation/rollback (Issue #165)",
-      "sha256": "198dbe74e04293b83259994e695268fb8ae5f03710139f5455a21456db614a40",
-      "size_bytes": 195472
+      "originating_pr_number": 355,
+      "originating_commit": "2abe066405cab4b81418f7c4927d334b6d5aaff1",
+      "governing_requirement": "PR #355: honor verified BRK-B issuer scope corrections (#165)",
+      "sha256": "0f5d9235bf5c320ed38b9ae61acb00ab7661b1f315e8c270dd5aabfa43491219",
+      "size_bytes": 195897
     },
     "analyst_dashboard/corporate_events.py": {
       "operation": "M",
@@ -215,11 +215,11 @@
     },
     "analyst_dashboard/smart_money/storage/postgres_repository.py": {
       "operation": "M",
-      "originating_pr_number": 353,
-      "originating_commit": "823536ebe5e4b3e92b3382f3f3ec2d7a71e3642d",
-      "governing_requirement": "PR #353: isolated one-shot read-only BRK-B document verification path (#165)",
-      "sha256": "74f3bfb3cedb1b800c7cd58131c61e7e943362fa44e03fb8cef099f7f78ea952",
-      "size_bytes": 161222
+      "originating_pr_number": 355,
+      "originating_commit": "2abe066405cab4b81418f7c4927d334b6d5aaff1",
+      "governing_requirement": "PR #355: honor verified BRK-B issuer scope corrections (#165)",
+      "sha256": "3b6a3fe504b08164efc1767c7714c474c866268cc3140644727f9d3980464859",
+      "size_bytes": 164172
     },
     "analyst_dashboard/smart_money/worker.py": {
       "operation": "M",
@@ -259,7 +259,7 @@
       "size_bytes": 14402,
       "originating_pr_number": 324,
       "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish–Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
     },
     "api/routes/screener.py": {
       "operation": "M",
@@ -323,7 +323,7 @@
       "size_bytes": 9494,
       "originating_pr_number": 324,
       "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish–Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
     },
     "frontend/app/compare/page.tsx": {
       "operation": "M",
@@ -411,7 +411,7 @@
       "size_bytes": 10583,
       "originating_pr_number": 324,
       "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish–Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
     },
     "frontend/components/CommandPaletteModal.tsx": {
       "operation": "M",
@@ -499,7 +499,7 @@
       "size_bytes": 11768,
       "originating_pr_number": 324,
       "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish–Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
     },
     "frontend/components/UniversalOmniSearch.tsx": {
       "operation": "M",
@@ -563,7 +563,7 @@
       "size_bytes": 8563,
       "originating_pr_number": 324,
       "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish–Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
     },
     "frontend/components/discovery/DiscoveryLandingView.tsx": {
       "operation": "M",
@@ -887,11 +887,11 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "operation": "M",
-      "originating_pr_number": 354,
-      "originating_commit": "07e560a5e2e8298712c3d948336b44a53dec70bb",
-      "governing_requirement": "PR #354: Register PR #354 in APPROVED_PRS",
-      "sha256": "810f4c0430eeb1aded94949e57d43c95c974ec6204f459521c5c77bfb793e260",
-      "size_bytes": 58321
+      "originating_pr_number": 355,
+      "originating_commit": "2abe066405cab4b81418f7c4927d334b6d5aaff1",
+      "governing_requirement": "PR #355: honor verified BRK-B issuer scope corrections (#165)",
+      "sha256": "7fd05e96c93d69ad6c04f3354c01caaa9973b9cfe463e83cbcf3168ddd84e225",
+      "size_bytes": 58326
     },
     "scripts/research/acquire_nvda_fundamentals.py": {
       "operation": "A",
@@ -955,7 +955,7 @@
       "size_bytes": 2048,
       "originating_pr_number": 324,
       "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish–Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
     },
     "tests/test_cornish_fisher_sufficiency_gate.py": {
       "operation": "A",
@@ -963,7 +963,7 @@
       "size_bytes": 22657,
       "originating_pr_number": 324,
       "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish–Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
     },
     "tests/test_corporate_events_boundaries.py": {
       "operation": "M",
@@ -1100,6 +1100,14 @@
       "governing_requirement": "PR #354: Edge X-Robots-Tag noindex for parameterized hubs & structure test alignment",
       "sha256": "9c226dc3cc958bd3a7e5f06b23c670b6c02c03689a4d41d5542478d555e4f2e1",
       "size_bytes": 1198
+    },
+    "tests/test_scope_correction_pg16.py": {
+      "operation": "A",
+      "originating_pr_number": 355,
+      "originating_commit": "2abe066405cab4b81418f7c4927d334b6d5aaff1",
+      "governing_requirement": "PR #355: honor verified BRK-B issuer scope corrections (#165)",
+      "sha256": "a7d4b83e0207734427bf5407e120926c1404194628e5f2778d65fa7188231c86",
+      "size_bytes": 15438
     }
   },
   "qualification_framework_files": {
@@ -1109,9 +1117,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #354",
-      "sha256": "810f4c0430eeb1aded94949e57d43c95c974ec6204f459521c5c77bfb793e260",
-      "size_bytes": 58321
+      "description": "Diff integrity validator with approved PR registry through PR #355",
+      "sha256": "7fd05e96c93d69ad6c04f3354c01caaa9973b9cfe463e83cbcf3168ddd84e225",
+      "size_bytes": 58326
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
