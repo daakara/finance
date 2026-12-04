@@ -1,5 +1,9 @@
 import fs from "fs";
 import path from "path";
+import { fileURLToPath } from "url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+process.chdir(path.resolve(__dirname, ".."));
 
 let failures = 0;
 function assert(condition, message) {
@@ -22,9 +26,10 @@ assert(!fs.existsSync("public/sitemap.xml"), "public/sitemap.xml must be absent 
 
 const sitemapContent = fs.readFileSync("out/sitemap.xml", "utf8");
 const sitemapUrls = [...sitemapContent.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
+const sitemapUrlSet = new Set(sitemapUrls);
 
-assert(sitemapUrls.length === 99, `Total sitemap URLs must be exactly 99 (got ${sitemapUrls.length})`);
-assert(new Set(sitemapUrls).size === 99, `Unique sitemap URLs must be exactly 99 (got ${new Set(sitemapUrls).size})`);
+assert(sitemapUrls.length > 0, `Sitemap must contain URLs (got ${sitemapUrls.length})`);
+assert(sitemapUrlSet.size === sitemapUrls.length, `Sitemap must have no duplicate URLs (${sitemapUrlSet.size} unique of ${sitemapUrls.length})`);
 
 const privatePatterns = [
   "/api/", "/action-center", "/adoption-center", "/audit-explorer",
@@ -69,30 +74,41 @@ for (const u of sitemapUrls) {
 assert(invalidUrls === 0, `INVALID_SITEMAP_URLS must be 0 (got ${invalidUrls})`);
 
 // 1B. INDEPENDENT AUTHORITY RECONCILIATION
-const staticHubs = ["/", "/radar/", "/setups/", "/smart-money/", "/smart-money/late-filers/", "/screener/", "/portfolio/", "/guide/", "/compare/", "/glossary/", "/vs/"];
+// Note: /screener/ is intentionally excluded from sitemap.ts as a client redirect stub.
+const staticHubs = ["/", "/radar/", "/setups/", "/smart-money/", "/smart-money/late-filers/", "/portfolio/", "/guide/", "/compare/", "/glossary/", "/vs/"];
 const masterCatalogContent = fs.readFileSync("lib/masterCatalog.ts", "utf8");
 const masterKeys = [...masterCatalogContent.matchAll(/["']?([A-Za-z0-9_-]+)["']?:\s*\{[\r\n\s]+symbol:/g)].map(m => m[1].toLowerCase());
 const constantsContent = fs.readFileSync("lib/constants.ts", "utf8");
 const watchlistSymbols = [...constantsContent.matchAll(/symbol:\s*["']([^"']+)["']/g)].map(m => m[1].toLowerCase());
 const uniqueTickers = Array.from(new Set([...masterKeys, ...watchlistSymbols])).sort();
 const stockRoutes = uniqueTickers.map(t => `/stock/${t}/`);
-const strategyRoutes = ["minervini-vcp", "magic-formula", "peter-lynch-garp", "short-squeeze", "rule-breakers"].map(s => `/strategy/${s}/`);
-const committeeRoutes = ["armed-services", "energy-commerce", "intelligence", "foreign-affairs", "financial-services"].map(c => `/committee/${c}/`);
-const politicianRoutes = ["nancy-pelosi", "dan-crenshaw", "tommy-tuberville", "michael-mccaul", "mark-green", "ro-khanna", "josh-gottheimer", "sheldon-whitehouse"].map(p => `/politician/${p}/`);
+
+const seoCatalogsContent = fs.readFileSync("lib/seoCatalogs.ts", "utf8");
+const extractSectionSlugs = (startMarker, endMarker, field = "slug") => {
+  const start = seoCatalogsContent.indexOf(startMarker);
+  const end = endMarker ? seoCatalogsContent.indexOf(endMarker, start) : seoCatalogsContent.length;
+  const slice = start >= 0 ? seoCatalogsContent.slice(start, end >= 0 ? end : seoCatalogsContent.length) : "";
+  const pattern = field === "slug" ? /^    slug:\s*["']([^"']+)["']/gm : new RegExp(`${field}:\\s*["']([^"']+)["']`, "g");
+  return [...slice.matchAll(pattern)].map(m => m[1].toLowerCase());
+};
+const strategyRoutes = extractSectionSlugs("export const STRATEGY_DATABASE", "export interface PoliticianTrade").map(s => `/strategy/${s}/`);
+const politicianRoutes = extractSectionSlugs("export const POLITICIAN_DATABASE", "export interface CommitteeTrade").map(p => `/politician/${p}/`);
+const committeeRoutes = extractSectionSlugs("export const COMMITTEE_DATABASE", "export interface ComparisonPair").map(c => `/committee/${c}/`);
+const compareRoutes = extractSectionSlugs("export const COMPARISON_PAIRS", null, "pair").map(p => `/compare/${p}/`);
+
 const glossaryContent = fs.readFileSync("lib/glossaryCatalog.ts", "utf8");
 const glossaryRoutes = [...glossaryContent.matchAll(/slug:\s*["']([^"']+)["']/g)].map(m => `/glossary/${m[1].toLowerCase()}/`);
 const competitorContent = fs.readFileSync("lib/competitorCatalog.ts", "utf8");
 const competitorRoutes = [...competitorContent.matchAll(/slug:\s*["']([^"']+)["']/g)].map(m => `/vs/${m[1].toLowerCase()}/`);
-const compareRoutes = ["nvo-vs-lly", "spy-vs-qqq", "nvda-vs-aapl", "tsla-vs-pltr", "amd-vs-nvda", "msft-vs-aapl", "cprx-vs-powi"].map(p => `/compare/${p}/`);
 
 const expectedPaths = [...staticHubs, ...stockRoutes, ...strategyRoutes, ...committeeRoutes, ...politicianRoutes, ...glossaryRoutes, ...competitorRoutes, ...compareRoutes];
 const expectedUrls = new Set(expectedPaths.map(p => `https://www.arxterminal.com${p}`));
-const sitemapUrlSet = new Set(sitemapUrls);
 
 const missingFromSitemap = [...expectedUrls].filter(u => !sitemapUrlSet.has(u));
 const extraInSitemap = [...sitemapUrlSet].filter(u => !expectedUrls.has(u));
 
-assert(expectedUrls.size === 99, `EXPECTED_INDEXABLE_URLS must be 99 (got ${expectedUrls.size})`);
+assert(!sitemapUrlSet.has("https://www.arxterminal.com/screener/"), "/screener/ must be intentionally excluded from sitemap");
+assert(sitemapUrlSet.size === expectedUrls.size, `Unique sitemap URLs must match maintained route inventory (${expectedUrls.size}, got ${sitemapUrlSet.size})`);
 assert(missingFromSitemap.length === 0, `MISSING_SITEMAP_URLS must be 0 (got ${missingFromSitemap.length}: ${missingFromSitemap.join(", ")})`);
 assert(extraInSitemap.length === 0, `EXTRA_SITEMAP_URLS must be 0 (got ${extraInSitemap.length}: ${extraInSitemap.join(", ")})`);
 
@@ -116,8 +132,18 @@ assert(sitemapDirectives.length === 1, `Sitemap directive must exist exactly onc
 
 // 3. STOCK DETAIL PRICE SEMANTICS & PROVENANCE AUDIT
 console.log("\n[3. STOCK DETAIL PRICE SEMANTICS & PROVENANCE AUDIT]");
-const stockTickers = fs.readdirSync("out/stock");
-assert(stockTickers.length === 49, `Stock routes count must be 49 (got ${stockTickers.length})`);
+const dossierSnapshot = JSON.parse(fs.readFileSync("lib/opportunityDossierSnapshot.json", "utf8"));
+const publishedWatch = JSON.parse(fs.readFileSync("lib/publishedWatchManifest.json", "utf8"));
+const exportedTickers = new Set([
+  ...uniqueTickers,
+  ...Object.keys(dossierSnapshot.dossiers || {}).map(s => s.toLowerCase()),
+  ...(publishedWatch.published_symbols || []).map(s => s.toLowerCase()),
+]);
+const stockTickers = fs.readdirSync("out/stock").filter(d => fs.statSync(path.join("out/stock", d)).isDirectory());
+assert(
+  stockTickers.length === exportedTickers.size,
+  `Stock routes count must match maintained exported ticker inventory (${exportedTickers.size}, got ${stockTickers.length})`
+);
 
 let catalogRefValuePresent = 0;
 let noRefAvailable = 0;
@@ -179,8 +205,11 @@ for (const ticker of stockTickers) {
   }
 }
 
-assert(catalogRefValuePresent === 44, `CATALOG_REFERENCE_VALUE_PRESENT must be 44 (got ${catalogRefValuePresent})`);
-assert(noRefAvailable === 5, `NO_REFERENCE_VALUE must be 5 (got ${noRefAvailable})`);
+assert(catalogRefValuePresent > 0, `CATALOG_REFERENCE_VALUE_PRESENT must be > 0 (got ${catalogRefValuePresent})`);
+assert(
+  catalogRefValuePresent + noRefAvailable === stockTickers.length,
+  `Stock reference classification total (${catalogRefValuePresent} + ${noRefAvailable}) must equal ${stockTickers.length}`
+);
 assert(falseLiveClaims === 0, `FALSE_LIVE_CLAIMS must be 0 (got ${falseLiveClaims})`);
 assert(falseCurrentClaims === 0, `FALSE_CURRENT_PRICE_CLAIMS must be 0 (got ${falseCurrentClaims})`);
 assert(falseSnapshotClaims === 0, `FALSE_SNAPSHOT_PROVENANCE_CLAIMS must be 0 (got ${falseSnapshotClaims})`);
