@@ -290,16 +290,15 @@ def evaluate_nvda_form4_shadow_score(
     if not is_nvda_form4_shadow_scoring_enabled(symbol):
         return None
 
-    if sec_envelope and sec_envelope.get("status") == "CONFIGURATION_BLOCKED":
-        shadow_zero_env = sec_fetcher.get_shadow_zero_activity_envelope(symbol)
-        if shadow_zero_env is not None:
-            sec_envelope = shadow_zero_env
+    shadow_env_override = sec_fetcher.get_shadow_form4_envelope(symbol)
+    if shadow_env_override is not None:
+        sec_envelope = shadow_env_override
 
     if not sec_envelope or sec_envelope.get("status") not in ("AVAILABLE_WITH_RESULTS", "AVAILABLE_NO_RESULTS"):
         return {
             "symbol": symbol.upper().strip(),
             "shadow_scored": False,
-            "reason": f"UNAVAILABLE_ENVELOPE:{sec_envelope.get('status') if sec_envelope else 'NONE'}",
+            "reason": sec_envelope.get("reason") if (sec_envelope and sec_envelope.get("status") == "MISSING_REQUIRED_INVENTORY_ACCESSIONS") else f"UNAVAILABLE_ENVELOPE:{sec_envelope.get('status') if sec_envelope else 'NONE'}",
             "coverage_status": sec_envelope.get("coverage_status") if sec_envelope else "UNKNOWN",
             "smart_money_pillar": {"score": 0.0, "status": "unavailable"},
         }
@@ -316,8 +315,25 @@ def evaluate_nvda_form4_shadow_score(
         }
 
     sec_status = sec_envelope.get("status")
-    items = sec_envelope.get("items") or []
+    items = list(sec_envelope.get("items") or [])
+    req_inv = sec_envelope.get("receipt_accession_inventory")
     inv_count = sec_envelope.get("receipt_inventory_count")
+
+    # Select filings strictly by the validated receipt's exact accession inventory before checking completeness/provenance
+    if sec_status == "AVAILABLE_WITH_RESULTS" and isinstance(req_inv, list):
+        req_set = {str(a).strip() for a in req_inv if str(a).strip()}
+        items = [it for it in items if it.get("accession_number") in req_set]
+        found_set = {it.get("accession_number") for it in items if it.get("accession_number")}
+        missing_accs = sorted(req_set - found_set)
+        if missing_accs:
+            return {
+                "symbol": symbol.upper().strip(),
+                "shadow_scored": False,
+                "reason": f"MISSING_REQUIRED_INVENTORY_ACCESSIONS:{','.join(missing_accs)}",
+                "coverage_status": cov_status,
+                "certified_watermark": cert_watermark,
+                "smart_money_pillar": {"score": 0.0, "status": "unavailable"},
+            }
 
     # Reject truncated public preview when receipt inventory exceeds preview limit (LIMIT 25)
     if sec_status == "AVAILABLE_WITH_RESULTS" and inv_count is not None and int(inv_count) > len(items):
@@ -356,6 +372,7 @@ def evaluate_nvda_form4_shadow_score(
         }
 
     shadow_env = copy.deepcopy(sec_envelope)
+    shadow_env["items"] = items
     shadow_env["is_pipeline_held"] = False
     shadow_env["shadow_scoring_active"] = True
 
