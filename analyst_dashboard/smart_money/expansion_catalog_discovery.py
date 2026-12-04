@@ -31,7 +31,8 @@ from analyst_dashboard.smart_money.continuous_authorization import (
 from analyst_dashboard.smart_money.continuous_pipeline import ContinuousOutboundSession
 from analyst_dashboard.smart_money.storage.postgres_repository import PostgresSmartMoneyRepository
 
-_SAFE_PAGE_NAME = re.compile(r"^CIK[0-9]{10}-submissions-[0-9]{3,}\.json$|^submissions-[A-Za-z0-9._-]+\.json$")
+_SAFE_PAGE_NAME_TEMPLATE = r"^CIK{cik}-submissions-[0-9]{{3,}}\.json$"
+_CIK_IN_PATH = re.compile(r"CIK([0-9]{10})", re.IGNORECASE)
 _RETRYABLE_STATUSES = frozenset({429, 500, 502, 503, 504})
 
 EXPANSION_DISCOVERY_BUDGET_KEY = (
@@ -63,21 +64,30 @@ def _extract_form4_entries(block: Dict[str, Any]) -> List[Dict[str, Any]]:
     return out
 
 
-def _validate_sec_submissions_url(url: str) -> None:
-    """Ensure discovery and pagination requests stay on https://data.sec.gov/submissions/..."""
+def _validate_sec_submissions_url(url: str, *, expected_cik: Optional[str] = None) -> None:
+    """Ensure discovery, pagination, and redirect URLs stay on https://data.sec.gov/submissions/ for the active CIK."""
     parsed = urlsplit(url)
     if parsed.scheme != "https" or parsed.hostname != "data.sec.gov" or not parsed.path.startswith("/submissions/"):
         raise RuntimeError(f"CATALOG_DISCOVERY_URL_OUT_OF_SCOPE: {url}")
+    if expected_cik is not None:
+        norm_cik = str(expected_cik).strip().zfill(10)
+        filename = parsed.path[len("/submissions/"):]
+        if "/" in filename or not filename.endswith(".json"):
+            raise RuntimeError(f"CATALOG_DISCOVERY_URL_OUT_OF_SCOPE: {url}")
+        cik_matches = _CIK_IN_PATH.findall(filename)
+        if not cik_matches or any(m.zfill(10) != norm_cik for m in cik_matches):
+            raise RuntimeError(f"CATALOG_DISCOVERY_CIK_OUT_OF_SCOPE: {url} (expected CIK {norm_cik})")
 
 
 def _fetch_with_retry(
     session: ContinuousOutboundSession,
     url: str,
     *,
+    expected_cik: str,
     max_retries_per_url: int = 1,
 ) -> Any:
     """Fetch an SEC catalog URL via ContinuousOutboundSession, counting retries at the wire boundary."""
-    _validate_sec_submissions_url(url)
+    _validate_sec_submissions_url(url, expected_cik=expected_cik)
     last_resp = None
     for attempt in range(max_retries_per_url + 1):
         resp = session.get(url, timeout=15, allow_redirects=True)
@@ -129,7 +139,9 @@ def run_expansion_catalog_discovery(
         require_continuous_authorization(issuers=issuers)
 
     def _reserve_attempt(ev: Dict[str, Any]) -> None:
-        _validate_sec_submissions_url(str(ev.get("url") or ""))
+        active_ticker = str(session.current_issuer or "").upper().strip()
+        active_cik = EXPANSION_DISCOVERY_CIKS.get(active_ticker)
+        _validate_sec_submissions_url(str(ev.get("url") or ""), expected_cik=active_cik)
         enriched = {
             **ev,
             "scope": SCOPE_EXPANSION_CATALOG_DISCOVERY,
@@ -176,7 +188,7 @@ def run_expansion_catalog_discovery(
         http_status: Optional[int] = None
 
         try:
-            resp = _fetch_with_retry(session, catalog_url, max_retries_per_url=max_retries_per_url)
+            resp = _fetch_with_retry(session, catalog_url, expected_cik=cik, max_retries_per_url=max_retries_per_url)
             http_status = int(resp.status_code)
             if http_status != 200:
                 discovery_status = "INCOMPLETE_HTTP_ERROR"
@@ -188,13 +200,14 @@ def run_expansion_catalog_discovery(
                 recent = filings.get("recent") or {}
                 discovered_entries.extend(_extract_form4_entries(recent))
 
+                page_pattern = re.compile(_SAFE_PAGE_NAME_TEMPLATE.format(cik=re.escape(cik)))
                 overflow_files = [
                     str(f.get("name") or "").strip()
                     for f in (filings.get("files") or [])
                     if isinstance(f, dict) and str(f.get("name") or "").strip()
                 ]
                 for idx, page_name in enumerate(overflow_files):
-                    if not _SAFE_PAGE_NAME.fullmatch(page_name):
+                    if not page_pattern.fullmatch(page_name):
                         discovery_status = "INCOMPLETE_INVALID_PAGE_NAME"
                         incomplete_reason = f"UNSAFE_PAGE_NAME:{page_name}"
                         remaining_pages = overflow_files[idx:]
@@ -214,7 +227,12 @@ def run_expansion_catalog_discovery(
 
                     page_url = f"https://data.sec.gov/submissions/{page_name}"
                     try:
-                        p_resp = _fetch_with_retry(session, page_url, max_retries_per_url=max_retries_per_url)
+                        p_resp = _fetch_with_retry(
+                            session,
+                            page_url,
+                            expected_cik=cik,
+                            max_retries_per_url=max_retries_per_url,
+                        )
                     except Exception as exc:
                         err_msg = str(exc)
                         if "BUDGET_EXCEEDED" in err_msg or "BUDGET_EXHAUSTED" in err_msg:

@@ -226,6 +226,66 @@ def test_discovery_reports_explicit_incomplete_when_budget_runs_out_before_pagin
     assert by_cik["0001564708"]["wire_requests_used"] == 1
 
 
+def test_redirects_and_pagination_cannot_escape_catalog_or_switch_cik(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for k, v in _valid_env().items():
+        monkeypatch.setenv(k, v)
+
+    sent_urls: List[str] = []
+
+    def fake_send(self: requests.Session, request: requests.PreparedRequest, **kwargs: Any) -> requests.Response:
+        url = str(request.url)
+        sent_urls.append(url)
+        if url == "https://data.sec.gov/submissions/CIK0001754301.json":
+            # Redirect attempting to switch to unapproved CIK 0001045810
+            return _make_response(
+                302,
+                headers={"Location": "https://data.sec.gov/submissions/CIK0001045810.json"},
+            )
+        if url == "https://data.sec.gov/submissions/CIK0001564708.json":
+            # Pagination attempting to switch to unapproved CIK 0001045810
+            return _make_response(200, {
+                "filings": {
+                    "recent": {"form": ["4"], "accessionNumber": ["0001564708-26-000010"]},
+                    "files": [{"name": "CIK0001045810-submissions-001.json"}],
+                }
+            })
+        raise AssertionError(f"Unapproved URL reached wire send: {url}")
+
+    monkeypatch.setattr(requests.Session, "send", fake_send)
+    repo = _InMemoryRepo()
+    result = run_expansion_catalog_discovery(repository=repo, max_retries_per_url=0)
+
+    assert result["overall_status"] == "INCOMPLETE"
+    by_cik = {r["cik"]: r for r in result["cik_results"]}
+    assert by_cik["0001754301"]["discovery_status"] == "INCOMPLETE_ERROR"
+    assert "CATALOG_DISCOVERY_CIK_OUT_OF_SCOPE" in (by_cik["0001754301"]["incomplete_reason"] or "")
+    assert by_cik["0001564708"]["discovery_status"] == "INCOMPLETE_INVALID_PAGE_NAME"
+    assert "UNSAFE_PAGE_NAME:CIK0001045810-submissions-001.json" == by_cik["0001564708"]["incomplete_reason"]
+    assert "https://data.sec.gov/submissions/CIK0001045810.json" not in sent_urls
+    assert "https://data.sec.gov/submissions/CIK0001045810-submissions-001.json" not in sent_urls
+
+    # Also verify redirect outside /submissions/ (e.g. www.sec.gov) is blocked before wire send
+    sent_urls.clear()
+
+    def fake_send_off_path(self: requests.Session, request: requests.PreparedRequest, **kwargs: Any) -> requests.Response:
+        url = str(request.url)
+        sent_urls.append(url)
+        if url == "https://data.sec.gov/submissions/CIK0001754301.json":
+            return _make_response(302, headers={"Location": "https://www.sec.gov/Archives/edgar/data/1754301/f4.xml"})
+        if url == "https://data.sec.gov/submissions/CIK0001564708.json":
+            return _make_response(200, {"filings": {"recent": {"form": [], "accessionNumber": []}, "files": []}})
+        raise AssertionError(f"Off-path URL reached wire send: {url}")
+
+    monkeypatch.setattr(requests.Session, "send", fake_send_off_path)
+    res2 = run_expansion_catalog_discovery(repository=_InMemoryRepo(), max_retries_per_url=0)
+    by_cik2 = {r["cik"]: r for r in res2["cik_results"]}
+    assert by_cik2["0001754301"]["discovery_status"] == "INCOMPLETE_ERROR"
+    assert "CATALOG_DISCOVERY_URL_OUT_OF_SCOPE" in (by_cik2["0001754301"]["incomplete_reason"] or "")
+    assert "https://www.sec.gov/Archives/edgar/data/1754301/f4.xml" not in sent_urls
+
+
 @pytest.mark.skipif(not os.environ.get("TEST_EXPANSION_DISCOVERY_PG_DSN"), reason="PG16 rehearsal DSN not provided")
 def test_pg16_rehearsal_persists_only_audit_and_enforces_cap_across_restarts(
     monkeypatch: pytest.MonkeyPatch,
