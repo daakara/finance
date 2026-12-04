@@ -18,6 +18,7 @@ from analyst_dashboard.smart_money.continuous_authorization import (
 )
 from analyst_dashboard.smart_money.expansion_catalog_discovery import (
     EXPANSION_DISCOVERY_BUDGET_KEY,
+    build_90d_form4_inventory,
     run_expansion_catalog_discovery,
 )
 from analyst_dashboard.smart_money.storage.postgres_repository import PostgresSmartMoneyRepository
@@ -51,6 +52,15 @@ class _InMemoryRepo:
 
     def count_catalog_discovery_attempts(self, budget_key: str) -> int:
         return sum(1 for a in self.attempts if a.get("discovery_budget_key") == budget_key)
+
+    def count_catalog_discovery_attempts_by_issuer(self, budget_key: str) -> Dict[str, int]:
+        counts: Dict[str, int] = {}
+        for a in self.attempts:
+            if a.get("discovery_budget_key") == budget_key:
+                iss = str(a.get("issuer") or "").upper().strip()
+                if iss:
+                    counts[iss] = counts.get(iss, 0) + 1
+        return counts
 
     def reserve_catalog_discovery_attempt(
         self,
@@ -286,6 +296,137 @@ def test_redirects_and_pagination_cannot_escape_catalog_or_switch_cik(
     assert "https://www.sec.gov/Archives/edgar/data/1754301/f4.xml" not in sent_urls
 
 
+def test_retains_form4_entries_and_filters_90d_inventory_with_amendments(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for k, v in _valid_env().items():
+        monkeypatch.setenv(k, v)
+
+    now = datetime.now(timezone.utc)
+    in_win_1 = (now - timedelta(days=10)).strftime("%Y-%m-%dT21:00:00Z")
+    in_win_2 = (now - timedelta(days=30)).strftime("%Y-%m-%dT20:00:00Z")
+    out_win = (now - timedelta(days=120)).strftime("%Y-%m-%dT20:00:00Z")
+
+    def fake_send(self: requests.Session, request: requests.PreparedRequest, **kwargs: Any) -> requests.Response:
+        url = str(request.url)
+        if url == "https://data.sec.gov/submissions/CIK0001754301.json":
+            return _make_response(200, {
+                "filings": {
+                    "recent": {
+                        "form": ["4", "4/A", "4"],
+                        "accessionNumber": ["0001754301-26-000001", "0001754301-26-000002", "0001754301-26-000003"],
+                        "filingDate": [(now - timedelta(days=10)).strftime("%Y-%m-%d"), (now - timedelta(days=30)).strftime("%Y-%m-%d"), (now - timedelta(days=120)).strftime("%Y-%m-%d")],
+                        "acceptanceDateTime": [in_win_1, in_win_2, out_win],
+                        "primaryDocument": ["f4_1.xml", "f4a_2.xml", "f4_old.xml"],
+                    },
+                    "files": [],
+                }
+            })
+        if url == "https://data.sec.gov/submissions/CIK0001564708.json":
+            return _make_response(200, {
+                "filings": {
+                    "recent": {
+                        "form": ["4", "4"],
+                        "accessionNumber": ["0001564708-26-000010", "0001564708-26-000010"],
+                        "filingDate": [(now - timedelta(days=5)).strftime("%Y-%m-%d")] * 2,
+                        "acceptanceDateTime": [(now - timedelta(days=5)).strftime("%Y-%m-%dT21:00:00Z")] * 2,
+                        "primaryDocument": ["nws_1.xml", "nws_1.xml"],
+                    },
+                    "files": [],
+                }
+            })
+        raise AssertionError(f"Unexpected URL: {url}")
+
+    monkeypatch.setattr(requests.Session, "send", fake_send)
+    res = run_expansion_catalog_discovery(repository=_InMemoryRepo(), max_retries_per_url=0)
+    by_cik = {r["cik"]: r for r in res["cik_results"]}
+    assert by_cik["0001754301"]["observed_at_utc"]
+    assert by_cik["0001754301"]["pagination_exhausted"] is True
+    assert len(by_cik["0001754301"]["form4_entries"]) == 3
+    assert by_cik["0001754301"]["form4_entries"][1]["primary_document"] == "f4a_2.xml"
+
+    inv = build_90d_form4_inventory(res, window_days=90)
+    assert inv["inventory_status"] == "COMPLETE"
+    inv_by_cik = {r["cik"]: r for r in inv["per_cik"]}
+    assert inv_by_cik["0001754301"]["inventory_status"] == "COMPLETE"
+    assert inv_by_cik["0001754301"]["total_90d_count"] == 2
+    assert inv_by_cik["0001754301"]["form4_count"] == 1
+    assert inv_by_cik["0001754301"]["form4a_count"] == 1
+    assert inv_by_cik["0001754301"]["amendment_accessions"] == ["0001754301-26-000002"]
+    assert inv_by_cik["0001754301"]["unresolved_amendment_accessions"] == ["0001754301-26-000002"]
+    f4a_entry = [e for e in inv_by_cik["0001754301"]["entries"] if e["form"] == "4/A"][0]
+    assert f4a_entry["amendment_link_status"] == "UNRESOLVED_REQUIRES_FILING_RETRIEVAL"
+    assert f4a_entry["amendment_target_accession"] is None
+    assert inv_by_cik["0001564708"]["total_90d_count"] == 1
+
+    # Incomplete pagination must never produce a COMPLETE 90-day inventory
+    incomplete_res = {
+        **res,
+        "cik_results": [
+            {**res["cik_results"][0], "discovery_status": "INCOMPLETE_BUDGET_EXHAUSTED", "pagination_exhausted": False},
+            res["cik_results"][1],
+        ],
+    }
+    incomplete_inv = build_90d_form4_inventory(incomplete_res, window_days=90)
+    assert incomplete_inv["inventory_status"] == "INCOMPLETE_PAGINATION"
+    assert incomplete_inv["per_cik"][0]["inventory_status"] == "INCOMPLETE_PAGINATION"
+    assert incomplete_inv["per_cik"][1]["inventory_status"] == "COMPLETE"
+
+
+def test_prior_attempts_count_against_both_per_cik_and_total_caps(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for k, v in _valid_env().items():
+        monkeypatch.setenv(k, v)
+
+    repo = _InMemoryRepo()
+    # Seed prior attempts matching FOX 1/4, NWS 2/4, total 3/8
+    repo.attempts.extend([
+        {"discovery_budget_key": EXPANSION_DISCOVERY_BUDGET_KEY, "issuer": "FOX"},
+        {"discovery_budget_key": EXPANSION_DISCOVERY_BUDGET_KEY, "issuer": "NWS"},
+        {"discovery_budget_key": EXPANSION_DISCOVERY_BUDGET_KEY, "issuer": "NWS"},
+    ])
+
+    def fake_send(self: requests.Session, request: requests.PreparedRequest, **kwargs: Any) -> requests.Response:
+        url = str(request.url)
+        if url == "https://data.sec.gov/submissions/CIK0001754301.json":
+            return _make_response(200, {"filings": {"recent": {"form": [], "accessionNumber": []}, "files": []}})
+        if url == "https://data.sec.gov/submissions/CIK0001564708.json":
+            return _make_response(200, {
+                "filings": {
+                    "recent": {"form": [], "accessionNumber": []},
+                    "files": [
+                        {"name": "CIK0001564708-submissions-001.json"},
+                        {"name": "CIK0001564708-submissions-002.json"},
+                    ],
+                }
+            })
+        if url == "https://data.sec.gov/submissions/CIK0001564708-submissions-001.json":
+            return _make_response(200, {"form": [], "accessionNumber": []})
+        raise AssertionError(f"Should not exceed NWS 4/4 cap: {url}")
+
+    monkeypatch.setattr(requests.Session, "send", fake_send)
+    res = run_expansion_catalog_discovery(repository=repo, max_retries_per_url=0)
+
+    assert res["prior_attempts_used"] == 3
+    assert res["total_wire_requests_this_run"] == 3
+    assert res["cumulative_wire_requests"] == 6
+    assert res["overall_status"] == "INCOMPLETE_BUDGET_EXHAUSTED"
+
+    by_cik = {r["cik"]: r for r in res["cik_results"]}
+    assert by_cik["0001754301"]["prior_wire_requests_used"] == 1
+    assert by_cik["0001754301"]["wire_requests_used"] == 1
+    assert by_cik["0001754301"]["cumulative_wire_requests_cik"] == 2
+    assert by_cik["0001754301"]["discovery_status"] == "COMPLETE"
+
+    assert by_cik["0001564708"]["prior_wire_requests_used"] == 2
+    assert by_cik["0001564708"]["wire_requests_used"] == 2
+    assert by_cik["0001564708"]["cumulative_wire_requests_cik"] == 4
+    assert by_cik["0001564708"]["discovery_status"] == "INCOMPLETE_BUDGET_EXHAUSTED"
+    assert by_cik["0001564708"]["incomplete_reason"] == "PER_CIK_BUDGET_EXHAUSTED"
+    assert by_cik["0001564708"]["remaining_pagination_files"] == ["CIK0001564708-submissions-002.json"]
+
+
 @pytest.mark.skipif(not os.environ.get("TEST_EXPANSION_DISCOVERY_PG_DSN"), reason="PG16 rehearsal DSN not provided")
 def test_pg16_rehearsal_persists_only_audit_and_enforces_cap_across_restarts(
     monkeypatch: pytest.MonkeyPatch,
@@ -327,7 +468,9 @@ def test_pg16_rehearsal_persists_only_audit_and_enforces_cap_across_restarts(
     assert repo.count_catalog_discovery_attempts(EXPANSION_DISCOVERY_BUDGET_KEY) == prior_attempts + 2
 
     # Simulate restart when total cap equals already-persisted attempts -> explicit incomplete
-    monkeypatch.setenv("ARX_DISCOVERY_MAX_TOTAL", str(prior_attempts + 2))
+    cap = min(8, prior_attempts + 2)
+    monkeypatch.setenv("ARX_DISCOVERY_MAX_TOTAL", str(cap))
+    monkeypatch.setenv("ARX_DISCOVERY_MAX_PER_CIK", str(min(4, cap)))
     res2 = run_expansion_catalog_discovery(repository=repo, max_retries_per_url=0)
     assert res2["overall_status"] == "INCOMPLETE_BUDGET_EXHAUSTED"
     assert res2["total_wire_requests_this_run"] == 0
