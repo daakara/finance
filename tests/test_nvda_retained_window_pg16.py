@@ -390,7 +390,7 @@ def test_pg16_missing_in_window_accession_and_truncation_fail_closed(caplog):
                     INSERT INTO form4_raw_filings (
                         accession_number, cik, ticker, company_name, filing_date,
                         accepted_datetime, xml_content, content_hash, source_url
-                    ) VALUES (%s, %s, 'NVDA', 'NVIDIA CORP', '2026-11-29', '2026-11-29T00:00:00Z', '<ownershipDocument/>', %s, 'https://example.invalid/x.xml');
+                    ) VALUES (%s, %s, 'NVDA', 'NVIDIA CORP', '2026-12-02', '2026-12-02T00:00:00Z', '<ownershipDocument/>', %s, 'https://example.invalid/x.xml');
                     """,
                     (extra_acc, NVDA_CIK, hashlib.sha256(extra_acc.encode()).hexdigest()),
                 )
