@@ -46,8 +46,11 @@ from analyst_dashboard.smart_money.continuous_authorization import (
     SCOPE_TRIAL_10,
     SCOPE_HISTORICAL_BACKFILL,
     SCOPE_BRKB_DOC_VERIFY,
+    SCOPE_EXPANSION_CATALOG_DISCOVERY,
     HISTORICAL_BACKFILL_MAX_ATTEMPTS,
     BRKB_DOC_VERIFY_MAX_ATTEMPTS,
+    EXPANSION_DISCOVERY_MAX_PER_CIK_ATTEMPTS,
+    EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS,
     COHORT_PILOT_REQUESTS_PER_ISSUER,
     COHORT_PILOT_REQUESTS_PER_SLOT,
     COHORT_CIKS,
@@ -344,19 +347,33 @@ class ContinuousOutboundSession(requests.Session):
         scope = os.environ.get("ARX_CONTINUOUS_AUTH_SCOPE", "")
         is_backfill = scope == SCOPE_HISTORICAL_BACKFILL
         is_doc_verify = scope == SCOPE_BRKB_DOC_VERIFY
-        is_trial = (not is_backfill) and (not is_doc_verify) and (
-            scope == "RECURRING_2_ISSUER_FORM4_TRIAL"
-            or (self.issuers is not None and len(self.issuers) <= 2)
+        is_expansion_discovery = scope == SCOPE_EXPANSION_CATALOG_DISCOVERY
+        is_trial = (
+            (not is_backfill)
+            and (not is_doc_verify)
+            and (not is_expansion_discovery)
+            and (
+                scope == "RECURRING_2_ISSUER_FORM4_TRIAL"
+                or (self.issuers is not None and len(self.issuers) <= 2)
+            )
         )
         self.hard_max_total_ceiling = (
             BRKB_DOC_VERIFY_MAX_ATTEMPTS
             if is_doc_verify
-            else (HISTORICAL_BACKFILL_MAX_ATTEMPTS if is_backfill else (8 if is_trial else 40))
+            else (
+                EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS
+                if is_expansion_discovery
+                else (HISTORICAL_BACKFILL_MAX_ATTEMPTS if is_backfill else (8 if is_trial else 40))
+            )
         )
         self.hard_max_issuer_ceiling = (
             BRKB_DOC_VERIFY_MAX_ATTEMPTS
             if is_doc_verify
-            else (HISTORICAL_BACKFILL_MAX_ATTEMPTS if is_backfill else 4)
+            else (
+                EXPANSION_DISCOVERY_MAX_PER_CIK_ATTEMPTS
+                if is_expansion_discovery
+                else (HISTORICAL_BACKFILL_MAX_ATTEMPTS if is_backfill else 4)
+            )
         )
         self.max_total_requests = min(max_total_requests, self.hard_max_total_ceiling)
         self.max_per_issuer_requests = min(max_per_issuer_requests, self.hard_max_issuer_ceiling)
