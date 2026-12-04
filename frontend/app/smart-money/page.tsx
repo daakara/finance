@@ -6,6 +6,7 @@ import Navbar from "../../components/Navbar";
 import SmartMoneyDetailModal from "../../components/SmartMoneyDetailModal";
 import DataSourceBadge from "../../components/DataSourceBadge";
 import SmartMoneyDivergenceRadar from "../../components/SmartMoneyDivergenceRadar";
+import { getAssetDestinationHref } from "../../lib/canonicalRoutes";
 import SmartMoneySsrShell from "../../components/SmartMoneySsrShell";
 import {
   fetchSmartMoneyOverview,
@@ -311,7 +312,7 @@ function SmartMoneyContent() {
             {actionableAssets.map((card, i) => (
               <Link
                 key={i}
-                href={`/?symbol=${card.ticker}`}
+                href={getAssetDestinationHref(card.ticker)}
                 onClick={() => trackSmartMoneyAssetClick(card.ticker, card.badge)}
                 className={`${card.bg} border ${card.border} rounded-xl p-3 hover:scale-[1.02] transition-transform shadow-lg group block relative overflow-hidden`}
               >
@@ -699,7 +700,7 @@ function SmartMoneyContent() {
                         </td>
                         <td className="py-3 px-4 text-center">
                           <Link
-                            href={`/?symbol=${s.ticker}`}
+                            href={getAssetDestinationHref(s.ticker)}
                             className="bg-cyan-950 hover:bg-cyan-900 text-cyan-300 border border-cyan-800 px-2.5 py-1 rounded text-[10px] font-bold"
                           >
                             Analyze →

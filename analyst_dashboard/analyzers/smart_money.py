@@ -2390,9 +2390,12 @@ class SmartMoneyEngine:
                                 sec_cik = str(sec_rows[0]["issuer_cik"]).zfill(10)
                                 has_older_in_db = True
                                 try:
+                                    from analyst_dashboard.smart_money.storage.postgres_repository import load_scope_excluded_accessions
+
+                                    scope_excluded = load_scope_excluded_accessions(pg_cur, issuer_cik=sec_cik)
                                     pg_cur.execute(
                                         """
-                                        SELECT COUNT(*) AS cnt
+                                        SELECT g.accession_number
                                         FROM sm_source_gaps g
                                         WHERE g.issuer_cik = %s
                                           AND g.status = 'OPEN'
@@ -2406,8 +2409,11 @@ class SmartMoneyEngine:
                                         """,
                                         (sec_cik,),
                                     )
-                                    gap_row = pg_cur.fetchone()
-                                    open_gap_count = int(gap_row["cnt"]) if gap_row else 0
+                                    open_gap_count = sum(
+                                        1
+                                        for r in pg_cur.fetchall()
+                                        if (r["accession_number"] if isinstance(r, dict) else r[0]) not in scope_excluded
+                                    )
                                 except Exception:
                                     try:
                                         pg_conn.rollback()

@@ -1653,6 +1653,7 @@ class SmartMoneyScannerRunner:
         """
         from analyst_dashboard.analyzers.smart_money import SmartMoneyEngine
         from analyst_dashboard.smart_money.storage.postgres_connection import get_connection
+        from analyst_dashboard.smart_money.storage.postgres_repository import load_scope_excluded_accessions
 
         _, resolved_as_of = SmartMoneyEngine._resolve_dated_as_of_cutoff(as_of_watermark)
         clean_symbols = [str(s).strip().upper() for s in universe_symbols if str(s).strip()]
@@ -1663,6 +1664,11 @@ class SmartMoneyScannerRunner:
         proxy_excluded_accessions: List[str] = []
         with get_connection() as conn:
             with conn.cursor() as cur:
+                scope_excluded: set[str] = set()
+                try:
+                    scope_excluded = load_scope_excluded_accessions(cur)
+                except Exception:
+                    scope_excluded = set()
                 try:
                     cur.execute(
                         """
@@ -1680,6 +1686,8 @@ class SmartMoneyScannerRunner:
                         """
                     )
                     for acc, cik in cur.fetchall():
+                        if acc in scope_excluded:
+                            continue
                         if acc not in open_gap_accessions:
                             open_gap_accessions.append(acc)
                         if cik:
@@ -1720,6 +1728,8 @@ class SmartMoneyScannerRunner:
                                 ([str(a) for a in transfer_accs],),
                             )
                             for (acc,) in cur.fetchall():
+                                if acc in scope_excluded:
+                                    continue
                                 if acc not in open_gap_accessions:
                                     open_gap_accessions.append(acc)
                     except Exception:
