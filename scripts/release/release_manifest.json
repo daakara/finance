@@ -887,11 +887,11 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "operation": "M",
-      "originating_pr_number": 363,
-      "originating_commit": "2bb902f7",
-      "governing_requirement": "PR #363: Align verify-seo-phase1.mjs with maintained route contract and directory-only stock discovery",
-      "sha256": "afdd91c8fb306a036ba107d0518b5c2412011ecb1c1c867c4268f322858d66da",
-      "size_bytes": 58356
+      "originating_pr_number": 365,
+      "originating_commit": "2a464e6e",
+      "governing_requirement": "PR #365: Refine Cornish-Fisher VaR glossary entry (PR #338 VaR scope)",
+      "sha256": "c7f488da9895d01688ba1e8a5351a6c6fbab6bdafac5dacff7890dc3f8653d89",
+      "size_bytes": 58361
     },
     "scripts/research/acquire_nvda_fundamentals.py": {
       "operation": "A",
@@ -1135,11 +1135,11 @@
     },
     "frontend/lib/glossaryCatalog.ts": {
       "operation": "M",
-      "originating_pr_number": 358,
-      "originating_commit": "186d839f5fcd8678eda0753a530842d6ad371666",
-      "governing_requirement": "PR #358: Prod-lineage VCP definition and strategy content differentiation (PR #338 VCP scope)",
-      "sha256": "45c74aec50975b61eb38f7ebfb036cf987cb23c3ef8aceac4ece788dea4a59b3",
-      "size_bytes": 21362
+      "originating_pr_number": 365,
+      "originating_commit": "2a464e6e",
+      "governing_requirement": "PR #365: Refine Cornish-Fisher VaR glossary entry (PR #338 VaR scope)",
+      "sha256": "b8a5abc22857a0153365c9a5966443071127c9c48dd3182bf0c752109cc2c8f0",
+      "size_bytes": 22036
     },
     "frontend/components/__tests__/StandardVerdictPillarStrip.test.tsx": {
       "operation": "A",
@@ -1197,9 +1197,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #363",
-      "sha256": "afdd91c8fb306a036ba107d0518b5c2412011ecb1c1c867c4268f322858d66da",
-      "size_bytes": 58356
+      "description": "Hardened diff integrity validation with approved PR registry through PR #365",
+      "sha256": "c7f488da9895d01688ba1e8a5351a6c6fbab6bdafac5dacff7890dc3f8653d89",
+      "size_bytes": 58361
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
