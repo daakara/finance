@@ -887,11 +887,11 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "operation": "M",
-      "originating_pr_number": 362,
-      "originating_commit": "cfe1cdd2",
-      "governing_requirement": "PR #362: Phase 2 bidirectional stock->strategy and politician->committee topic linking",
-      "sha256": "910f2e7aafe911384a8e687758d5cea7080c7570fc74f17f33313391a66675ce",
-      "size_bytes": 58351
+      "originating_pr_number": 363,
+      "originating_commit": "2bb902f7",
+      "governing_requirement": "PR #363: Align verify-seo-phase1.mjs with maintained route contract and directory-only stock discovery",
+      "sha256": "afdd91c8fb306a036ba107d0518b5c2412011ecb1c1c867c4268f322858d66da",
+      "size_bytes": 58356
     },
     "scripts/research/acquire_nvda_fundamentals.py": {
       "operation": "A",
@@ -1180,6 +1180,14 @@
       "governing_requirement": "PR #362: Phase 2 bidirectional stock->strategy and politician->committee topic linking",
       "sha256": "2f4f70e8b289c4b6376d33bba3fe5c2d0fb5a4c15b2bb52d180570633dc22df8",
       "size_bytes": 1571
+    },
+    "frontend/scripts/verify-seo-phase1.mjs": {
+      "operation": "M",
+      "originating_pr_number": 363,
+      "originating_commit": "2bb902f7",
+      "governing_requirement": "PR #363: Align verify-seo-phase1.mjs with maintained route contract and directory-only stock discovery",
+      "sha256": "83338235ce1e8b1d4bd0b037fbed01691262b006ec834c7850a0689c210080f9",
+      "size_bytes": 19469
     }
   },
   "qualification_framework_files": {
@@ -1189,9 +1197,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #362",
-      "sha256": "910f2e7aafe911384a8e687758d5cea7080c7570fc74f17f33313391a66675ce",
-      "size_bytes": 58351
+      "description": "Hardened diff integrity validation with approved PR registry through PR #363",
+      "sha256": "afdd91c8fb306a036ba107d0518b5c2412011ecb1c1c867c4268f322858d66da",
+      "size_bytes": 58356
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
