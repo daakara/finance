@@ -23,6 +23,7 @@ on:
       - "tests/test_smart_money_cohort_pilot_reliability.py"
       - "tests/test_smart_money_jpm_historical_backfill.py"
       - "tests/test_smart_money_two_issuer_trial.py"
+      - "tests/test_scope_correction_pg16.py"
       - ".github/workflows/sm-continuous-authorization.yml"
   workflow_dispatch:
 
@@ -60,6 +61,7 @@ jobs:
             tests/test_smart_money_ten_issuer_pilot_runner.py \
             tests/test_smart_money_two_issuer_trial.py \
             tests/test_brkb_doc_verify.py \
+            tests/test_scope_correction_pg16.py \
             -v -rA
 
   postgres-backup-and-worker-gate:
@@ -94,4 +96,5 @@ jobs:
             tests/test_smart_money_postgres_runtime_integration.py \
             tests/test_smart_money_candidate_006_readiness_adversarial.py \
             tests/test_brkb_doc_verify.py \
+            tests/test_scope_correction_pg16.py \
             -v -rA
