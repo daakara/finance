@@ -1,7 +1,7 @@
 {
   "release_candidate_commit": "693ea46d53c151cda20fd526253ef64d5fcee09b",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 132,
+  "total_files": 135,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -141,6 +141,14 @@
       "sha256": "97a0cf158ff3b740f1bc9157d00f5adf98b1f329b9b26b9ebc3a6798ca7e7879",
       "size_bytes": 18384
     },
+    "analyst_dashboard/smart_money/brkb_doc_verify.py": {
+      "operation": "A",
+      "sha256": "786b8f059a5d4d34b5fe2d4762e9afb8625e8d0a401b65acb83f339376feb6ac",
+      "size_bytes": 9387,
+      "originating_pr_number": 353,
+      "originating_commit": "823536ebe5e4b3e92b3382f3f3ec2d7a71e3642d",
+      "governing_requirement": "PR #353: isolated one-shot read-only BRK-B document verification path (#165)"
+    },
     "analyst_dashboard/smart_money/cohort_canonical_transfer.py": {
       "operation": "A",
       "originating_pr_number": 346,
@@ -159,19 +167,19 @@
     },
     "analyst_dashboard/smart_money/continuous_authorization.py": {
       "operation": "M",
-      "originating_pr_number": 342,
-      "originating_commit": "1131827d636a6da9ed8b43785b99669cc262917d",
-      "governing_requirement": "PR #342: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
-      "sha256": "f19843d91ab9bda58a3cf88841d3962bda57f1e49d24007d3e3d024b7ecbb5c8",
-      "size_bytes": 11188
+      "originating_pr_number": 353,
+      "originating_commit": "823536ebe5e4b3e92b3382f3f3ec2d7a71e3642d",
+      "governing_requirement": "PR #353: isolated one-shot read-only BRK-B document verification path (#165)",
+      "sha256": "4b9f2493e5fa9198e8b5bd489a40780e11b010a7b59c10d42b971ba56aa7d1f2",
+      "size_bytes": 13124
     },
     "analyst_dashboard/smart_money/continuous_pipeline.py": {
       "operation": "M",
-      "originating_pr_number": 341,
-      "originating_commit": "5eb90749d98dfcea3b22ad4c2bff53013b455a9e",
-      "governing_requirement": "PR #341: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
-      "sha256": "56718aa2e9317a789abb35662a3c8b181449867894c9173f95ba6482da555a68",
-      "size_bytes": 130342
+      "originating_pr_number": 353,
+      "originating_commit": "823536ebe5e4b3e92b3382f3f3ec2d7a71e3642d",
+      "governing_requirement": "PR #353: isolated one-shot read-only BRK-B document verification path (#165)",
+      "sha256": "995c590b676737b6648695882b1eea3a8ed4bd6667b6b8d30a17cce1bcdc1f28",
+      "size_bytes": 130660
     },
     "analyst_dashboard/smart_money/historical_backfill.py": {
       "operation": "A",
@@ -207,11 +215,11 @@
     },
     "analyst_dashboard/smart_money/storage/postgres_repository.py": {
       "operation": "M",
-      "originating_pr_number": 342,
-      "originating_commit": "1131827d636a6da9ed8b43785b99669cc262917d",
-      "governing_requirement": "PR #342: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
-      "sha256": "dbe82ff480824f2603d63a91be9a39d6d45d0114d14e42a4e8274be4b9decfcf",
-      "size_bytes": 158490
+      "originating_pr_number": 353,
+      "originating_commit": "823536ebe5e4b3e92b3382f3f3ec2d7a71e3642d",
+      "governing_requirement": "PR #353: isolated one-shot read-only BRK-B document verification path (#165)",
+      "sha256": "74f3bfb3cedb1b800c7cd58131c61e7e943362fa44e03fb8cef099f7f78ea952",
+      "size_bytes": 161222
     },
     "analyst_dashboard/smart_money/worker.py": {
       "operation": "M",
@@ -317,6 +325,14 @@
       "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
       "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
     },
+    "frontend/app/compare/page.tsx": {
+      "operation": "M",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "48f1c37c36c1f99a9f228dc81154e8af272750058bf1583e7ba31e139f0c60df",
+      "size_bytes": 44414
+    },
     "frontend/app/globals.css": {
       "operation": "M",
       "originating_pr_number": 329,
@@ -348,6 +364,30 @@
       "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
       "sha256": "43611c802841ebd85e3a91461b9466ab07b8efcdbfa792846d3b7326849e195b",
       "size_bytes": 141648
+    },
+    "frontend/app/screener/page.tsx": {
+      "operation": "M",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "20c0c18bc431fedb74ba37f49ed37d3206dc83aed433d18e5e243b9cdff80834",
+      "size_bytes": 1156
+    },
+    "frontend/app/setups/page.tsx": {
+      "operation": "M",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "e0e2cf13c4ee3aa6b246b5487fd95c9c75548f7b620644696ad163dce9e2576e",
+      "size_bytes": 61627
+    },
+    "frontend/app/smart-money/page.tsx": {
+      "operation": "M",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "fc5f32c053acaf52dd3b3278e7e6ac0e794ade0ca5f866abcc0a0b346cf5366c",
+      "size_bytes": 50133
     },
     "frontend/app/stock/page.tsx": {
       "operation": "M",
@@ -421,6 +461,14 @@
       "sha256": "ac93f7c8b3f2acb071cd10ba9ea4eb8922bcf7225cb1a916a4779e0702aeeece",
       "size_bytes": 52247
     },
+    "frontend/components/ParameterizedNoindexGuard.tsx": {
+      "operation": "A",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "218d4edbe69c777b50d9ed271a3c4f8320bdf591689b652a7257165a1e1770df",
+      "size_bytes": 1369
+    },
     "frontend/components/PreFlightChecklistModal.tsx": {
       "operation": "M",
       "originating_pr_number": 329,
@@ -460,6 +508,14 @@
       "governing_requirement": "PR #323: discover new US listings from existing authenticated reference directory without history or scoring prerequisites",
       "sha256": "6026e40f5056c50e097f6ef98b5181bb4461f12979b8c9563268779787c01ba9",
       "size_bytes": 18005
+    },
+    "frontend/components/WeeklyConfluenceSpotlight.tsx": {
+      "operation": "M",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "7dc05b231f01eb380d66addfedd9027198c91990dddc0956a374d23d9e2ec240",
+      "size_bytes": 51021
     },
     "frontend/components/WhyInspectModal.tsx": {
       "operation": "M",
@@ -605,6 +661,14 @@
       "sha256": "d2f5a5c821c019796d74f6008a2f403978fc0241c2b69b189ae4714115905e0d",
       "size_bytes": 7668
     },
+    "frontend/lib/__tests__/technicalSeoPolicy.test.ts": {
+      "operation": "A",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "7217d95ccb556a6dae04ff3129a5b27f741c97aed95bfd535b5003f235a92530",
+      "size_bytes": 1698
+    },
     "frontend/lib/api.ts": {
       "operation": "M",
       "sha256": "eb97915b00261beb22d9741c8fcc730af3ddd210dc849184d815c2eb65c4a294",
@@ -628,6 +692,14 @@
       "governing_requirement": "PR #323: discover new US listings from existing authenticated reference directory without history or scoring prerequisites",
       "sha256": "6bc4d21c38c3fa76b74ce041c4b49b2798efc169e0a7334037c288f2b86130f5",
       "size_bytes": 2787
+    },
+    "frontend/lib/canonicalRoutes.ts": {
+      "operation": "A",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "b4ea5bb066d5786980b6224ec4ec7d38f3ad06ece0d24c488b1c8150bdf3061c",
+      "size_bytes": 1443
     },
     "frontend/lib/dataProvenance.ts": {
       "operation": "M",
@@ -733,6 +805,14 @@
       "sha256": "ccdd5fea22e4b1fc02da126e1412b4a51c04de6fce07bd3f19c5e1b3ab748684",
       "size_bytes": 1981
     },
+    "frontend/public/_redirects": {
+      "operation": "M",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "d4cdee7b28cd17ec79bdcf31ec234f5b466baf5b1f64710df14bea68a1fc585c",
+      "size_bytes": 391
+    },
     "frontend/tests/cspAndTelemetryConsoleIntegrity.test.ts": {
       "operation": "A",
       "originating_pr_number": 319,
@@ -781,6 +861,14 @@
       "sha256": "951f9c7824931c7e983644d7d509554ec06565eeaec067e8db8b8a0d81344ae6",
       "size_bytes": 18182
     },
+    "frontend/tests/technicalSeoRoutingAndCanonicals.test.ts": {
+      "operation": "M",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "a3ac24f9c59ba67bdae81dc245cf60142e665d2792124e860dbb8217b3d57a1c",
+      "size_bytes": 10853
+    },
     "frontend/types/insight.ts": {
       "operation": "M",
       "originating_pr_number": 329,
@@ -804,6 +892,14 @@
       "governing_requirement": "Issue #165 / Sprint P3 #231: Bounded acquisition tooling and offline normalizer qualification for NVDA SEC EDGAR fundamentals",
       "sha256": "80ee60f6acfb35a90563e0e3db91650987ea79770a21604180cabda22a667610",
       "size_bytes": 14952
+    },
+    "scripts/smart_money/verify_brkb_unresolved_docs.py": {
+      "operation": "A",
+      "sha256": "79b0aadd991353d23d29b71236f01e8f65c79985b360f6744e7a326b37c5cc22",
+      "size_bytes": 397,
+      "originating_pr_number": 353,
+      "originating_commit": "823536ebe5e4b3e92b3382f3f3ec2d7a71e3642d",
+      "governing_requirement": "PR #353: isolated one-shot read-only BRK-B document verification path (#165)"
     },
     "tests/test_adversarial_phase16_verification.py": {
       "operation": "M",
@@ -836,6 +932,14 @@
       "governing_requirement": "PR #323: discover new US listings from existing authenticated reference directory without history or scoring prerequisites",
       "sha256": "844aeb0a54e0594c5d8c1eea3a0c9dbbfb3d1c60117921c9db48fbcb3ff1ab85",
       "size_bytes": 6529
+    },
+    "tests/test_brkb_doc_verify.py": {
+      "operation": "A",
+      "sha256": "7a0a7adb8f332c4e61f9c910335570596e872ce290e6692bc69234cd3ff3607d",
+      "size_bytes": 9063,
+      "originating_pr_number": 353,
+      "originating_commit": "823536ebe5e4b3e92b3382f3f3ec2d7a71e3642d",
+      "governing_requirement": "PR #353: isolated one-shot read-only BRK-B document verification path (#165)"
     },
     "tests/test_category_b_analytics.py": {
       "operation": "M",
@@ -884,6 +988,14 @@
       "governing_requirement": "Issue #165 / Sprint P3 #231: Offline regressions for runtime estimates, metadata-only verification, missing/future/stale evidence and ETF exemption",
       "sha256": "a98fbf1ba7cfc92193577157d60b5709c66d6470e0ff81c856926b1d628da7eb",
       "size_bytes": 3028
+    },
+    "tests/test_nextjs_frontend_structure.py": {
+      "operation": "M",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "7ad971356a57a9273872ad62a07953f4ce18ce5f79c682468878a42db08ff29b",
+      "size_bytes": 34387
     },
     "tests/test_offline_fundamentals_reader.py": {
       "operation": "A",
@@ -972,94 +1084,6 @@
       "governing_requirement": "PR #348: Offline PARTIAL Smart Money preview snapshot, gap reconciliation, and activation/rollback (Issue #165)",
       "sha256": "d09bf2c7401a71b62a4d6c893769f3bb80551b4d4b4320c77a852a2f7f20596e",
       "size_bytes": 112650
-    },
-    "frontend/app/compare/page.tsx": {
-      "operation": "M",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "48f1c37c36c1f99a9f228dc81154e8af272750058bf1583e7ba31e139f0c60df",
-      "size_bytes": 44414
-    },
-    "frontend/app/screener/page.tsx": {
-      "operation": "M",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "20c0c18bc431fedb74ba37f49ed37d3206dc83aed433d18e5e243b9cdff80834",
-      "size_bytes": 1156
-    },
-    "frontend/app/setups/page.tsx": {
-      "operation": "M",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "e0e2cf13c4ee3aa6b246b5487fd95c9c75548f7b620644696ad163dce9e2576e",
-      "size_bytes": 61627
-    },
-    "frontend/app/smart-money/page.tsx": {
-      "operation": "M",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "fc5f32c053acaf52dd3b3278e7e6ac0e794ade0ca5f866abcc0a0b346cf5366c",
-      "size_bytes": 50133
-    },
-    "frontend/components/ParameterizedNoindexGuard.tsx": {
-      "operation": "A",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "218d4edbe69c777b50d9ed271a3c4f8320bdf591689b652a7257165a1e1770df",
-      "size_bytes": 1369
-    },
-    "frontend/components/WeeklyConfluenceSpotlight.tsx": {
-      "operation": "M",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "7dc05b231f01eb380d66addfedd9027198c91990dddc0956a374d23d9e2ec240",
-      "size_bytes": 51021
-    },
-    "frontend/lib/__tests__/technicalSeoPolicy.test.ts": {
-      "operation": "A",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "7217d95ccb556a6dae04ff3129a5b27f741c97aed95bfd535b5003f235a92530",
-      "size_bytes": 1698
-    },
-    "frontend/lib/canonicalRoutes.ts": {
-      "operation": "A",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "b4ea5bb066d5786980b6224ec4ec7d38f3ad06ece0d24c488b1c8150bdf3061c",
-      "size_bytes": 1443
-    },
-    "frontend/public/_redirects": {
-      "operation": "M",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "d4cdee7b28cd17ec79bdcf31ec234f5b466baf5b1f64710df14bea68a1fc585c",
-      "size_bytes": 391
-    },
-    "frontend/tests/technicalSeoRoutingAndCanonicals.test.ts": {
-      "operation": "M",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "a3ac24f9c59ba67bdae81dc245cf60142e665d2792124e860dbb8217b3d57a1c",
-      "size_bytes": 10853
-    },
-    "tests/test_nextjs_frontend_structure.py": {
-      "operation": "M",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "7ad971356a57a9273872ad62a07953f4ce18ce5f79c682468878a42db08ff29b",
-      "size_bytes": 34387
     }
   },
   "qualification_framework_files": {
