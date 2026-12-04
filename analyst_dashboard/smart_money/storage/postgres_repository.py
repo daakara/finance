@@ -847,6 +847,65 @@ class PostgresSmartMoneyRepository:
             )
         return event_id
 
+    def count_doc_verify_attempts(self, budget_key: str) -> int:
+        """Count cumulative persisted HTTP attempts for a read-only doc verification budget key."""
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute(
+                """SELECT COUNT(*) AS n
+                   FROM sm_audit_events
+                   WHERE event_type = 'SEC_DOC_VERIFICATION_ATTEMPT'
+                     AND payload->>'doc_verify_budget_key' = %s""",
+                (str(budget_key),),
+            )
+            row = cur.fetchone()
+            return int(row["n"]) if row else 0
+
+    def reserve_doc_verify_attempt(
+        self,
+        *,
+        budget_key: str,
+        grant_id: str,
+        max_attempts: int,
+        payload: Dict[str, Any],
+    ) -> int:
+        """Atomically check remaining read-only verification budget and commit a pre-send charge."""
+        from analyst_dashboard.smart_money.cohort_catalog import evidence_sha256
+        from analyst_dashboard.smart_money.continuous_authorization import BRKB_DOC_VERIFY_MAX_ATTEMPTS
+        from analyst_dashboard.smart_money.continuous_pipeline import ContinuousBudgetExceededError
+
+        effective_max = min(int(max_attempts), BRKB_DOC_VERIFY_MAX_ATTEMPTS)
+        lock_key = f"DOC_VERIFY:{budget_key}"
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (lock_key,))
+            cur.execute(
+                """SELECT COUNT(*) AS n
+                   FROM sm_audit_events
+                   WHERE event_type = 'SEC_DOC_VERIFICATION_ATTEMPT'
+                     AND payload->>'doc_verify_budget_key' = %s""",
+                (str(budget_key),),
+            )
+            row = cur.fetchone()
+            used = int(row["n"]) if row else 0
+            if used >= effective_max:
+                raise ContinuousBudgetExceededError(
+                    f"PILOT_BUDGET_EXCEEDED: DOC_VERIFY_BUDGET_EXHAUSTED: Cumulative HTTP attempts "
+                    f"({used}) reached ceiling ({effective_max}) for {budget_key}."
+                )
+            new_total = used + 1
+            event_id = str(uuid.uuid4())
+            enriched_payload = {
+                **payload,
+                "doc_verify_budget_key": str(budget_key),
+                "cumulative_attempt_seq": new_total,
+                "phase": "RESERVED_PRE_SEND",
+            }
+            cur.execute(
+                """INSERT INTO sm_audit_events (event_id, event_type, subject_id, payload, event_hash)
+                   VALUES (%s, 'SEC_DOC_VERIFICATION_ATTEMPT', %s, %s, %s)""",
+                (event_id, str(grant_id), Json(enriched_payload), evidence_sha256(enriched_payload)),
+            )
+            return new_total
+
     def get_backfill_completed_accessions(
         self,
         ticker: str,
