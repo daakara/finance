@@ -1071,11 +1071,11 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "operation": "M",
-      "originating_pr_number": 362,
-      "originating_commit": "18776b2da4e5d00fb10ee907895ad7ec5f80c090",
-      "governing_requirement": "PR #362: Phase 2 bidirectional stock->strategy and politician->committee topic linking",
-      "sha256": "910f2e7aafe911384a8e687758d5cea7080c7570fc74f17f33313391a66675ce",
-      "size_bytes": 58351
+      "originating_pr_number": 366,
+      "originating_commit": "0bb63f085e39229947bc61f7881c17df872f0486",
+      "governing_requirement": "PR #366: Link stock detail pages to published /compare/[pair]/ pages",
+      "sha256": "7d1c60ea602494ea89abfdd7418eed3ed5fc269d051361f232ed9754532861ca",
+      "size_bytes": 58366
     },
     "frontend/app/guide/page.tsx": {
       "operation": "M",
@@ -1103,11 +1103,11 @@
     },
     "frontend/lib/glossaryCatalog.ts": {
       "operation": "M",
-      "originating_pr_number": 358,
-      "originating_commit": "f5325198a71663652dc805d39947770565207164",
-      "governing_requirement": "PR #358: Prod-lineage VCP definition and strategy content differentiation (PR #338 VCP scope)",
-      "sha256": "45c74aec50975b61eb38f7ebfb036cf987cb23c3ef8aceac4ece788dea4a59b3",
-      "size_bytes": 21362
+      "originating_pr_number": 365,
+      "originating_commit": "2ccdf780b4055af21102850614ebcd0e086ffc2f",
+      "governing_requirement": "PR #365: Refine Cornish-Fisher VaR glossary entry (PR #338 VaR scope)",
+      "sha256": "96105e2d6a06da3355e72212dadd8e97b9f00f4cb0998a54b7c00131b2969e60",
+      "size_bytes": 22036
     },
     "frontend/components/__tests__/StandardVerdictPillarStrip.test.tsx": {
       "operation": "A",
@@ -1119,19 +1119,19 @@
     },
     "frontend/lib/seoCatalogs.ts": {
       "operation": "M",
-      "originating_pr_number": 362,
-      "originating_commit": "18776b2da4e5d00fb10ee907895ad7ec5f80c090",
-      "governing_requirement": "PR #362: Phase 2 bidirectional stock->strategy and politician->committee topic linking",
-      "sha256": "174dfd4b1528e4625ef7a242506bb80d9759215e7c298444a605692e8eda71b1",
-      "size_bytes": 27039
+      "originating_pr_number": 366,
+      "originating_commit": "0bb63f085e39229947bc61f7881c17df872f0486",
+      "governing_requirement": "PR #366: Link stock detail pages to published /compare/[pair]/ pages",
+      "sha256": "576bb4c48463079aec94a9070806ea5650d4d0c4523ea3345fe5cfc75f40fa6b",
+      "size_bytes": 27336
     },
     "frontend/app/stock/[ticker]/page.tsx": {
       "operation": "M",
-      "originating_pr_number": 362,
-      "originating_commit": "18776b2da4e5d00fb10ee907895ad7ec5f80c090",
-      "governing_requirement": "PR #362: Phase 2 bidirectional stock->strategy and politician->committee topic linking",
-      "sha256": "9185ab5b5e3fac6d85acce4c22979b4f0c31ab00833c9d23a4f72d26e22be04e",
-      "size_bytes": 28169
+      "originating_pr_number": 366,
+      "originating_commit": "0bb63f085e39229947bc61f7881c17df872f0486",
+      "governing_requirement": "PR #366: Link stock detail pages to published /compare/[pair]/ pages",
+      "sha256": "5b499e8743a8c48e62fe6d20a97882e0ee0adb1c6645725247540f04bd07a6ce",
+      "size_bytes": 28595
     },
     "frontend/app/politician/[slug]/page.tsx": {
       "operation": "M",
@@ -1142,12 +1142,20 @@
       "size_bytes": 13400
     },
     "frontend/lib/__tests__/bidirectionalTopicLinking.test.ts": {
-      "operation": "A",
-      "originating_pr_number": 362,
-      "originating_commit": "18776b2da4e5d00fb10ee907895ad7ec5f80c090",
-      "governing_requirement": "PR #362: Phase 2 bidirectional stock->strategy and politician->committee topic linking",
-      "sha256": "2f4f70e8b289c4b6376d33bba3fe5c2d0fb5a4c15b2bb52d180570633dc22df8",
-      "size_bytes": 1571
+      "operation": "M",
+      "originating_pr_number": 366,
+      "originating_commit": "0bb63f085e39229947bc61f7881c17df872f0486",
+      "governing_requirement": "PR #366: Link stock detail pages to published /compare/[pair]/ pages",
+      "sha256": "7d232d166a88ea0f7784a7f216297c24e6ff3cf50c99259c36aa760d2d71f393",
+      "size_bytes": 2195
+    },
+    "frontend/scripts/verify-seo-phase1.mjs": {
+      "operation": "M",
+      "originating_pr_number": 363,
+      "originating_commit": "35972de3ea1243f331b61e053a0a08b0c1b75812",
+      "governing_requirement": "PR #363: Align verify-seo-phase1.mjs with maintained route contract and directory-only stock discovery",
+      "sha256": "83338235ce1e8b1d4bd0b037fbed01691262b006ec834c7850a0689c210080f9",
+      "size_bytes": 19469
     }
   },
   "qualification_framework_files": {
@@ -1157,9 +1165,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #362",
-      "sha256": "910f2e7aafe911384a8e687758d5cea7080c7570fc74f17f33313391a66675ce",
-      "size_bytes": 58351
+      "description": "Hardened diff integrity validation with approved PR registry through PR #366",
+      "sha256": "7d1c60ea602494ea89abfdd7418eed3ed5fc269d051361f232ed9754532861ca",
+      "size_bytes": 58366
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
