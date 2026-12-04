@@ -1100,9 +1100,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #351",
-      "sha256": "d6d919f759f5bffcde970b315362921bee1a61cd80c87cdd90b23f42af4e52b8",
-      "size_bytes": 58311
+      "description": "Hardened diff integrity validation with approved PR registry through PR #353",
+      "sha256": "c42684e56f4cb448204026855ca903dd86e591b8b2010c6b86a4a1f3dac21b54",
+      "size_bytes": 58316
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
