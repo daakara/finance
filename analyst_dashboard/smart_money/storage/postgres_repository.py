@@ -3023,10 +3023,16 @@ class PostgresSmartMoneyRepository:
                     (all_candidate_aliases, all_candidate_aliases),
                 )
                 for ex in cur.fetchall():
-                    ex_cik = str(ex[0]).strip().zfill(10)
-                    ex_tick = str(ex[1]).upper().strip()
+                    if isinstance(ex, dict):
+                        ex_cik = str(ex["cik"]).strip().zfill(10)
+                        ex_tick = str(ex["ticker"]).upper().strip()
+                        ex_als = ex.get("ticker_aliases") or []
+                    else:
+                        ex_cik = str(ex[0]).strip().zfill(10)
+                        ex_tick = str(ex[1]).upper().strip()
+                        ex_als = ex[2] or []
                     sym_to_ciks.setdefault(ex_tick, set()).add(ex_cik)
-                    for ex_al in (ex[2] or []):
+                    for ex_al in ex_als:
                         sym_to_ciks.setdefault(str(ex_al).upper().strip(), set()).add(ex_cik)
 
             for norm_cik, g in grouped.items():

@@ -279,6 +279,25 @@ def test_schema_upgrade_twice_preserves_rows_and_blocks_ambiguous_or_invalid_zer
     assert "AMBIG" not in goog["ticker_aliases"]
     assert repo.get_governed_issuer("AMBIG") is None
 
+    # Idempotent second save_governed_issuers call with existing rows + FOX/FOXA, NWS/NWSA
+    # must preserve sic/fiscal_year_end and reject primary-ticker collisions (NVDA)
+    with psycopg2.connect(dsn) as conn, conn.cursor() as cur:
+        cur.execute("UPDATE governed_issuers SET sic = '7370', fiscal_year_end = '1231' WHERE cik = '0001652044';")
+        conn.commit()
+    idemp_batch = [
+        {"cik": "0001652044", "ticker": "GOOG", "ticker_aliases": ["GOOGL", "NVDA"], "company_name": "ALPHABET INC", "scannable": True, "universe_build_id": "UB-TEST", "manifest_hash": "a" * 64},
+        {"cik": "0001754301", "ticker": "FOX", "ticker_aliases": ["FOXA"], "company_name": "FOX CORP", "scannable": True, "universe_build_id": "UB-TEST", "manifest_hash": "e" * 64},
+        {"cik": "0001564708", "ticker": "NWS", "ticker_aliases": ["NWSA"], "company_name": "NEWS CORP", "scannable": True, "universe_build_id": "UB-TEST", "manifest_hash": "f" * 64},
+    ]
+    repo.save_governed_issuers(idemp_batch)
+    repo.save_governed_issuers(idemp_batch)
+    goog2 = repo.get_governed_issuer("GOOG")
+    assert goog2["sic"] == "7370" and goog2["fiscal_year_end"] == "1231"
+    assert "NVDA" not in goog2["ticker_aliases"]
+    assert repo.get_governed_issuer("FOXA")["cik"] == "0001754301"
+    assert repo.get_governed_issuer("NWSA")["cik"] == "0001564708"
+    assert repo.get_governed_issuer("NVDA")["cik"] == "0001045810"
+
     # Even if two DB rows somehow both hold the same alias, get_governed_issuer & bulk fail closed
     with psycopg2.connect(dsn) as conn, conn.cursor() as cur:
         cur.execute("UPDATE governed_issuers SET ticker_aliases = '[\"GOOGL\", \"COLLIDE\"]'::jsonb WHERE cik = '0001652044';")
