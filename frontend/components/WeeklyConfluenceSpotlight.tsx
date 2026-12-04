@@ -6,6 +6,7 @@ import { MASTER_ASSET_CATALOG, MasterAssetEntry } from "../lib/masterCatalog";
 import { isUxReviewOnly } from "../lib/uxReviewBoundary";
 import { addPortfolioPosition } from "../lib/portfolio";
 import { SpotPriceRegistry, fetchBatchQuotes, fetchTacticalSetups, isQuoteFresh } from "../lib/api";
+import { getAssetDestinationHref } from "../lib/canonicalRoutes";
 import type { TradeSetupSpec } from "../lib/simulation/governorSizingEngine";
 import MiniSparkline from "./MiniSparkline";
 
@@ -909,7 +910,7 @@ export default function WeeklyConfluenceSpotlight({
               return (
                 <Link
                   key={cand.entry.symbol}
-                  href={`/?symbol=${cand.entry.symbol}`}
+                  href={getAssetDestinationHref(cand.entry.symbol)}
                   onClick={(e) => handleCardClick(e, cand.entry.symbol)}
                   aria-label={`Analyze ${cand.entry.symbol} (${cand.entry.name}), ${isOverlay ? 'live' : 'reference'} price $${cand.displayPrice.toFixed(2)}`}
                   className={`p-4 rounded-xl border transition-all duration-150 active:scale-[0.98] active:bg-[#0e1522] bg-[#111722] space-y-3 block group cursor-pointer ${

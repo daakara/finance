@@ -1,7 +1,7 @@
 {
-  "release_candidate_commit": "6e017efbf6b19eb9ad6dbeca7718e8eea5ee581b",
+  "release_candidate_commit": "693ea46d53c151cda20fd526253ef64d5fcee09b",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 121,
+  "total_files": 132,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -327,11 +327,11 @@
     },
     "frontend/app/layout.tsx": {
       "operation": "M",
-      "originating_pr_number": 319,
-      "originating_commit": "3c7ef0c922fe5ea0c79d5258c6ddbc1ada1eb158",
-      "governing_requirement": "Issue #165 / Sprint P3 #231: Eliminate redundant Matomo image preload warning while preserving analytics",
-      "sha256": "f0d36424f44ea84daa3a9ca2bcb7c6316d9b609891b3fefe15542301010b4813",
-      "size_bytes": 8107
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "a594f5522ffd83474174b2074cabdaa45ef4b64eeae4959b1d4279cba7e56d8f",
+      "size_bytes": 8236
     },
     "frontend/app/page.tsx": {
       "operation": "M",
@@ -343,27 +343,27 @@
     },
     "frontend/app/radar/page.tsx": {
       "operation": "M",
-      "originating_pr_number": 345,
-      "originating_commit": "ad0108205ac78562a429c79b75842e0d1ba7df63",
-      "governing_requirement": "PR #348: Offline PARTIAL Smart Money preview snapshot, gap reconciliation, and activation/rollback (Issue #165)",
-      "sha256": "4b5f55bf180dfc9b3187d87829ca9ae4dccbf78ef329bc40aa2cc54c522a95e9",
-      "size_bytes": 141568
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "43611c802841ebd85e3a91461b9466ab07b8efcdbfa792846d3b7326849e195b",
+      "size_bytes": 141648
     },
     "frontend/app/stock/page.tsx": {
       "operation": "M",
-      "sha256": "09532537431cab9fd4b0cd7b5bdff60793ef442f3d62d9133fee536ebb96ec7d",
-      "size_bytes": 19668,
-      "originating_pr_number": 324,
-      "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
-      "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "eaac10d8e00f7f06ff14b983bceef7cfa520a4418e4a87246f4dd6542a0c3128",
+      "size_bytes": 19759
     },
     "frontend/components/AdaptiveTerminal.tsx": {
       "operation": "M",
-      "originating_pr_number": 329,
-      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
-      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
-      "sha256": "3a3bcfe0187470a642c6376c3d8ae40e4bc2e3f3aa36ade25e9e88ad74d12b91",
-      "size_bytes": 14308
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "cb6b9ef9cca4dcaf97e063aed73fb42b613b31ecd8c0e76370be33d9b0656b6c",
+      "size_bytes": 14326
     },
     "frontend/components/AssetFactorRadar.tsx": {
       "operation": "M",
@@ -972,6 +972,94 @@
       "governing_requirement": "PR #348: Offline PARTIAL Smart Money preview snapshot, gap reconciliation, and activation/rollback (Issue #165)",
       "sha256": "d09bf2c7401a71b62a4d6c893769f3bb80551b4d4b4320c77a852a2f7f20596e",
       "size_bytes": 112650
+    },
+    "frontend/app/compare/page.tsx": {
+      "operation": "M",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "48f1c37c36c1f99a9f228dc81154e8af272750058bf1583e7ba31e139f0c60df",
+      "size_bytes": 44414
+    },
+    "frontend/app/screener/page.tsx": {
+      "operation": "M",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "20c0c18bc431fedb74ba37f49ed37d3206dc83aed433d18e5e243b9cdff80834",
+      "size_bytes": 1156
+    },
+    "frontend/app/setups/page.tsx": {
+      "operation": "M",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "e0e2cf13c4ee3aa6b246b5487fd95c9c75548f7b620644696ad163dce9e2576e",
+      "size_bytes": 61627
+    },
+    "frontend/app/smart-money/page.tsx": {
+      "operation": "M",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "fc5f32c053acaf52dd3b3278e7e6ac0e794ade0ca5f866abcc0a0b346cf5366c",
+      "size_bytes": 50133
+    },
+    "frontend/components/ParameterizedNoindexGuard.tsx": {
+      "operation": "A",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "218d4edbe69c777b50d9ed271a3c4f8320bdf591689b652a7257165a1e1770df",
+      "size_bytes": 1369
+    },
+    "frontend/components/WeeklyConfluenceSpotlight.tsx": {
+      "operation": "M",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "7dc05b231f01eb380d66addfedd9027198c91990dddc0956a374d23d9e2ec240",
+      "size_bytes": 51021
+    },
+    "frontend/lib/__tests__/technicalSeoPolicy.test.ts": {
+      "operation": "A",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "7217d95ccb556a6dae04ff3129a5b27f741c97aed95bfd535b5003f235a92530",
+      "size_bytes": 1698
+    },
+    "frontend/lib/canonicalRoutes.ts": {
+      "operation": "A",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "b4ea5bb066d5786980b6224ec4ec7d38f3ad06ece0d24c488b1c8150bdf3061c",
+      "size_bytes": 1443
+    },
+    "frontend/public/_redirects": {
+      "operation": "M",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "d4cdee7b28cd17ec79bdcf31ec234f5b466baf5b1f64710df14bea68a1fc585c",
+      "size_bytes": 391
+    },
+    "frontend/tests/technicalSeoRoutingAndCanonicals.test.ts": {
+      "operation": "M",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "a3ac24f9c59ba67bdae81dc245cf60142e665d2792124e860dbb8217b3d57a1c",
+      "size_bytes": 10853
+    },
+    "tests/test_nextjs_frontend_structure.py": {
+      "operation": "M",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "7ad971356a57a9273872ad62a07953f4ce18ce5f79c682468878a42db08ff29b",
+      "size_bytes": 34387
     }
   },
   "qualification_framework_files": {
@@ -981,9 +1069,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #345",
-      "sha256": "32f1acee0a1c7636109c0b8faad3c1515043e8a5724a303279619e99445562c5",
-      "size_bytes": 58306
+      "description": "Hardened diff integrity validation with approved PR registry through PR #351",
+      "sha256": "d6d919f759f5bffcde970b315362921bee1a61cd80c87cdd90b23f42af4e52b8",
+      "size_bytes": 58311
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",

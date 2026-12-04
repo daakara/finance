@@ -7,12 +7,15 @@ function ScreenerRedirect() {
   const searchParams = useSearchParams();
 
   useEffect(() => {
+    const params = new URLSearchParams();
     const q = searchParams.get("q") || searchParams.get("ticker") || searchParams.get("symbol");
-    if (q && q.trim()) {
-      router.replace(`/radar?q=${encodeURIComponent(q.trim().toUpperCase())}`);
-    } else {
-      router.replace("/radar");
-    }
+    const goal = searchParams.get("goal");
+    const universe = searchParams.get("universe");
+    if (q && q.trim()) params.set("q", q.trim().toUpperCase());
+    if (goal && goal.trim()) params.set("goal", goal.trim());
+    if (universe && universe.trim()) params.set("universe", universe.trim());
+    const qs = params.toString();
+    router.replace(qs ? `/radar/?${qs}` : "/radar/");
   }, [router, searchParams]);
 
   return (
