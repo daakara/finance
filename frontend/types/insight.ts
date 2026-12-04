@@ -186,6 +186,9 @@ export interface QuantitativeInsight {
       score: number;
       label?: string;
       status?: string;
+      pillar?: string;
+      scoringEligibility?: string;
+      filingsAvailable?: boolean;
     }[];
     keyLevels: {
       currentPrice: number;

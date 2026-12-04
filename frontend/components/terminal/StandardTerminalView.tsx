@@ -214,6 +214,17 @@ export default function StandardTerminalView({
                       const st = (bar.status || "").toLowerCase().trim();
                       const isUnverified = st === "unverified" || st === "synthetic";
                       const isUnavailable = st === "unavailable" || st === "pipeline_held";
+                      const isSmartMoney =
+                        bar.pillar === "SMART_MONEY_FLOW" ||
+                        (!bar.pillar &&
+                          (bar.dimension === "Smart Money Flow" ||
+                            bar.dimension === "Corporate Insiders & Flow"));
+                      const isFilingsAvailableHeld =
+                        !isScorePending &&
+                        isSmartMoney &&
+                        bar.filingsAvailable === true &&
+                        bar.scoringEligibility === "Not assessed — ingestion-only trial." &&
+                        isUnavailable;
                       const valueText = isScorePending
                         ? "Pending"
                         : isUnverified
@@ -238,7 +249,14 @@ export default function StandardTerminalView({
                           className="px-2 py-1 rounded-lg bg-[var(--bg-app)]/70 border border-[var(--border-subtle)] flex items-center justify-between gap-1.5 min-w-0"
                         >
                           <span className="text-[var(--text-2)] truncate">{bar.dimension}</span>
-                          <span className={`font-bold shrink-0 ${valueClass}`}>{valueText}</span>
+                          {isFilingsAvailableHeld ? (
+                            <div className="flex flex-col items-end shrink-0 leading-tight text-right">
+                              <span className="font-bold text-cyan-400">Filings available</span>
+                              <span className="text-[9px] text-slate-400">Not scored</span>
+                            </div>
+                          ) : (
+                            <span className={`font-bold shrink-0 ${valueClass}`}>{valueText}</span>
+                          )}
                         </div>
                       );
                     })}

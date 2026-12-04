@@ -543,11 +543,11 @@
     },
     "frontend/components/terminal/StandardTerminalView.tsx": {
       "operation": "M",
-      "originating_pr_number": 360,
-      "originating_commit": "c8259139",
-      "governing_requirement": "PR #360: Inline 4-pillar status strip inside StandardTerminalView verdict banner",
-      "sha256": "86f7bd3d62f86e108f922d3558bac1d47e69acec1b89ac6e1d94223d75157f31",
-      "size_bytes": 30903
+      "originating_pr_number": 361,
+      "originating_commit": "10ae1268d30683308891ba920a0fa636d2603cb6",
+      "governing_requirement": "PR #361: Show Filings available / Not scored on held Smart Money Flow tile",
+      "sha256": "3cf33ba277ea129e13d1528589bc331ba7c74f2ae8f4a2ae157a5a28c2b54f03",
+      "size_bytes": 31981
     },
     "frontend/functions/api/assets/search.ts": {
       "operation": "A",
@@ -663,11 +663,11 @@
     },
     "frontend/lib/insightGenerator.ts": {
       "operation": "M",
-      "originating_pr_number": 360,
-      "originating_commit": "c8259139",
-      "governing_requirement": "PR #360: Inline 4-pillar status strip inside StandardTerminalView verdict banner",
-      "sha256": "d017cda897675227d0da84b4b3196152c81cd9a4537f2a41a2936f13b68c9400",
-      "size_bytes": 43137
+      "originating_pr_number": 361,
+      "originating_commit": "10ae1268d30683308891ba920a0fa636d2603cb6",
+      "governing_requirement": "PR #361: Show Filings available / Not scored on held Smart Money Flow tile",
+      "sha256": "80d7cec75a26756242c0506e3fe6841fb72d1d5931b0cf98e20a9678e1994113",
+      "size_bytes": 43271
     },
     "frontend/lib/institutionalFeeds.ts": {
       "operation": "M",
@@ -783,11 +783,11 @@
     },
     "frontend/types/insight.ts": {
       "operation": "M",
-      "originating_pr_number": 360,
-      "originating_commit": "c8259139",
-      "governing_requirement": "PR #360: Inline 4-pillar status strip inside StandardTerminalView verdict banner",
-      "sha256": "f02bf009c269935b7fe9778de7d7ffe07c89a383da82ee0f7cf27a32b2a76859",
-      "size_bytes": 7505
+      "originating_pr_number": 361,
+      "originating_commit": "10ae1268d30683308891ba920a0fa636d2603cb6",
+      "governing_requirement": "PR #361: Show Filings available / Not scored on held Smart Money Flow tile",
+      "sha256": "87e92e9d7a6fd31a7e5ec0b0575b716ee86c665b21b969caaf70f6b07a693c2e",
+      "size_bytes": 7597
     },
     "requirements.txt": {
       "operation": "M",
@@ -1071,11 +1071,11 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "operation": "M",
-      "originating_pr_number": 360,
-      "originating_commit": "c8259139",
-      "governing_requirement": "PR #360: Inline 4-pillar status strip inside StandardTerminalView verdict banner",
-      "sha256": "ea57c31f931cbb310275c7043534ad7c411b3534d754dc556827f0e7b8615f3f",
-      "size_bytes": 58341
+      "originating_pr_number": 361,
+      "originating_commit": "10ae1268d30683308891ba920a0fa636d2603cb6",
+      "governing_requirement": "PR #361: Show Filings available / Not scored on held Smart Money Flow tile",
+      "sha256": "6228c099af2dd9f78e9e6041d76380dc3cd1813b9d1d510534d7af80c3e7300a",
+      "size_bytes": 58346
     },
     "frontend/app/guide/page.tsx": {
       "operation": "M",
@@ -1111,11 +1111,11 @@
     },
     "frontend/components/__tests__/StandardVerdictPillarStrip.test.tsx": {
       "operation": "A",
-      "originating_pr_number": 360,
-      "originating_commit": "c8259139",
-      "governing_requirement": "PR #360: Inline 4-pillar status strip inside StandardTerminalView verdict banner",
-      "sha256": "10963c956f8cc2dd4f83f243611ae6660af7b90cc54c880c3d96c321ff799bef",
-      "size_bytes": 2685
+      "originating_pr_number": 361,
+      "originating_commit": "10ae1268d30683308891ba920a0fa636d2603cb6",
+      "governing_requirement": "PR #361: Show Filings available / Not scored on held Smart Money Flow tile",
+      "sha256": "9d91266c1a1709c437487ff0bf703ce82da83acffedf1f4f13247ac518f1cc59",
+      "size_bytes": 5100
     }
   },
   "qualification_framework_files": {
@@ -1125,9 +1125,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #360",
-      "sha256": "ea57c31f931cbb310275c7043534ad7c411b3534d754dc556827f0e7b8615f3f",
-      "size_bytes": 58341
+      "description": "Hardened diff integrity validation with approved PR registry through PR #361",
+      "sha256": "6228c099af2dd9f78e9e6041d76380dc3cd1813b9d1d510534d7af80c3e7300a",
+      "size_bytes": 58346
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
