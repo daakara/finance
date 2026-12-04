@@ -207,3 +207,100 @@ def test_shared_cik_alias_and_verified_zero_pg16(pg16_repo):
         assert cov["matched_count"] == 2
         assert cov["verified_zero_count"] == 1
         assert cov["unavailable_symbol_count"] == 1
+
+
+def test_schema_upgrade_twice_preserves_rows_and_blocks_ambiguous_or_invalid_zero(pg16_repo):
+    repo, dsn = pg16_repo
+
+    # Simulate pre-PR schema without ticker_aliases column and seed existing rows
+    with psycopg2.connect(dsn) as conn, conn.cursor() as cur:
+        cur.execute("ALTER TABLE governed_issuers DROP COLUMN IF EXISTS ticker_aliases;")
+        cur.execute(
+            """
+            INSERT INTO governed_issuers (cik, ticker, company_name, scannable, universe_build_id, manifest_hash)
+            VALUES ('0001045810', 'NVDA', 'NVIDIA CORP', TRUE, 'UB-LEGACY', %s)
+            ON CONFLICT (cik) DO NOTHING;
+            """,
+            ("c" * 64,),
+        )
+        conn.commit()
+
+    # Run initialize_postgres_schema twice -> idempotent, existing rows survive
+    with psycopg2.connect(dsn) as conn:
+        initialize_postgres_schema(conn)
+        initialize_postgres_schema(conn)
+
+    nvda = repo.get_governed_issuer("NVDA")
+    assert nvda is not None and nvda["cik"] == "0001045810"
+    assert nvda["ticker_aliases"] == []
+
+    # Supported population path: separate rows for same CIK merge into primary + trusted alias,
+    # while an ambiguous alias claimed by two distinct CIKs is excluded.
+    repo.save_governed_issuers([
+        {
+            "cik": "0001652044",
+            "ticker": "GOOG",
+            "ticker_aliases": ["AMBIG"],
+            "company_name": "ALPHABET INC",
+            "scannable": True,
+            "universe_build_id": "UB-TEST",
+            "manifest_hash": "a" * 64,
+        },
+        {
+            "cik": "0001652044",
+            "ticker": "GOOGL",
+            "company_name": "ALPHABET INC",
+            "scannable": True,
+            "universe_build_id": "UB-TEST",
+            "manifest_hash": "a" * 64,
+        },
+        {
+            "cik": "0001113232",
+            "ticker": "ACLS",
+            "ticker_aliases": ["AMBIG"],
+            "company_name": "AXCELIS TECHNOLOGIES",
+            "scannable": True,
+            "universe_build_id": "UB-TEST",
+            "manifest_hash": "b" * 64,
+        },
+        {
+            "cik": "0001999999",
+            "ticker": "NOPROOF",
+            "company_name": "NO PROOF CORP",
+            "scannable": True,
+            "universe_build_id": "UB-TEST",
+            "manifest_hash": "d" * 64,
+        },
+    ])
+
+    goog = repo.get_governed_issuer("GOOG")
+    googl = repo.get_governed_issuer("GOOGL")
+    assert goog["cik"] == "0001652044" and googl["cik"] == "0001652044"
+    assert "AMBIG" not in goog["ticker_aliases"]
+    assert repo.get_governed_issuer("AMBIG") is None
+
+    # Even if two DB rows somehow both hold the same alias, get_governed_issuer & bulk fail closed
+    with psycopg2.connect(dsn) as conn, conn.cursor() as cur:
+        cur.execute("UPDATE governed_issuers SET ticker_aliases = '[\"GOOGL\", \"COLLIDE\"]'::jsonb WHERE cik = '0001652044';")
+        cur.execute("UPDATE governed_issuers SET ticker_aliases = '[\"COLLIDE\"]'::jsonb WHERE cik = '0001113232';")
+        conn.commit()
+    assert repo.get_governed_issuer("COLLIDE") is None
+    bulk = repo.get_bulk_transactions_as_of(END, ["COLLIDE"], "2026-09-05")
+    assert bulk["COLLIDE"] == []
+
+    # Missing or invalid zero-activity evidence leaves NOPROOF pending
+    env = {
+        "ARX_STORAGE_BACKEND": "postgres",
+        "SMART_MONEY_DATABASE_URL": dsn,
+        "DATABASE_URL": dsn,
+        "ARX_CONTINUOUS_INGESTION_AUTHORIZED": "true",
+        "ARX_ALLOW_READ_ONLY_SM": "1",
+        "ARX_SEC_EGRESS_ROLE": "DISABLED",
+    }
+    with patch.dict(os.environ, env):
+        r_np = RadarSmartMoneyAdapter.get_radar_insider_trades("NOPROOF", as_of=END, postgres_repo=repo)
+        assert r_np["status"] == "UNVERIFIED"
+        ev_np = SmartMoneyEngine.evaluate_smart_money_feeds("NOPROOF", window_days=90, as_of=END)
+        assert ev_np["overall_status"] == "PIPELINE_PENDING"
+        ev_col = SmartMoneyEngine.evaluate_smart_money_feeds("COLLIDE", window_days=90, as_of=END)
+        assert ev_col["overall_status"] == "PIPELINE_PENDING"

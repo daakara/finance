@@ -2412,7 +2412,7 @@ class PostgresSmartMoneyRepository:
 
         def _exec(cur):
             clean_symbols = [str(s).upper().strip() for s in symbols if str(s).strip()]
-            sym_to_cik: Dict[str, str] = {}
+            sym_to_ciks: Dict[str, Set[str]] = {}
             if clean_symbols:
                 cur.execute(
                     """
@@ -2427,11 +2427,17 @@ class PostgresSmartMoneyRepository:
                     g_cik = str(g_row["cik"]).zfill(10)
                     p_tick = str(g_row["ticker"]).upper().strip()
                     if p_tick in clean_symbols:
-                        sym_to_cik[p_tick] = g_cik
+                        sym_to_ciks.setdefault(p_tick, set()).add(g_cik)
                     for al in (g_row.get("ticker_aliases") or []):
                         al_u = str(al).upper().strip()
                         if al_u in clean_symbols:
-                            sym_to_cik[al_u] = g_cik
+                            sym_to_ciks.setdefault(al_u, set()).add(g_cik)
+
+            sym_to_cik: Dict[str, str] = {
+                s: next(iter(ciks))
+                for s, ciks in sym_to_ciks.items()
+                if len(ciks) == 1
+            }
 
             resolved_ciks = sorted(set(sym_to_cik.values()))
             effective_query = query.replace(
@@ -2978,26 +2984,68 @@ class PostgresSmartMoneyRepository:
         """
 
         def _exec(cur):
+            grouped: Dict[str, Dict[str, Any]] = {}
+            sym_to_ciks: Dict[str, Set[str]] = {}
             for iss in issuers:
-                raw_aliases = iss.get("ticker_aliases") or iss.get("covered_tickers") or []
+                norm_cik = str(iss["cik"]).strip().zfill(10)
                 clean_primary = str(iss["ticker"]).upper().strip()
-                clean_aliases = sorted({
-                    str(a).upper().strip()
-                    for a in raw_aliases
-                    if str(a).strip() and str(a).upper().strip() != clean_primary
-                })
+                raw_aliases = iss.get("ticker_aliases") or iss.get("covered_tickers") or []
+                all_syms = {clean_primary} | {
+                    str(a).upper().strip() for a in raw_aliases if str(a).strip()
+                }
+                for sym in all_syms:
+                    sym_to_ciks.setdefault(sym, set()).add(norm_cik)
+                if norm_cik not in grouped:
+                    grouped[norm_cik] = {
+                        "cik": norm_cik,
+                        "ticker": clean_primary,
+                        "aliases": set(all_syms) - {clean_primary},
+                        "company_name": iss["company_name"],
+                        "sic": iss.get("sic"),
+                        "fiscal_year_end": iss.get("fiscal_year_end"),
+                        "scannable": iss.get("scannable", True),
+                        "universe_build_id": iss["universe_build_id"],
+                        "manifest_hash": iss["manifest_hash"],
+                    }
+                else:
+                    grouped[norm_cik]["aliases"].update(all_syms - {grouped[norm_cik]["ticker"]})
+
+            # Also check existing governed_issuers so an alias cannot collide with another CIK already stored
+            all_candidate_aliases = sorted({a for g in grouped.values() for a in g["aliases"]})
+            if all_candidate_aliases:
+                cur.execute(
+                    """
+                    SELECT cik, UPPER(ticker) AS ticker, COALESCE(ticker_aliases, '[]'::jsonb) AS ticker_aliases
+                    FROM governed_issuers
+                    WHERE UPPER(ticker) = ANY(%s)
+                       OR COALESCE(ticker_aliases, '[]'::jsonb) ?| %s;
+                    """,
+                    (all_candidate_aliases, all_candidate_aliases),
+                )
+                for ex in cur.fetchall():
+                    ex_cik = str(ex[0]).strip().zfill(10)
+                    ex_tick = str(ex[1]).upper().strip()
+                    sym_to_ciks.setdefault(ex_tick, set()).add(ex_cik)
+                    for ex_al in (ex[2] or []):
+                        sym_to_ciks.setdefault(str(ex_al).upper().strip(), set()).add(ex_cik)
+
+            for norm_cik, g in grouped.items():
+                trusted_aliases = sorted(
+                    a for a in g["aliases"]
+                    if a != g["ticker"] and len(sym_to_ciks.get(a, set())) <= 1
+                )
                 cur.execute(query, (
-                    iss["cik"],
-                    clean_primary,
-                    Json(clean_aliases),
-                    iss["company_name"],
-                    iss.get("sic"),
-                    iss.get("fiscal_year_end"),
-                    iss.get("scannable", True),
-                    iss["universe_build_id"],
-                    iss["manifest_hash"],
+                    g["cik"],
+                    g["ticker"],
+                    Json(trusted_aliases),
+                    g["company_name"],
+                    g["sic"],
+                    g["fiscal_year_end"],
+                    g["scannable"],
+                    g["universe_build_id"],
+                    g["manifest_hash"],
                 ))
-            return len(issuers)
+            return len(grouped)
 
         if conn is not None:
             with conn.cursor() as cur:
@@ -3017,12 +3065,14 @@ class PostgresSmartMoneyRepository:
             WHERE UPPER(ticker) = %s
                OR COALESCE(ticker_aliases, '[]'::jsonb) ? %s
             ORDER BY CASE WHEN UPPER(ticker) = %s THEN 0 ELSE 1 END
-            LIMIT 1;
+            LIMIT 2;
         """
         def _exec(cur):
             cur.execute(query, (clean_ticker, clean_ticker, clean_ticker))
-            row = cur.fetchone()
-            return dict(row) if row else None
+            rows = cur.fetchall()
+            if len(rows) != 1:
+                return None
+            return dict(rows[0])
 
         if conn is not None:
             with conn.cursor(cursor_factory=RealDictCursor) as cur:
