@@ -1,7 +1,7 @@
 {
   "release_candidate_commit": "693ea46d53c151cda20fd526253ef64d5fcee09b",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 142,
+  "total_files": 148,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -879,19 +879,19 @@
     },
     "requirements.txt": {
       "operation": "M",
-      "originating_pr_number": 319,
-      "originating_commit": "ac2d3c8f46a6e69ca55a5f367f7e3bbfd08a9ff6",
-      "governing_requirement": "Issue #165 / Sprint P3 #231: Cap sentry-sdk below 3.0.0 to prevent breaking change in worker exception capture",
-      "sha256": "514e6161fb66b25a3b6d2c29cb973c30a3171634fc0da27b31b7b8b3cbb28d28",
-      "size_bytes": 472
+      "originating_pr_number": 368,
+      "originating_commit": "bd6ec4b9",
+      "governing_requirement": "PR #368: Constrain opentelemetry-api<1.46.0 for FastAPI telemetry compatibility",
+      "sha256": "7cd51b6c4301a78ae353e67692736b6da46c13b6ee54725c47a89d114e4d8b8f",
+      "size_bytes": 497
     },
     "scripts/release/rq02_diff_integrity.py": {
       "operation": "M",
-      "originating_pr_number": 366,
-      "originating_commit": "32520319",
-      "governing_requirement": "PR #366: Link stock detail pages to published /compare/[pair]/ pages",
-      "sha256": "7d1c60ea602494ea89abfdd7418eed3ed5fc269d051361f232ed9754532861ca",
-      "size_bytes": 58366
+      "originating_pr_number": 368,
+      "originating_commit": "bd6ec4b9",
+      "governing_requirement": "PR #368: Constrain opentelemetry-api<1.46.0 for FastAPI telemetry compatibility",
+      "sha256": "3fb12411c07a7b8ba0ca2588ce206b165c01373e58208ab54eb4ba421fba22d8",
+      "size_bytes": 58371
     },
     "scripts/research/acquire_nvda_fundamentals.py": {
       "operation": "A",
@@ -1197,9 +1197,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #366",
-      "sha256": "7d1c60ea602494ea89abfdd7418eed3ed5fc269d051361f232ed9754532861ca",
-      "size_bytes": 58366
+      "description": "Hardened diff integrity validation with approved PR registry through PR #368",
+      "sha256": "3fb12411c07a7b8ba0ca2588ce206b165c01373e58208ab54eb4ba421fba22d8",
+      "size_bytes": 58371
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
