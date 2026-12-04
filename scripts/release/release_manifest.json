@@ -1136,9 +1136,9 @@
     "frontend/lib/glossaryCatalog.ts": {
       "operation": "M",
       "originating_pr_number": 365,
-      "originating_commit": "2a464e6e",
+      "originating_commit": "9d182a5c5bb895bae2be03f80b7509f5e5fe7f21",
       "governing_requirement": "PR #365: Refine Cornish-Fisher VaR glossary entry (PR #338 VaR scope)",
-      "sha256": "b8a5abc22857a0153365c9a5966443071127c9c48dd3182bf0c752109cc2c8f0",
+      "sha256": "96105e2d6a06da3355e72212dadd8e97b9f00f4cb0998a54b7c00131b2969e60",
       "size_bytes": 22036
     },
     "frontend/components/__tests__/StandardVerdictPillarStrip.test.tsx": {
