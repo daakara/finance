@@ -1,7 +1,7 @@
 {
   "release_candidate_commit": "693ea46d53c151cda20fd526253ef64d5fcee09b",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 138,
+  "total_files": 142,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -66,8 +66,8 @@
       "originating_pr_number": 355,
       "originating_commit": "2abe066405cab4b81418f7c4927d334b6d5aaff1",
       "governing_requirement": "PR #355: honor verified BRK-B issuer scope corrections (#165)",
-      "sha256": "0f5d9235bf5c320ed38b9ae61acb00ab7661b1f315e8c270dd5aabfa43491219",
-      "size_bytes": 195897
+      "sha256": "22751d172aec35b944d8645b3ae996dc1051ca9e426649070acd441e97fae28a",
+      "size_bytes": 196140
     },
     "analyst_dashboard/corporate_events.py": {
       "operation": "M",
@@ -359,11 +359,11 @@
     },
     "frontend/app/radar/page.tsx": {
       "operation": "M",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "43611c802841ebd85e3a91461b9466ab07b8efcdbfa792846d3b7326849e195b",
-      "size_bytes": 141648
+      "originating_pr_number": 356,
+      "originating_commit": "ee12afa36f0fce5e24bbc45261e7e14bf4369e48",
+      "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
+      "sha256": "1cce261e002ba4e3ee77752cedd8ee96cd575eef86a0b4df7a284571b9df3852",
+      "size_bytes": 142578
     },
     "frontend/app/screener/page.tsx": {
       "operation": "M",
@@ -375,11 +375,11 @@
     },
     "frontend/app/setups/page.tsx": {
       "operation": "M",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "e0e2cf13c4ee3aa6b246b5487fd95c9c75548f7b620644696ad163dce9e2576e",
-      "size_bytes": 61627
+      "originating_pr_number": 356,
+      "originating_commit": "ee12afa36f0fce5e24bbc45261e7e14bf4369e48",
+      "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
+      "sha256": "63f98152ee762d406901f6a63444216fe9c6bc672c4e47d9023077405dac2ad4",
+      "size_bytes": 62753
     },
     "frontend/app/smart-money/page.tsx": {
       "operation": "M",
@@ -887,11 +887,11 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "operation": "M",
-      "originating_pr_number": 355,
-      "originating_commit": "2abe066405cab4b81418f7c4927d334b6d5aaff1",
-      "governing_requirement": "PR #355: honor verified BRK-B issuer scope corrections (#165)",
-      "sha256": "7fd05e96c93d69ad6c04f3354c01caaa9973b9cfe463e83cbcf3168ddd84e225",
-      "size_bytes": 58326
+      "originating_pr_number": 358,
+      "originating_commit": "186d839f5fcd8678eda0753a530842d6ad371666",
+      "governing_requirement": "PR #358: Prod-lineage VCP definition and strategy content differentiation (PR #338 VCP scope)",
+      "sha256": "10aebbfc14cb38281abb94f5fcba7856e21940b8dfaef1641c9593415fa5305e",
+      "size_bytes": 58336
     },
     "scripts/research/acquire_nvda_fundamentals.py": {
       "operation": "A",
@@ -1106,8 +1106,40 @@
       "originating_pr_number": 355,
       "originating_commit": "2abe066405cab4b81418f7c4927d334b6d5aaff1",
       "governing_requirement": "PR #355: honor verified BRK-B issuer scope corrections (#165)",
-      "sha256": "d3d06f02aa0d7766cae73276d65f3f141616ff218c5444d177dc4cc958e4791e",
-      "size_bytes": 35210
+      "sha256": "444a05d03f7ad15ef35107a80f3114bef89f27f635e98a5798129f1d29ee5424",
+      "size_bytes": 40565
+    },
+    "frontend/app/guide/page.tsx": {
+      "operation": "M",
+      "originating_pr_number": 356,
+      "originating_commit": "ee12afa36f0fce5e24bbc45261e7e14bf4369e48",
+      "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
+      "sha256": "3fdc31ed606662acef2d0243d0c8937f0e61e1ced2b61390d0e8fceeabc8787b",
+      "size_bytes": 5588
+    },
+    "frontend/app/screener/layout.tsx": {
+      "operation": "M",
+      "originating_pr_number": 356,
+      "originating_commit": "ee12afa36f0fce5e24bbc45261e7e14bf4369e48",
+      "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
+      "sha256": "7ff4cffc685317bdaaf0dde42f4331b5604497be7d33b2db6746d31786d247fb",
+      "size_bytes": 2170
+    },
+    "frontend/app/strategy/[type]/page.tsx": {
+      "operation": "M",
+      "originating_pr_number": 358,
+      "originating_commit": "186d839f5fcd8678eda0753a530842d6ad371666",
+      "governing_requirement": "PR #358: Prod-lineage VCP definition and strategy content differentiation (PR #338 VCP scope)",
+      "sha256": "b8012efda1b7fd569cc08b72a44829470c332969d55be219f1cc01ad3c6d23de",
+      "size_bytes": 14075
+    },
+    "frontend/lib/glossaryCatalog.ts": {
+      "operation": "M",
+      "originating_pr_number": 358,
+      "originating_commit": "186d839f5fcd8678eda0753a530842d6ad371666",
+      "governing_requirement": "PR #358: Prod-lineage VCP definition and strategy content differentiation (PR #338 VCP scope)",
+      "sha256": "45c74aec50975b61eb38f7ebfb036cf987cb23c3ef8aceac4ece788dea4a59b3",
+      "size_bytes": 21362
     }
   },
   "qualification_framework_files": {
@@ -1117,9 +1149,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Diff integrity validator with approved PR registry through PR #355",
-      "sha256": "7fd05e96c93d69ad6c04f3354c01caaa9973b9cfe463e83cbcf3168ddd84e225",
-      "size_bytes": 58326
+      "description": "Hardened diff integrity validation with approved PR registry through PR #358",
+      "sha256": "10aebbfc14cb38281abb94f5fcba7856e21940b8dfaef1641c9593415fa5305e",
+      "size_bytes": 58336
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",

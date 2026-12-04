@@ -37,19 +37,19 @@ export const GLOSSARY_CATALOG: GlossaryTerm[] = [
   {
     slug: "minervini-vcp",
     name: "Mark Minervini Volatility Contraction Pattern (VCP)",
-    metaTitle: "Mark Minervini Volatility Contraction Pattern (VCP) | ARX Strategy Guide",
+    metaTitle: "Volatility Contraction Pattern (VCP) Definition & Formula",
     shortDefinition: "An institutional swing accumulation pattern where successive price pullbacks narrow within an advancing Stage 2 uptrend, signaling supply exhaustion prior to a pivot breakout.",
     category: "Algorithmic Setups & Execution",
     latexFormula: "\\Delta_k = \\frac{\\text{High}_k - \\text{Low}_k}{\\text{High}_k} \\quad \\text{where } \\Delta_1 > \\Delta_2 > \\dots > \\Delta_n \\text{ and } \\text{Vol}(\\Delta_n) < 0.50 \\times \\overline{\\text{Vol}}_{50}",
     detailedExplanation: [
       "Developed by U.S. Investing Champion Mark Minervini, the Volatility Contraction Pattern (VCP) reflects institutional supply absorption within an established Stage 2 uptrend. As a stock consolidates, motivated sellers liquidate their positions during early, wider corrections. With each subsequent wave, the magnitude of selling diminishes as shares migrate into institutional hands.",
       "A classic VCP base forms through two to four successive contraction waves. For example, an initial pullback of 18% ($T_1$) is followed by a recovery, then a shallower 9% pullback ($T_2$), and finally a tight 3.5% consolidation ($T_3$). Daily trading volume systematically dries up during the final contraction, confirming that overhead floating supply is exhausted.",
-      "The setup culminates at an actionable pivot point. Because volatility has contracted, a stop-loss order can be placed directly beneath the final pivot low (typically within 3% to 5%), providing favorable asymmetric reward-to-risk geometry."
+      "The setup culminates at an actionable pivot point. Because volatility has contracted, a stop-loss order can be placed directly beneath the final pivot low (typically within 3% to 5%), providing favorable asymmetric reward-to-risk geometry. For systematic candidate criteria, screening rules, and active universe filtering parameters, see the companion Minervini VCP Strategy Dossier."
     ],
-    arxApplication: "ARX Terminal continuously scans the equity universe for Stage 2 Trend Template alignment and identifies algorithmic VCP pivots, providing traders with calibrated Buy Zone corridors and Turtle ATR invalidation stops.",
+    arxApplication: "ARX Terminal models Stage 2 Trend Template criteria and VCP contraction geometry within its quantitative factor engine, establishing mathematical Buy Zone corridors and Turtle ATR invalidation stops. For specific screening rules, parameter thresholds, and candidate criteria, inspect the Strategy Screener Dossier.",
     keyTakeaway: "VCP setups define precise entry corridors by identifying the exact moment overhead selling dries up in an established uptrend.",
     relatedTerms: ["twenty-ema-pullback", "turtle-atr-trailing-stop", "piotroski-f-score"],
-    relatedRoute: { title: "View Active Minervini VCP Candidates", url: "/radar/" }
+    relatedRoute: { title: "Inspect Minervini VCP Strategy Screener Rules & Candidate Criteria", url: "/strategy/minervini-vcp/" }
   },
   {
     slug: "cornish-fisher-var",

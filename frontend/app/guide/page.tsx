@@ -4,9 +4,9 @@ import GuideContent from "../../components/GuideContent";
 import AuthorEeatBadge from "../../components/AuthorEeatBadge";
 
 export const metadata: Metadata = {
-  title: "Field Manual & Quantitative Methodology | ARX Terminal",
+  title: "Field Manual & Quantitative Methodology",
   description:
-    "Authoritative reference guide to ARX Terminal's execution corridors, capital allocation risk gates, Volatility Contraction Pattern (VCP) detection, Cornish-Fisher VaR tail-risk models, and statutory insider forensics.",
+    "Authoritative reference guide to ARX Terminal's execution corridors, capital allocation risk gates, Minervini VCP setups, and Cornish-Fisher VaR tail-risk models.",
   openGraph: {
     title: "ARX Terminal Field Manual & Quantitative Methodology",
     description: "Learn the quantitative models, capital preservation rules, execution corridors, and risk boundaries powering ARX Terminal.",

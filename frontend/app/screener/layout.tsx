@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Opportunity Radar & Factor Screener | ARX Terminal",
+  title: "Opportunity Radar & Factor Screener",
   description: "Screen US equities across Mark Minervini VCP setups, value/GARP factors, volume dry-up contraction, and risk-reward asymmetry.",
   robots: {
     index: false,
