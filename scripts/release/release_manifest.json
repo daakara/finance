@@ -63,11 +63,11 @@
     },
     "analyst_dashboard/analyzers/smart_money.py": {
       "operation": "M",
-      "originating_pr_number": 364,
+      "originating_pr_number": 369,
       "originating_commit": "8f20b946",
-      "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
-      "sha256": "71eccd8cd1734d9d0a9e8f970661ef8df0d45ba28d3fa25178a90f6f81eaf84c",
-      "size_bytes": 201028
+      "governing_requirement": "PR #369: flatten effective nested Form 4 transactions and fail closed on non-COMPLETE zero-result envelopes (#165)",
+      "sha256": "1290a6c14cb6f07b90adc1b538ebeb4337800e8f90273b51c90ae72cfb489c6b",
+      "size_bytes": 203315
     },
     "analyst_dashboard/corporate_events.py": {
       "operation": "M",
@@ -87,11 +87,11 @@
     },
     "analyst_dashboard/data/sec_edgar_fetcher.py": {
       "operation": "M",
-      "originating_pr_number": 339,
+      "originating_pr_number": 369,
       "originating_commit": "752cc56806c1f253ac5fbe8f7a1ed7d35ccf9a42",
-      "governing_requirement": "PR #339: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
-      "sha256": "989e75e02571ccc23259202ba6b681708844491fd997ad83d13dc13d21259ae7",
-      "size_bytes": 109942
+      "governing_requirement": "PR #369: add default-off ARX_NVDA_FORM4_SHADOW_SCORING flag, receipt inventory count, and strict ledger availability check (#165)",
+      "sha256": "24c77f2c9ffccdaef74557040b1c337db5673c4009a433ec2d7412c0996c0b86",
+      "size_bytes": 113282
     },
     "analyst_dashboard/provenance/evidence_contract.py": {
       "operation": "M",
@@ -239,11 +239,11 @@
     },
     "api/routes/analytics.py": {
       "operation": "M",
-      "originating_pr_number": 347,
+      "originating_pr_number": 369,
       "originating_commit": "66940fd315fd4be8b0d2c29cd4aa56a6c9854cf8",
-      "governing_requirement": "PR #347: Enforce as_of availability cutoff on dated Smart Money reads (Issue #165)",
-      "sha256": "db606bf930c74209ba75f40691b8ac18b00c34746c0536ea46f0b9ddd02d0cf4",
-      "size_bytes": 97805
+      "governing_requirement": "PR #369: add isolated evaluate_nvda_form4_shadow_score observer without mutating public analytics response (#165)",
+      "sha256": "a5cc120bf8c2b27e83a22eafc5b8d3c6d3d8515018fa74c5a654421816912d53",
+      "size_bytes": 106536
     },
     "api/routes/market.py": {
       "operation": "M",
@@ -885,14 +885,6 @@
       "sha256": "6d61077b22293fbb95e0e9dc6c76a1c067461eed0c7f1e9eb1f5722a7975175b",
       "size_bytes": 725
     },
-    "scripts/release/rq02_diff_integrity.py": {
-      "operation": "M",
-      "originating_pr_number": 364,
-      "originating_commit": "65461cf3",
-      "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
-      "sha256": "f2dcb640f766fc03ed230d5d3f79dda275f9449fa762a2b7d5f1e640fdeb74c6",
-      "size_bytes": 58376
-    },
     "scripts/research/acquire_nvda_fundamentals.py": {
       "operation": "A",
       "originating_pr_number": 318,
@@ -1204,6 +1196,27 @@
       "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
       "sha256": "a9599acfd75de532474bea0ccb73debbc23e2c949e254b73bd2a252ee3bc385a",
       "size_bytes": 14237
+    },
+    "tests/test_nvda_form4_shadow_scoring.py": {
+      "operation": "A",
+      "sha256": "0e4b676e0d44f745a8942e2438dbc15bd826e817cb27aa7ed08842d2ea9e748d",
+      "size_bytes": 6259,
+      "originating_pr_number": 369,
+      "governing_requirement": "PR #369: unit tests for default-off NVDA-only Form 4 shadow scoring and fail-closed guards (#165)"
+    },
+    ".github/workflows/sm-backup-pg16-compat.yml": {
+      "operation": "M",
+      "sha256": "c70afada036d1662cc90a71eade99288a4aac7d9a45283f420ef629dac042e10",
+      "size_bytes": 2847,
+      "originating_pr_number": 369,
+      "governing_requirement": "PR #369: run PG16 real-route parity and zero-row certified-zero tests in CI (#165)"
+    },
+    "tests/test_nvda_form4_shadow_pg16_route.py": {
+      "operation": "A",
+      "sha256": "d41065b075b69a0878b719c7e3341c92581dacb6bb78bf01688f437bf9bfbc9b",
+      "size_bytes": 15582,
+      "originating_pr_number": 369,
+      "governing_requirement": "PR #369: PG16 real-route parity and zero-row certified-zero integration tests (#165)"
     }
   },
   "qualification_framework_files": {
@@ -1213,9 +1226,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #367 (incl. #364)",
-      "sha256": "f2dcb640f766fc03ed230d5d3f79dda275f9449fa762a2b7d5f1e640fdeb74c6",
-      "size_bytes": 58376
+      "description": "Hardened diff integrity validation with approved PR registry through PR #369 (incl. #364)",
+      "sha256": "590fca6ebb02ba966eff783ecd71f0984e975e994bbf366c484faf81c036072b",
+      "size_bytes": 58381
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",

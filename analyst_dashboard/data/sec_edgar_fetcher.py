@@ -728,6 +728,13 @@ def is_sec_egress_authorized() -> bool:
     return get_sec_egress_role() == "OWNER"
 
 
+def is_nvda_form4_shadow_scoring_enabled(symbol: str) -> bool:
+    """Default-off feature flag enabling offline/shadow Form 4 scoring strictly for NVDA."""
+    if not symbol or symbol.upper().strip() != "NVDA":
+        return False
+    return os.environ.get("ARX_NVDA_FORM4_SHADOW_SCORING", "false").strip().lower() == "true"
+
+
 class SecRateLimiter:
     """
     Thread-safe rate limiter enforcing max SEC requests per second process-globally.
@@ -1248,9 +1255,9 @@ class SecEdgarFetcher:
                             "r.source_url",
                         ]
                         if has_ledger:
-                            select_parts.append("l.public_availability_at")
+                            select_parts.extend(["l.public_availability_at", "l.source AS ledger_source", "l.source_reference AS ledger_source_reference"])
                         else:
-                            select_parts.append("NULL AS public_availability_at")
+                            select_parts.extend(["NULL AS public_availability_at", "NULL AS ledger_source", "NULL AS ledger_source_reference"])
 
                         if has_amendments:
                             select_parts.extend(["am.base_accession", "am.amendment_number"])
@@ -1310,6 +1317,9 @@ class SecEdgarFetcher:
 
                             acc_dt = _format_canonical_sec_timestamp(r.get("accepted_datetime"))
                             pub_dt = _format_canonical_sec_timestamp(r.get("public_availability_at"))
+                            l_src = str(r.get("ledger_source") or "").upper()
+                            l_ref = str(r.get("ledger_source_reference") or "").upper()
+                            is_proxy_ledger = any(tok in l_src or tok in l_ref for tok in ("PROXY", "FALLBACK", "ESTIMATED", "DERIVED"))
                             avail_from = pub_dt or acc_dt
 
                             if is_amend:
@@ -1327,6 +1337,7 @@ class SecEdgarFetcher:
                                 "accession_number": acc_num,
                                 "sec_url": r.get("source_url") or f"https://www.sec.gov/Archives/edgar/data/{cik_int}/{clean_acc}/{acc_num}.txt",
                                 "is_amendment": is_amend,
+                                "has_ledger_public_availability": bool(pub_dt) and (not is_proxy_ledger),
                             }
                             if r.get("content_hash"):
                                 item["xml_hash"] = str(r["content_hash"])
@@ -1340,6 +1351,7 @@ class SecEdgarFetcher:
 
                         cov_status = "SUPPORTED_SEC_ISSUER" if cik else "UNSUPPORTED_ISSUER"
                         cert_watermark = None
+                        receipt_inv_count = None
                         try:
                             cur.execute(
                                 "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'sm_reconciliation_receipts'"
@@ -1360,6 +1372,9 @@ class SecEdgarFetcher:
                                     if is_valid and valid_rc:
                                         cov_status = valid_rc.get("coverage_status") or cov_status
                                         cert_watermark = _format_canonical_sec_timestamp(valid_rc.get("certified_watermark"))
+                                        fr_dict = valid_rc.get("failure_reasons") if isinstance(valid_rc.get("failure_reasons"), dict) else {}
+                                        inv_list = fr_dict.get("accession_inventory")
+                                        receipt_inv_count = len(inv_list) if isinstance(inv_list, list) else valid_rc.get("accounted_count")
                                         break
                         except Exception as rc_err:
                             logger.debug(f"Coverage receipt check skipped: {rc_err}")
@@ -1513,6 +1528,7 @@ class SecEdgarFetcher:
                                 "cached": True,
                                 "coverage_status": cov_status,
                                 "certified_watermark": cert_watermark,
+                                "receipt_inventory_count": receipt_inv_count,
                                 "as_of": evidence_as_of,
                                 "served_at": served_at,
                                 "is_pipeline_held": True,
@@ -1528,6 +1544,7 @@ class SecEdgarFetcher:
                                 "cached": True,
                                 "coverage_status": cov_status,
                                 "certified_watermark": cert_watermark,
+                                "receipt_inventory_count": receipt_inv_count,
                                 "as_of": evidence_as_of,
                                 "served_at": served_at,
                                 "is_pipeline_held": True,
@@ -1888,6 +1905,83 @@ class SecEdgarFetcher:
                 "items": None,
                 "cached": True,
             }
+
+    def get_shadow_zero_activity_envelope(self, symbol: str) -> Optional[Dict[str, Any]]:
+        """
+        Shadow-only read helper for a governed issuer with zero form4_raw_filings rows
+        and a valid COMPLETE reconciliation receipt with catalog zero_activity_proof.
+        Never alters public _get_cached_recent_filings_envelope behavior.
+        """
+        if not is_nvda_form4_shadow_scoring_enabled(symbol):
+            return None
+        clean_sym = symbol.upper().strip()
+        cik = self.resolve_cik(clean_sym)
+        clean_cik = str(cik).strip().zfill(10) if cik else None
+
+        try:
+            from analyst_dashboard.smart_money.storage.config import get_storage_backend
+            if get_storage_backend() != "postgres":
+                return None
+            from analyst_dashboard.smart_money.storage.postgres_connection import get_connection
+            from psycopg2.extras import RealDictCursor
+
+            with get_connection() as conn:
+                with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                    # Query governed_issuers directly (works across both public and pg_temp)
+                    try:
+                        if clean_cik:
+                            cur.execute(
+                                "SELECT cik, ticker FROM governed_issuers WHERE cik = %s OR ticker = %s LIMIT 1",
+                                (clean_cik, clean_sym),
+                            )
+                        else:
+                            cur.execute(
+                                "SELECT cik, ticker FROM governed_issuers WHERE ticker = %s LIMIT 1",
+                                (clean_sym,),
+                            )
+                        gov_row = cur.fetchone()
+                    except Exception:
+                        gov_row = None
+                    if not gov_row:
+                        return None
+                    gov_cik = str(gov_row.get("cik") or clean_cik or "").strip().zfill(10)
+
+                    cur.execute(
+                        "SELECT 1 FROM form4_raw_filings WHERE (cik = %s OR ticker = %s) LIMIT 1",
+                        (gov_cik, clean_sym),
+                    )
+                    if cur.fetchone() is not None:
+                        return None
+
+                    cur.execute(
+                        "SELECT * FROM sm_reconciliation_receipts ORDER BY receipt_version DESC, created_at DESC"
+                    )
+                    for r_row in cur.fetchall():
+                        is_valid, valid_rc, _ = _validate_issuer_reconciliation_receipt(
+                            dict(r_row), clean_ticker=clean_sym, clean_cik=gov_cik, cur=cur
+                        )
+                        if not is_valid or not valid_rc:
+                            continue
+                        cov = valid_rc.get("coverage_status")
+                        wm = _format_canonical_sec_timestamp(valid_rc.get("certified_watermark"))
+                        fr = valid_rc.get("failure_reasons") if isinstance(valid_rc.get("failure_reasons"), dict) else {}
+                        if cov == "COMPLETE" and wm and fr.get("zero_activity_proof"):
+                            return {
+                                "status": "AVAILABLE_NO_RESULTS",
+                                "status_code": 200,
+                                "cik": gov_cik,
+                                "reason": None,
+                                "error_detail": None,
+                                "items": [],
+                                "cached": True,
+                                "coverage_status": "COMPLETE",
+                                "certified_watermark": wm,
+                                "receipt_inventory_count": 0,
+                                "is_pipeline_held": True,
+                            }
+        except Exception as exc:
+            logger.debug(f"Shadow zero-activity lookup skipped for {clean_sym}: {exc}")
+        return None
 
     def get_recent_filings_envelope(
         self, symbol: str, form_types: Optional[List[str]] = None
