@@ -887,11 +887,11 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "operation": "M",
-      "originating_pr_number": 365,
-      "originating_commit": "2a464e6e",
-      "governing_requirement": "PR #365: Refine Cornish-Fisher VaR glossary entry (PR #338 VaR scope)",
-      "sha256": "c7f488da9895d01688ba1e8a5351a6c6fbab6bdafac5dacff7890dc3f8653d89",
-      "size_bytes": 58361
+      "originating_pr_number": 366,
+      "originating_commit": "32520319",
+      "governing_requirement": "PR #366: Link stock detail pages to published /compare/[pair]/ pages",
+      "sha256": "7d1c60ea602494ea89abfdd7418eed3ed5fc269d051361f232ed9754532861ca",
+      "size_bytes": 58366
     },
     "scripts/research/acquire_nvda_fundamentals.py": {
       "operation": "A",
@@ -1151,19 +1151,19 @@
     },
     "frontend/lib/seoCatalogs.ts": {
       "operation": "M",
-      "originating_pr_number": 362,
-      "originating_commit": "cfe1cdd2",
-      "governing_requirement": "PR #362: Phase 2 bidirectional stock->strategy and politician->committee topic linking",
-      "sha256": "174dfd4b1528e4625ef7a242506bb80d9759215e7c298444a605692e8eda71b1",
-      "size_bytes": 27039
+      "originating_pr_number": 366,
+      "originating_commit": "32520319",
+      "governing_requirement": "PR #366: Link stock detail pages to published /compare/[pair]/ pages",
+      "sha256": "576bb4c48463079aec94a9070806ea5650d4d0c4523ea3345fe5cfc75f40fa6b",
+      "size_bytes": 27336
     },
     "frontend/app/stock/[ticker]/page.tsx": {
       "operation": "M",
-      "originating_pr_number": 362,
-      "originating_commit": "cfe1cdd2",
-      "governing_requirement": "PR #362: Phase 2 bidirectional stock->strategy and politician->committee topic linking",
-      "sha256": "9185ab5b5e3fac6d85acce4c22979b4f0c31ab00833c9d23a4f72d26e22be04e",
-      "size_bytes": 28169
+      "originating_pr_number": 366,
+      "originating_commit": "32520319",
+      "governing_requirement": "PR #366: Link stock detail pages to published /compare/[pair]/ pages",
+      "sha256": "5b499e8743a8c48e62fe6d20a97882e0ee0adb1c6645725247540f04bd07a6ce",
+      "size_bytes": 28595
     },
     "frontend/app/politician/[slug]/page.tsx": {
       "operation": "M",
@@ -1175,11 +1175,11 @@
     },
     "frontend/lib/__tests__/bidirectionalTopicLinking.test.ts": {
       "operation": "A",
-      "originating_pr_number": 362,
-      "originating_commit": "cfe1cdd2",
-      "governing_requirement": "PR #362: Phase 2 bidirectional stock->strategy and politician->committee topic linking",
-      "sha256": "2f4f70e8b289c4b6376d33bba3fe5c2d0fb5a4c15b2bb52d180570633dc22df8",
-      "size_bytes": 1571
+      "originating_pr_number": 366,
+      "originating_commit": "32520319",
+      "governing_requirement": "PR #366: Link stock detail pages to published /compare/[pair]/ pages",
+      "sha256": "7d232d166a88ea0f7784a7f216297c24e6ff3cf50c99259c36aa760d2d71f393",
+      "size_bytes": 2195
     },
     "frontend/scripts/verify-seo-phase1.mjs": {
       "operation": "M",
@@ -1197,9 +1197,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #365",
-      "sha256": "c7f488da9895d01688ba1e8a5351a6c6fbab6bdafac5dacff7890dc3f8653d89",
-      "size_bytes": 58361
+      "description": "Hardened diff integrity validation with approved PR registry through PR #366",
+      "sha256": "7d1c60ea602494ea89abfdd7418eed3ed5fc269d051361f232ed9754532861ca",
+      "size_bytes": 58366
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
