@@ -31,6 +31,41 @@ jobs:
       - name: Run targeted synthetic tests
         run: python -m pytest tests/test_sm_act_020_pg_client_compat.py -q
 
+  nvda-shadow-pg16-route:
+    name: NVDA Form 4 shadow PG16 route verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: nvda_shadow
+          POSTGRES_PASSWORD: isolated_ci_only
+          POSTGRES_DB: nvda_shadow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nvda_shadow -d nvda_shadow"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NVDA_SHADOW_PG16_TEST_DSN: "postgresql://nvda_shadow:isolated_ci_only@localhost:5432/nvda_shadow"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install requirements and pytest
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pytest httpx freezegun
+      - name: Run NVDA Form 4 shadow unit tests
+        run: python -m pytest tests/test_nvda_form4_shadow_scoring.py -v
+      - name: Run NVDA Form 4 shadow PG16 real-route verification
+        run: python -m pytest tests/test_nvda_form4_shadow_pg16_route.py -v -s
+
   backup-image:
     name: Official PG16 backup image build
     runs-on: ubuntu-latest
