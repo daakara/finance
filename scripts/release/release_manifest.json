@@ -1,7 +1,7 @@
 {
   "release_candidate_commit": "693ea46d53c151cda20fd526253ef64d5fcee09b",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 136,
+  "total_files": 135,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -884,14 +884,6 @@
       "governing_requirement": "Issue #165 / Sprint P3 #231: Cap sentry-sdk below 3.0.0 to prevent breaking change in worker exception capture",
       "sha256": "514e6161fb66b25a3b6d2c29cb973c30a3171634fc0da27b31b7b8b3cbb28d28",
       "size_bytes": 472
-    },
-    "scripts/release/rq02_diff_integrity.py": {
-      "operation": "M",
-      "sha256": "c42684e56f4cb448204026855ca903dd86e591b8b2010c6b86a4a1f3dac21b54",
-      "size_bytes": 58316,
-      "originating_pr_number": 353,
-      "originating_commit": "823536ebe5e4b3e92b3382f3f3ec2d7a71e3642d",
-      "governing_requirement": "PR #353: isolated one-shot read-only BRK-B document verification path (#165)"
     },
     "scripts/research/acquire_nvda_fundamentals.py": {
       "operation": "A",
