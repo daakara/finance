@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, it, expect } from "vitest";
 import { getAssetDestinationHref, getCanonicalStockTickers } from "../canonicalRoutes";
+import { onRequest as edgeSeoMiddleware } from "../../functions/_middleware";
 
 describe("Technical SEO Redirects, Canonical Routing & Indexing Policy", () => {
   it("redirects /screener and /screener/ directly to /radar/ with 301 (no 2-hop chain)", () => {
@@ -29,5 +30,33 @@ describe("Technical SEO Redirects, Canonical Routing & Indexing Policy", () => {
     expect(content).toMatch(/^Disallow:\s*\/api\/$/m);
     expect(content).toMatch(/^Disallow:\s*\/workbench\/$/m);
     expect(content).toMatch(/^Disallow:\s*\/me$/m);
+  });
+
+  it("emits edge X-Robots-Tag: noindex, follow only on non-mode parameterized hub URLs", async () => {
+    const next = async () => new Response("ok", { status: 200 });
+
+    const cleanRes = await edgeSeoMiddleware({
+      request: new Request("https://www.arxterminal.com/radar/"),
+      next,
+    });
+    expect(cleanRes.headers.get("X-Robots-Tag")).toBeNull();
+
+    const modeOnlyRes = await edgeSeoMiddleware({
+      request: new Request("https://www.arxterminal.com/radar/?mode=standard"),
+      next,
+    });
+    expect(modeOnlyRes.headers.get("X-Robots-Tag")).toBeNull();
+
+    const paramRadarRes = await edgeSeoMiddleware({
+      request: new Request("https://www.arxterminal.com/radar/?q=ARM"),
+      next,
+    });
+    expect(paramRadarRes.headers.get("X-Robots-Tag")).toBe("noindex, follow");
+
+    const paramHomeRes = await edgeSeoMiddleware({
+      request: new Request("https://www.arxterminal.com/?symbol=AAPL&ownership=OWNED"),
+      next,
+    });
+    expect(paramHomeRes.headers.get("X-Robots-Tag")).toBe("noindex, follow");
   });
 });
