@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   getStrategiesForTicker,
   getCommitteeSlugForMembership,
+  getComparisonPairsForTicker,
 } from "../seoCatalogs";
 
 describe("Bidirectional topic linking catalog helpers", () => {
@@ -38,5 +39,22 @@ describe("Bidirectional topic linking catalog helpers", () => {
     ).toBeNull();
     expect(getCommitteeSlugForMembership("Former Speaker of the House")).toBeNull();
     expect(getCommitteeSlugForMembership("Finance")).toBeNull();
+  });
+
+  it("resolves published comparison pairs containing the given ticker", () => {
+    expect(getComparisonPairsForTicker("TSLA").map((p) => p.pair)).toEqual([
+      "tsla-vs-pltr",
+    ]);
+    expect(getComparisonPairsForTicker("pltr").map((p) => p.pair)).toEqual([
+      "tsla-vs-pltr",
+    ]);
+    expect(getComparisonPairsForTicker("NVO").map((p) => p.pair)).toEqual([
+      "nvo-vs-lly",
+    ]);
+    expect(getComparisonPairsForTicker("NVDA").map((p) => p.pair)).toEqual([
+      "nvda-vs-aapl",
+      "amd-vs-nvda",
+    ]);
+    expect(getComparisonPairsForTicker("ARM")).toEqual([]);
   });
 });

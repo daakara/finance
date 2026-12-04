@@ -7,7 +7,7 @@ import SourcedFundamentalsCard from "../../../components/SourcedFundamentalsCard
 import { SHARED_WATCHLIST_ITEMS } from "../../../lib/constants";
 import { getMasterAsset, getAllMasterTickers, getMasterBaselinePrice } from "../../../lib/masterCatalog";
 import { isCohortSymbol, ODP05_COHORT_SYMBOLS, PUBLISHED_WATCH_SYMBOLS } from "../../../lib/opportunityDossiers";
-import { getStrategiesForTicker } from "../../../lib/seoCatalogs";
+import { getStrategiesForTicker, getComparisonPairsForTicker } from "../../../lib/seoCatalogs";
 
 interface PageProps {
   params: {
@@ -491,6 +491,15 @@ export default function StockDetailPage({ params }: PageProps) {
             >
               📈 {sym} vs. Nasdaq-100 (QQQ)
             </Link>
+            {getComparisonPairsForTicker(sym).map((pair) => (
+              <Link
+                key={pair.pair}
+                href={`/compare/${pair.pair}/`}
+                className="px-3 py-1.5 rounded-lg bg-[#111722] hover:bg-[#1a2332] text-indigo-300 border border-[#243044] transition-colors"
+              >
+                ⚖️ {pair.label} →
+              </Link>
+            ))}
             <Link
               href="/politician/nancy-pelosi"
               className="px-3 py-1.5 rounded-lg bg-[#111722] hover:bg-[#1a2332] text-purple-300 border border-[#243044] transition-colors"

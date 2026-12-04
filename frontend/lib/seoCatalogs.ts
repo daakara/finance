@@ -721,6 +721,15 @@ export function getStrategiesForTicker(symbol: string): StrategyDefinition[] {
   );
 }
 
+export function getComparisonPairsForTicker(symbol: string): ComparisonPair[] {
+  const normalized = symbol.trim().toUpperCase();
+  if (!normalized) return [];
+  return COMPARISON_PAIRS.filter(
+    (pair) =>
+      pair.a.toUpperCase() === normalized || pair.b.toUpperCase() === normalized
+  );
+}
+
 const COMMITTEE_MEMBERSHIP_RULES: { slug: string; patterns: string[] }[] = [
   { slug: "armed-services", patterns: ["armed services"] },
   { slug: "energy-commerce", patterns: ["energy & commerce", "energy and commerce"] },
