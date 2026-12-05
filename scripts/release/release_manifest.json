@@ -1228,10 +1228,10 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "operation": "M",
-      "sha256": "d69f3f5c6175aafe6ca705b40fc2c20a2244eb67ada22ca6ae584137674d50e9",
-      "size_bytes": 58401,
-      "originating_pr_number": 373,
-      "governing_requirement": "PR #371 + PR #372 + PR #373 APPROVED_PRS (#165)"
+      "sha256": "b26d36be40b6e68500d707ef34bba1e53383b6497d459b442bc00e1addf98488",
+      "size_bytes": 58406,
+      "originating_pr_number": 374,
+      "governing_requirement": "PR #371 + PR #372 + PR #373 + PR #374 APPROVED_PRS (#165)"
     },
     "tests/test_nvda_retained_window_pg16.py": {
       "sha256": "9c048959636f4d37030d8169f856a471b7b8a7a939dbc8b7e480ddac430ccba3",
@@ -1252,6 +1252,27 @@
       "size_bytes": 13116,
       "originating_pr_number": 373,
       "governing_requirement": "PR #373: PG16 retrieval, resume, holding-only, and missing-tx regression tests (#165)"
+    },
+    "analyst_dashboard/data/market_db.py": {
+      "operation": "M",
+      "sha256": "92693f0ccfd17294157e995064ec334ef61d9930b613b9b2c0efff6f63361149",
+      "size_bytes": 40628,
+      "originating_pr_number": 374,
+      "governing_requirement": "PR #374: add accession_number column and anti-masking POINT_IN_TIME selector in get_factor_snapshot (#165)"
+    },
+    "analyst_dashboard/research/sourced_fundamentals/snapshot_bridge.py": {
+      "operation": "A",
+      "sha256": "03c69a53b0c49d41649cb9b34816e27363c25e106d123a1ed1ab3d8f23fe0773",
+      "size_bytes": 6904,
+      "originating_pr_number": 374,
+      "governing_requirement": "PR #374: NVDA-only offline 10-Q snapshot bridge with HOLD_SEC_001 preservation (#165)"
+    },
+    "tests/test_nvda_sec_fundamentals_snapshot_bridge.py": {
+      "operation": "A",
+      "sha256": "43e359590c7cadcb6d243454e6d757b6db883b94c108c3a5d97afed1665c7cb9",
+      "size_bytes": 12635,
+      "originating_pr_number": 374,
+      "governing_requirement": "PR #374: real-route disposable DB, selector, historical, and stale-evidence regressions (#165)"
     }
   },
   "qualification_framework_files": {
@@ -1261,9 +1282,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #373 (incl. #364, #369, #370, #371, #372)",
-      "sha256": "d69f3f5c6175aafe6ca705b40fc2c20a2244eb67ada22ca6ae584137674d50e9",
-      "size_bytes": 58401
+      "description": "Hardened diff integrity validation with approved PR registry through PR #374 (incl. #364, #369, #370, #371, #372, #373)",
+      "sha256": "b26d36be40b6e68500d707ef34bba1e53383b6497d459b442bc00e1addf98488",
+      "size_bytes": 58406
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
