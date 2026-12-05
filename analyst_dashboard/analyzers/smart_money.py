@@ -2214,6 +2214,9 @@ class SmartMoneyEngine:
             sec_rows = []
             has_older_in_db = False
             open_gap_count = 0
+            is_governed_issuer = False
+            is_scannable = True
+            verified_zero_receipt = None
             backend = "sqlite"
             try:
                 from analyst_dashboard.smart_money.storage.config import get_storage_backend
@@ -2234,7 +2237,24 @@ class SmartMoneyEngine:
                 try:
                     from analyst_dashboard.smart_money.storage.postgres_connection import get_connection
                     from psycopg2.extras import RealDictCursor
+                    pg_repo = None
                     with get_connection() as pg_conn:
+                        try:
+                            with pg_conn.cursor() as chk_cur:
+                                chk_cur.execute("SELECT to_regclass('governed_issuers');")
+                                has_gov_table = chk_cur.fetchone()[0] is not None
+                            if has_gov_table:
+                                from analyst_dashboard.smart_money.storage.postgres_repository import PostgresSmartMoneyRepository
+                                pg_repo = PostgresSmartMoneyRepository()
+                                gov_info = pg_repo.get_governed_issuer(clean_sym, conn=pg_conn)
+                            else:
+                                gov_info = None
+                        except Exception:
+                            gov_info = None
+                        if gov_info:
+                            is_governed_issuer = True
+                            is_scannable = bool(gov_info.get("scannable", True))
+                            sec_cik = str(gov_info["cik"]).zfill(10)
                         with pg_conn.cursor(cursor_factory=RealDictCursor) as pg_cur:
                             pg_cur.execute("""
                                 SELECT column_name
@@ -2306,7 +2326,12 @@ class SmartMoneyEngine:
                             am_pit_filter = ""
                             part_pit_filter = ""
                             re_pit_filter = ""
-                            pg_params = [clean_sym, cutoff_str, cutoff_str]
+                            if sec_cik:
+                                issuer_filter_sql = "(f.ticker = %s OR f.cik = %s)"
+                                pg_params = [clean_sym, sec_cik, cutoff_str, cutoff_str]
+                            else:
+                                issuer_filter_sql = "f.ticker = %s"
+                                pg_params = [clean_sym, cutoff_str, cutoff_str]
                             if as_of_watermark:
                                 if replay_mode == "ARX_OBSERVED":
                                     pit_sql = " AND COALESCE(av.recorded_at, f.created_at) <= %s AND f.filing_date <= %s"
@@ -2335,7 +2360,7 @@ class SmartMoneyEngine:
                                 FROM form4_parsed_transactions tx
                                 JOIN form4_raw_filings f ON tx.accession_number = f.accession_number
                                 JOIN sm_source_availability_ledger av ON tx.accession_number = av.accession_number
-                                WHERE f.ticker = %s AND (f.filing_date >= %s OR tx.transaction_date >= %s)
+                                WHERE {issuer_filter_sql} AND (f.filing_date >= %s OR tx.transaction_date >= %s)
                                   {pit_sql}
                                   -- 1. Exclude unresolved or ambiguous amendments
                                   AND NOT EXISTS (
@@ -2389,10 +2414,16 @@ class SmartMoneyEngine:
                             if sec_rows:
                                 sec_cik = str(sec_rows[0]["issuer_cik"]).zfill(10)
                                 has_older_in_db = True
+                            if sec_cik:
+                                gap_lookup_verified = False
+                                scope_excluded: set[str] = set()
                                 try:
+                                    from analyst_dashboard.smart_money.storage.postgres_repository import load_scope_excluded_accessions
+
+                                    scope_excluded = load_scope_excluded_accessions(pg_cur, issuer_cik=sec_cik)
                                     pg_cur.execute(
                                         """
-                                        SELECT COUNT(*) AS cnt
+                                        SELECT g.accession_number
                                         FROM sm_source_gaps g
                                         WHERE g.issuer_cik = %s
                                           AND g.status = 'OPEN'
@@ -2406,15 +2437,19 @@ class SmartMoneyEngine:
                                         """,
                                         (sec_cik,),
                                     )
-                                    gap_row = pg_cur.fetchone()
-                                    open_gap_count = int(gap_row["cnt"]) if gap_row else 0
+                                    open_gap_count = sum(
+                                        1
+                                        for r in pg_cur.fetchall()
+                                        if (r["accession_number"] if isinstance(r, dict) else r[0]) not in scope_excluded
+                                    )
+                                    gap_lookup_verified = True
                                 except Exception:
                                     try:
                                         pg_conn.rollback()
                                     except Exception:
                                         pass
                                     open_gap_count = 0
-                                if open_gap_count == 0:
+                                if sec_rows and open_gap_count == 0 and not (gap_lookup_verified and bool(scope_excluded)):
                                     try:
                                         pg_cur.execute(
                                             """
@@ -2435,6 +2470,31 @@ class SmartMoneyEngine:
                                                 break
                                     except Exception:
                                         pass
+                                if not sec_rows and is_governed_issuer and is_scannable and open_gap_count == 0:
+                                    try:
+                                        from analyst_dashboard.smart_money.radar_adapter import RadarSmartMoneyAdapter
+                                        eff_wm = as_of_watermark or f"{eval_date.isoformat()}T23:59:59Z"
+                                        candidate_receipt = pg_repo.get_authoritative_receipt_for_interval(
+                                            interval_start=cutoff_str,
+                                            interval_end=eval_date.isoformat(),
+                                            certified_watermark=eff_wm,
+                                            issuer_cik=sec_cik,
+                                            conn=pg_conn,
+                                        )
+                                        is_cov_valid, _ = RadarSmartMoneyAdapter.validate_issuer_coverage_receipt(
+                                            receipt=candidate_receipt,
+                                            clean_sym=clean_sym,
+                                            clean_cik=sec_cik,
+                                            interval_start_iso=cutoff_str,
+                                            as_of_watermark=eff_wm,
+                                            window_days=window_days,
+                                        )
+                                        if is_cov_valid and candidate_receipt:
+                                            acc_inv = candidate_receipt.get("accession_inventory") or []
+                                            if len(acc_inv) == 0 and int(candidate_receipt.get("accounted_count") or 0) == 0:
+                                                verified_zero_receipt = candidate_receipt
+                                    except Exception:
+                                        verified_zero_receipt = None
                 except Exception as pg_err:
                     logger.debug(f"Smart money PostgreSQL query for {clean_sym} Form 4 failed: {pg_err}")
                     sec_rows = []
@@ -2763,6 +2823,28 @@ class SmartMoneyEngine:
                     "replay_mode": replay_mode,
                     "as_of_watermark": as_of_watermark,
                 }
+            elif verified_zero_receipt is not None:
+                sec_feed = {
+                    "status": "VERIFIED_ZERO",
+                    "status_label": "Verified (Zero Activity)",
+                    "coverage": "SUPPORTED_SEC_ISSUER",
+                    "coverage_status": "SUPPORTED_SEC_ISSUER",
+                    "evidence_status": "VERIFIED_ZERO",
+                    "cik": sec_cik,
+                    "observations": [],
+                    "observation_count": 0,
+                    "direction": "NONE",
+                    "confidence": "NONE",
+                    "explanation": f"Active governed issuer {clean_sym} ({sec_cik}) certified with 0 Form 4 insider transactions in trailing {window_days}d.",
+                    "provenance": "SEC EDGAR Form 4 (Certified Zero-Activity Receipt)",
+                    "distinct_dates": None,
+                    "latest_filing_date": None,
+                    "latest_successful_sec_source_check": None,
+                    "latest_successful_ingestion": None,
+                    "unresolved_failures_count": 0,
+                    "replay_mode": replay_mode,
+                    "as_of_watermark": as_of_watermark,
+                }
             elif has_older_in_db:
                 sec_feed = {
                     "status": "PIPELINE_PENDING",
@@ -2944,6 +3026,10 @@ class SmartMoneyEngine:
         elif is_crypto or (is_etf and options_feed["status"] != "VERIFIED"):
             overall_status = "INAPPLICABLE"
             overall_direction = "UNVERIFIED"
+            overall_confidence = "NONE"
+        elif sec_feed["status"] == "VERIFIED_ZERO":
+            overall_status = "VERIFIED_ZERO"
+            overall_direction = "NONE"
             overall_confidence = "NONE"
         else:
             overall_status = "PIPELINE_PENDING"
@@ -3443,14 +3529,26 @@ class SmartMoneyEngine:
                 sell_val = 0.0
                 late_filers = 0
 
+                effective_txs: List[Dict[str, Any]] = []
                 for f in items:
-                    txn_type = (f.get("transaction_type") or f.get("type") or "").upper()
-                    val = _parse_money(f.get("total_value") or f.get("value") or 0.0)
-                    is_buy = "PURCHASE" in txn_type or "BUY" in txn_type or f.get("transaction_code") == "P"
-                    is_sell = "SALE" in txn_type or "SELL" in txn_type or f.get("transaction_code") == "S"
+                    nested = f.get("transactions")
+                    if isinstance(nested, list):
+                        for tx in nested:
+                            if tx.get("is_effective", True):
+                                effective_txs.append(tx)
+                    else:
+                        if f.get("is_effective", True):
+                            effective_txs.append(f)
+
+                for tx in effective_txs:
+                    txn_type = (tx.get("transaction_type") or tx.get("type") or "").upper()
+                    val = _parse_money(tx.get("total_value_usd") if tx.get("total_value_usd") is not None else (tx.get("total_value") or tx.get("value") or 0.0))
+                    code = str(tx.get("transaction_code") or "").strip().upper()
+                    is_buy = "PURCHASE" in txn_type or "BUY" in txn_type or code == "P"
+                    is_sell = "SALE" in txn_type or "SELL" in txn_type or code == "S"
 
                     # Latency check: Statutory requirement generally 2 business days
-                    days_lag = f.get("days_to_filing") or f.get("filing_lag_days")
+                    days_lag = tx.get("days_to_filing") or tx.get("filing_lag_days")
                     if days_lag is not None and days_lag > 4:  # >2 business days ~ >4 calendar days
                         late_filers += 1
 
@@ -3475,16 +3573,37 @@ class SmartMoneyEngine:
                     "status_label": "Verified Form 4 Transactions",
                     "available": True,
                     "is_live": True,
-                    "observation_count": len(items),
+                    "observation_count": len(effective_txs),
                     "lookback_days": cls.LOOKBACK_DAYS_INSIDER,
                     "directional_bias": direction,
                     "net_value_usd": net_val,
                     "provenance": "SEC EDGAR Form 4 Feed",
-                    "disclosure": f"{len(items)} Form 4 insider transactions evaluated (Buys: {buys}, Sells: {sells}).",
+                    "disclosure": f"{len(effective_txs)} Form 4 insider transactions evaluated (Buys: {buys}, Sells: {sells}).",
                     "records": items,
+                    "effective_transactions": effective_txs,
                     "late_filers_count": late_filers,
+                    "coverage_status": live_sec.get("coverage_status"),
+                    "shadow_scoring_active": bool(live_sec.get("shadow_scoring_active", False)),
                 }
             elif sec_status == "AVAILABLE_NO_RESULTS" or is_verified_empty:
+                cov_status = live_sec.get("coverage_status")
+                if not is_verified_empty and cov_status not in (None, "COMPLETE", "CERTIFIED"):
+                    return {
+                        "domain_id": "sec_form_4",
+                        "status": SmartMoneyDomainStatus.UNAVAILABLE.value,
+                        "status_label": "Coverage Incomplete",
+                        "available": False,
+                        "is_live": False,
+                        "observation_count": 0,
+                        "lookback_days": cls.LOOKBACK_DAYS_INSIDER,
+                        "directional_bias": SmartMoneyDirection.UNASSESSED.value,
+                        "net_value_usd": 0.0,
+                        "provenance": "SEC EDGAR Form 4 Feed",
+                        "disclosure": f"Form 4 coverage status '{cov_status}' is not COMPLETE.",
+                        "records": [],
+                        "coverage_status": cov_status,
+                        "is_incomplete_coverage": True,
+                    }
                 return {
                     "domain_id": "sec_form_4",
                     "status": SmartMoneyDomainStatus.VERIFIED_NO_ACTIVITY.value,
@@ -3498,6 +3617,8 @@ class SmartMoneyEngine:
                     "provenance": "SEC EDGAR Form 4 Feed",
                     "disclosure": "Verified complete search: 0 open-market Form 4 transactions filed in trailing 90 days.",
                     "records": [],
+                    "coverage_status": cov_status,
+                    "is_verified_empty": True,
                 }
             elif sec_status in ("UPSTREAM_RATE_LIMITED", "UPSTREAM_TIMEOUT", "UPSTREAM_SERVER_ERROR", "TRANSPORT_INCOMPLETE", "STRUCTURALLY_INVALID", "UNAVAILABLE"):
                 return {
@@ -3915,15 +4036,20 @@ class SmartMoneyEngine:
         # Extract backward-compatible flags and lists
         opt_records = options_sub.get("records", [])
         sec_records = sec_sub.get("records", [])
+        sec_txs = sec_sub.get("effective_transactions") if isinstance(sec_sub.get("effective_transactions"), list) else sec_records
         cong_records = cong_sub.get("records", [])
 
-        has_insider_buy = any("PURCHASE" in (r.get("transaction_type") or "").upper() or r.get("transaction_code") == "P" for r in sec_records)
-        has_insider_sell = any("SALE" in (r.get("transaction_type") or "").upper() or r.get("transaction_code") == "S" for r in sec_records)
+        has_insider_buy = any("PURCHASE" in (r.get("transaction_type") or "").upper() or str(r.get("transaction_code") or "").upper() == "P" for r in sec_txs)
+        has_insider_sell = any("SALE" in (r.get("transaction_type") or "").upper() or str(r.get("transaction_code") or "").upper() == "S" for r in sec_txs)
         has_congress_buy = any("Purchase" in r.get("transaction_type", "") for r in cong_records)
         has_congress_sell = any("Sale" in r.get("transaction_type", "") for r in cong_records)
         has_options_flow = len(opt_records) > 0
 
-        insider_val = sum(_parse_money(r.get("total_value", 0.0)) for r in sec_records if "PURCHASE" in (r.get("transaction_type") or "").upper() or r.get("transaction_code") == "P")
+        insider_val = sum(
+            _parse_money(r.get("total_value_usd") if r.get("total_value_usd") is not None else r.get("total_value", 0.0))
+            for r in sec_txs
+            if "PURCHASE" in (r.get("transaction_type") or "").upper() or str(r.get("transaction_code") or "").upper() == "P"
+        )
 
         coverage_summary = (
             f"Smart Money Overall: {overall_label}. "

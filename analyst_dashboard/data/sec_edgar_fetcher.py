@@ -728,6 +728,20 @@ def is_sec_egress_authorized() -> bool:
     return get_sec_egress_role() == "OWNER"
 
 
+def is_nvda_form4_shadow_scoring_enabled(symbol: str) -> bool:
+    """Default-off feature flag enabling offline/shadow Form 4 scoring strictly for NVDA."""
+    if not symbol or symbol.upper().strip() != "NVDA":
+        return False
+    return os.environ.get("ARX_NVDA_FORM4_SHADOW_SCORING", "false").strip().lower() == "true"
+
+
+def is_nvda_form4_public_scoring_enabled(symbol: str) -> bool:
+    """Default-off feature flag enabling receipt-gated public Form 4 scoring strictly for NVDA."""
+    if not symbol or symbol.upper().strip() != "NVDA":
+        return False
+    return os.environ.get("ARX_NVDA_FORM4_PUBLIC_SCORING", "false").strip().lower() == "true"
+
+
 class SecRateLimiter:
     """
     Thread-safe rate limiter enforcing max SEC requests per second process-globally.
@@ -1248,9 +1262,9 @@ class SecEdgarFetcher:
                             "r.source_url",
                         ]
                         if has_ledger:
-                            select_parts.append("l.public_availability_at")
+                            select_parts.extend(["l.public_availability_at", "l.source AS ledger_source", "l.source_reference AS ledger_source_reference"])
                         else:
-                            select_parts.append("NULL AS public_availability_at")
+                            select_parts.extend(["NULL AS public_availability_at", "NULL AS ledger_source", "NULL AS ledger_source_reference"])
 
                         if has_amendments:
                             select_parts.extend(["am.base_accession", "am.amendment_number"])
@@ -1310,6 +1324,9 @@ class SecEdgarFetcher:
 
                             acc_dt = _format_canonical_sec_timestamp(r.get("accepted_datetime"))
                             pub_dt = _format_canonical_sec_timestamp(r.get("public_availability_at"))
+                            l_src = str(r.get("ledger_source") or "").upper()
+                            l_ref = str(r.get("ledger_source_reference") or "").upper()
+                            is_proxy_ledger = any(tok in l_src or tok in l_ref for tok in ("PROXY", "FALLBACK", "ESTIMATED", "DERIVED"))
                             avail_from = pub_dt or acc_dt
 
                             if is_amend:
@@ -1327,6 +1344,7 @@ class SecEdgarFetcher:
                                 "accession_number": acc_num,
                                 "sec_url": r.get("source_url") or f"https://www.sec.gov/Archives/edgar/data/{cik_int}/{clean_acc}/{acc_num}.txt",
                                 "is_amendment": is_amend,
+                                "has_ledger_public_availability": bool(pub_dt) and (not is_proxy_ledger),
                             }
                             if r.get("content_hash"):
                                 item["xml_hash"] = str(r["content_hash"])
@@ -1340,6 +1358,7 @@ class SecEdgarFetcher:
 
                         cov_status = "SUPPORTED_SEC_ISSUER" if cik else "UNSUPPORTED_ISSUER"
                         cert_watermark = None
+                        receipt_inv_count = None
                         try:
                             cur.execute(
                                 "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'sm_reconciliation_receipts'"
@@ -1360,6 +1379,9 @@ class SecEdgarFetcher:
                                     if is_valid and valid_rc:
                                         cov_status = valid_rc.get("coverage_status") or cov_status
                                         cert_watermark = _format_canonical_sec_timestamp(valid_rc.get("certified_watermark"))
+                                        fr_dict = valid_rc.get("failure_reasons") if isinstance(valid_rc.get("failure_reasons"), dict) else {}
+                                        inv_list = fr_dict.get("accession_inventory")
+                                        receipt_inv_count = len(inv_list) if isinstance(inv_list, list) else valid_rc.get("accounted_count")
                                         break
                         except Exception as rc_err:
                             logger.debug(f"Coverage receipt check skipped: {rc_err}")
@@ -1513,6 +1535,7 @@ class SecEdgarFetcher:
                                 "cached": True,
                                 "coverage_status": cov_status,
                                 "certified_watermark": cert_watermark,
+                                "receipt_inventory_count": receipt_inv_count,
                                 "as_of": evidence_as_of,
                                 "served_at": served_at,
                                 "is_pipeline_held": True,
@@ -1528,6 +1551,7 @@ class SecEdgarFetcher:
                                 "cached": True,
                                 "coverage_status": cov_status,
                                 "certified_watermark": cert_watermark,
+                                "receipt_inventory_count": receipt_inv_count,
                                 "as_of": evidence_as_of,
                                 "served_at": served_at,
                                 "is_pipeline_held": True,
@@ -1888,6 +1912,225 @@ class SecEdgarFetcher:
                 "items": None,
                 "cached": True,
             }
+
+    def get_shadow_form4_envelope(self, symbol: str) -> Optional[Dict[str, Any]]:
+        """
+        Shadow-only read helper that selects filings strictly by the validated
+        COMPLETE receipt's exact accession_inventory (without public LIMIT 25 truncation),
+        and also supports governed zero-row issuers with valid catalog zero_activity_proof.
+        Never alters public _get_cached_recent_filings_envelope behavior.
+        """
+        if not is_nvda_form4_shadow_scoring_enabled(symbol):
+            return None
+        clean_sym = symbol.upper().strip()
+        cik = self.resolve_cik(clean_sym)
+        clean_cik = str(cik).strip().zfill(10) if cik else None
+
+        try:
+            from analyst_dashboard.smart_money.storage.config import get_storage_backend
+            if get_storage_backend() != "postgres":
+                return None
+            from analyst_dashboard.smart_money.storage.postgres_connection import get_connection
+            from psycopg2.extras import RealDictCursor
+
+            with get_connection() as conn:
+                with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                    try:
+                        if clean_cik:
+                            cur.execute(
+                                "SELECT cik, ticker FROM governed_issuers WHERE cik = %s OR ticker = %s LIMIT 1",
+                                (clean_cik, clean_sym),
+                            )
+                        else:
+                            cur.execute(
+                                "SELECT cik, ticker FROM governed_issuers WHERE ticker = %s LIMIT 1",
+                                (clean_sym,),
+                            )
+                        gov_row = cur.fetchone()
+                    except Exception:
+                        gov_row = None
+                    gov_cik = str((gov_row or {}).get("cik") or clean_cik or "").strip().zfill(10)
+                    if not gov_cik:
+                        return None
+
+                    cur.execute(
+                        "SELECT * FROM sm_reconciliation_receipts ORDER BY receipt_version DESC, created_at DESC"
+                    )
+                    valid_rc = None
+                    for r_row in cur.fetchall():
+                        is_valid, candidate_rc, _ = _validate_issuer_reconciliation_receipt(
+                            dict(r_row), clean_ticker=clean_sym, clean_cik=gov_cik, cur=cur
+                        )
+                        if not is_valid or not candidate_rc:
+                            continue
+                        cov = candidate_rc.get("coverage_status")
+                        wm = _format_canonical_sec_timestamp(candidate_rc.get("certified_watermark"))
+                        if cov == "COMPLETE" and wm:
+                            valid_rc = candidate_rc
+                            break
+
+                    if not valid_rc:
+                        return None
+
+                    wm = _format_canonical_sec_timestamp(valid_rc.get("certified_watermark"))
+                    fr = valid_rc.get("failure_reasons") if isinstance(valid_rc.get("failure_reasons"), dict) else {}
+                    raw_inv = fr.get("accession_inventory")
+
+                    if isinstance(raw_inv, list) and len(raw_inv) == 0 and fr.get("zero_activity_proof"):
+                        if not gov_row:
+                            return None
+                        cur.execute(
+                            "SELECT 1 FROM form4_raw_filings WHERE (cik = %s OR ticker = %s) LIMIT 1",
+                            (gov_cik, clean_sym),
+                        )
+                        if cur.fetchone() is not None:
+                            return None
+                        return {
+                            "status": "AVAILABLE_NO_RESULTS",
+                            "status_code": 200,
+                            "cik": gov_cik,
+                            "reason": None,
+                            "error_detail": None,
+                            "items": [],
+                            "cached": True,
+                            "coverage_status": "COMPLETE",
+                            "certified_watermark": wm,
+                            "receipt_inventory_count": 0,
+                            "receipt_accession_inventory": [],
+                            "is_pipeline_held": True,
+                        }
+
+                    if not isinstance(raw_inv, list) or len(raw_inv) == 0:
+                        return None
+
+                    inventory = sorted({str(a).strip() for a in raw_inv if str(a).strip()})
+                    cur.execute(
+                        "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('sm_source_availability_ledger', 'sm_amendments')"
+                    )
+                    found_tables = {r["table_name"] for r in cur.fetchall()}
+                    has_ledger = "sm_source_availability_ledger" in found_tables
+                    has_amendments = "sm_amendments" in found_tables
+
+                    if has_ledger:
+                        cur.execute(
+                            """
+                            SELECT r.accession_number, r.cik, r.ticker, r.company_name,
+                                   r.filing_date, r.accepted_datetime, r.source_url,
+                                   l.public_availability_at, l.source AS ledger_source,
+                                   l.source_reference AS ledger_source_reference
+                            FROM form4_raw_filings r
+                            LEFT JOIN sm_source_availability_ledger l ON r.accession_number = l.accession_number
+                            WHERE (r.cik = %s OR r.ticker = %s)
+                              AND r.accession_number = ANY(%s)
+                            ORDER BY r.filing_date DESC, r.accepted_datetime DESC NULLS LAST;
+                            """,
+                            (gov_cik, clean_sym, inventory),
+                        )
+                    else:
+                        cur.execute(
+                            """
+                            SELECT r.accession_number, r.cik, r.ticker, r.company_name,
+                                   r.filing_date, r.accepted_datetime, r.source_url,
+                                   NULL AS public_availability_at, NULL AS ledger_source,
+                                   NULL AS ledger_source_reference
+                            FROM form4_raw_filings r
+                            WHERE (r.cik = %s OR r.ticker = %s)
+                              AND r.accession_number = ANY(%s)
+                            ORDER BY r.filing_date DESC, r.accepted_datetime DESC NULLS LAST;
+                            """,
+                            (gov_cik, clean_sym, inventory),
+                        )
+
+                    results = []
+                    for row in cur.fetchall():
+                        pub_avail = row.get("public_availability_at")
+                        has_ledger_pub = pub_avail is not None
+                        acc_dt = row.get("accepted_datetime")
+                        item = {
+                            "accession_number": row.get("accession_number"),
+                            "form": "4",
+                            "filing_date": str(row.get("filing_date")) if row.get("filing_date") else None,
+                            "acceptance_datetime": _format_canonical_sec_timestamp(acc_dt) if acc_dt else None,
+                            "public_availability_at": _format_canonical_sec_timestamp(pub_avail) if has_ledger_pub else None,
+                            "has_ledger_public_availability": has_ledger_pub,
+                            "ledger_source": row.get("ledger_source"),
+                            "ledger_source_reference": row.get("ledger_source_reference"),
+                            "document_url": row.get("source_url"),
+                            "is_amendment": False,
+                            "transactions": [],
+                            "has_parsed_transaction": False,
+                        }
+                        results.append(item)
+
+                    accs = [item["accession_number"] for item in results if item.get("accession_number")]
+                    amendments_info = {}
+                    if has_amendments and accs:
+                        cur.execute(
+                            """
+                            SELECT am.amendment_accession, am.base_accession, am.amendment_number,
+                                   am.resolution_status, am.resolved_at,
+                                   l.public_availability_at AS amendment_pub_avail
+                            FROM sm_amendments am
+                            LEFT JOIN sm_source_availability_ledger l ON am.amendment_accession = l.accession_number
+                            WHERE am.amendment_accession = ANY(%s) OR am.base_accession = ANY(%s);
+                            """,
+                            (accs, accs),
+                        )
+                        for a_row in cur.fetchall():
+                            amendments_info[a_row["amendment_accession"]] = dict(a_row)
+
+                    if accs:
+                        cur.execute(
+                            "SELECT * FROM form4_parsed_transactions WHERE accession_number = ANY(%s) ORDER BY transaction_date DESC;",
+                            (accs,),
+                        )
+                        tx_rows = [dict(row_data) for row_data in cur.fetchall()]
+                        _attach_parsed_transactions_to_filings(
+                            results, tx_rows, amendments_info=amendments_info, cutoff_watermark=wm
+                        )
+
+                    missing_accs = sorted(set(inventory) - set(accs))
+                    if missing_accs:
+                        return {
+                            "status": "MISSING_REQUIRED_INVENTORY_ACCESSIONS",
+                            "status_code": 200,
+                            "cik": gov_cik,
+                            "reason": f"MISSING_REQUIRED_INVENTORY_ACCESSIONS:{','.join(missing_accs)}",
+                            "missing_accessions": missing_accs,
+                            "items": results,
+                            "cached": True,
+                            "coverage_status": "COMPLETE",
+                            "certified_watermark": wm,
+                            "receipt_inventory_count": len(inventory),
+                            "receipt_accession_inventory": inventory,
+                            "is_pipeline_held": True,
+                        }
+
+                    return {
+                        "status": "AVAILABLE_WITH_RESULTS",
+                        "status_code": 200,
+                        "cik": gov_cik,
+                        "reason": None,
+                        "error_detail": None,
+                        "items": results,
+                        "cached": True,
+                        "coverage_status": "COMPLETE",
+                        "certified_watermark": wm,
+                        "receipt_inventory_count": len(inventory),
+                        "receipt_accession_inventory": inventory,
+                        "as_of": wm,
+                        "is_pipeline_held": True,
+                    }
+        except Exception as exc:
+            logger.debug(f"Shadow Form 4 envelope lookup skipped for {clean_sym}: {exc}")
+        return None
+
+    def get_shadow_zero_activity_envelope(self, symbol: str) -> Optional[Dict[str, Any]]:
+        """Backward-compatible wrapper returning shadow zero-activity envelope when applicable."""
+        env = self.get_shadow_form4_envelope(symbol)
+        if env and env.get("status") == "AVAILABLE_NO_RESULTS":
+            return env
+        return None
 
     def get_recent_filings_envelope(
         self, symbol: str, form_types: Optional[List[str]] = None

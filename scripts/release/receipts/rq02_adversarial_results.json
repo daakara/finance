@@ -1,8 +1,8 @@
 {
   "suite": "RQ-02 Adversarial Falsification Suite (ARX-036-D12A)",
-  "candidate_sha": "2304c778ac3d493972eacc578155d3e92a79b9e3",
-  "candidate_tree": "148ad5b3194069fe6ee76e6f9dd01b0618aa3be6",
-  "timestamp": "2026-12-04T04:15:07.719393+00:00",
+  "candidate_sha": "504501971e1efe669a0ef65c38e92723171f84e5",
+  "candidate_tree": "18f179582d38187a616179537a296e5ba182b035",
+  "timestamp": "2026-11-25T10:17:19.127982+00:00",
   "execution_context": {
     "is_ci": false,
     "github_run_id": null,
@@ -37,7 +37,7 @@
       "actual_rc": 1,
       "passed": true,
       "error_snippet": [
-        "  [UNAPPROVED (M)] .github/workflows/sm-continuous-authorization.yml"
+        "  [UNAPPROVED (M)] .gitignore"
       ]
     },
     {
@@ -55,7 +55,7 @@
       "actual_rc": 1,
       "passed": true,
       "error_snippet": [
-        "  - Hash mismatch in .github/workflows/sm-continuous-authorization.yml: expected 1111111111 got 712ce6e30b"
+        "  - Hash mismatch in .gitignore: expected 1111111111 got f4c19ffc0f"
       ]
     },
     {
@@ -64,7 +64,7 @@
       "actual_rc": 1,
       "passed": true,
       "error_snippet": [
-        "  - CANDIDATE_SHA_MISMATCH: Evaluated candidate 2304c778ac3d493972eacc578155d3e92a79b9e3 does not match manifest candidate 0000000000000000000000000000000000000000"
+        "  - CANDIDATE_SHA_MISMATCH: Evaluated candidate 504501971e1efe669a0ef65c38e92723171f84e5 does not match manifest candidate 0000000000000000000000000000000000000000"
       ]
     },
     {

@@ -93,6 +93,65 @@ class DecisionTraceEngine:
             fundamental_evidence_status=fund_status,
         )
 
+        # 1b. Backward-compatible setup validity & stop-out scope classification
+        state_str = decision_state["state"]
+        clean_exec = exec_status.upper().strip() if isinstance(exec_status, str) else None
+        live_freshness = (optimal_execution.get("live_freshness") if optimal_execution else None) or ""
+        market_session = (optimal_execution.get("market_session") if optimal_execution else None) or ""
+        clean_live_freshness = str(live_freshness).upper().strip()
+        clean_market_session = str(market_session).upper().strip()
+        has_active_position = bool(optimal_execution.get("has_active_position", False)) if optimal_execution else False
+        norm_stage = DecisionHierarchyEngine.normalize_stage(stage)
+
+        if state_str == DecisionState.ACTIONABLE_SETUP.value:
+            setup_valid = True
+            setup_validity = "VALID"
+            stop_out_scope = "NONE"
+        elif state_str == DecisionState.VALID_SETUP.value:
+            is_delayed_or_closed = (
+                clean_live_freshness == "DELAYED"
+                or (clean_market_session == "CLOSED" and clean_live_freshness != "REALTIME")
+            )
+            exec_hazard_flag = (exec_hazard is True) or (isinstance(exec_hazard, str) and exec_hazard.upper() == "TRUE")
+            liq_status_val = liq_defense.get("evidence_status") if isinstance(liq_defense, dict) else None
+            is_liq_restricted = exec_hazard_flag or (exec_hazard == "UNKNOWN") or (liq_status_val in ("UNAVAILABLE", "UNKNOWN"))
+
+            if clean_exec == "STOPPED_OUT":
+                setup_valid = False
+                if is_delayed_or_closed and not has_active_position:
+                    stop_out_scope = "DELAYED_QUOTE"
+                    setup_validity = "DEFERRED_DELAYED_QUOTE"
+                    decision_state["label"] = "Below Invalidation — Delayed Quote"
+                    decision_state["disqualificationReason"] = (
+                        "Delayed or closed-session quote is below structural invalidation threshold; position stop-out not confirmed."
+                    )
+                elif has_active_position:
+                    stop_out_scope = "TRACKED_POSITION"
+                    setup_validity = "POSITION_STOPPED_OUT"
+                    decision_state["label"] = "Setup Invalidated — Stopped Out"
+                elif norm_stage == 4:
+                    stop_out_scope = "HYPOTHETICAL_SETUP"
+                    setup_validity = "HYPOTHETICAL_BELOW_INVALIDATION"
+                    decision_state["label"] = "Below Invalidation — No Position"
+                    decision_state["disqualificationReason"] = (
+                        "Hypothetical setup is below structural invalidation threshold; no tracked position stopped out."
+                    )
+                else:
+                    stop_out_scope = "CONFIRMED_SETUP_BREACH"
+                    setup_validity = "SETUP_BREACHED"
+                    decision_state["label"] = "Setup Invalidated — Below Invalidation"
+                    decision_state["disqualificationReason"] = (
+                        "Confirmed setup breach: Price breached structural invalidation threshold."
+                    )
+            else:
+                setup_valid = not is_liq_restricted
+                setup_validity = "RESTRICTED" if is_liq_restricted else "VALID"
+                stop_out_scope = "NONE"
+        else:
+            setup_valid = False
+            setup_validity = "EVIDENCE_BLOCKED"
+            stop_out_scope = "NONE"
+
         # 2. Extract Pillar Statuses
         pillars = confluence.get("pillars", []) if confluence else []
         tech_pillar = next((p for p in pillars if p.get("pillar") == "TECHNICAL_STRUCTURE"), {})
@@ -105,7 +164,6 @@ class DecisionTraceEngine:
 
         # 4. Formulate Plain English Explainability Narrative
         evidence_contract = get_required_evidence_for_instrument(security_type, asset_class)
-        state_str = decision_state["state"]
         if state_str == DecisionState.UNVERIFIED.value:
             explanation = f"Trade decision withheld: {decision_state.get('disqualificationReason') or 'No verified real-time or historical market tape on record.'}"
         elif state_str == DecisionState.INSUFFICIENT_DATA.value:
@@ -133,6 +191,9 @@ class DecisionTraceEngine:
             "decisionStateLabel": decision_state["label"],
             "isActionable": decision_state["isActionable"],
             "canSizeTrade": decision_state["canSizeTrade"],
+            "setupValid": setup_valid,
+            "setupValidity": setup_validity,
+            "stopOutScope": stop_out_scope,
             "allowedActions": decision_state["allowedActions"],
             "disqualificationReason": decision_state["disqualificationReason"],
             "confluenceScore": confluence_score,

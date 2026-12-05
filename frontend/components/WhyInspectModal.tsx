@@ -359,6 +359,11 @@ export default function WhyInspectModal({
                         {!scoringHeld && <span className={`font-mono font-black text-sm tabular-nums ${scoreColor}`}>
                           {scoreDisplay}
                         </span>}
+                        {!scoringHeld && pillar.pointContribution != null && (
+                          <span className="text-[10px] font-mono text-cyan-300 font-semibold" data-testid="smart-money-point-contribution">
+                            +{pillar.pointContribution.toFixed(2)} pts
+                          </span>
+                        )}
                         <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded font-bold ${statusBadge.className}`}>
                           {statusBadge.label}
                         </span>
@@ -369,6 +374,11 @@ export default function WhyInspectModal({
                     <div className="space-y-0.5">
                       {scoringHeld && pillar.filingsAvailable && (
                         <p className="text-xs text-cyan-400" data-testid="sec-filings-available">Filings available</p>
+                      )}
+                      {!scoringHeld && pillar.certifiedFilingsCount != null && pillar.cachedFilingsCount != null && (
+                        <p className="text-xs text-cyan-400" data-testid="sec-certified-vs-cached">
+                          {pillar.certifiedFilingsCount} certified in-window filings ({pillar.cachedFilingsCount} cached){pillar.certifiedWatermark ? ` · Cutoff: ${pillar.certifiedWatermark}` : ""}
+                        </p>
                       )}
                       <span className="text-xs text-[var(--text-2)] font-mono font-bold flex items-center gap-1">
                         <BarChart3 className="w-3.5 h-3.5 text-cyan-400 inline" aria-hidden="true" />

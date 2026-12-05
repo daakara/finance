@@ -231,6 +231,8 @@ export default function StandardTerminalView({
                         ? "Unverified"
                         : isUnavailable
                         ? "Unavailable"
+                        : isSmartMoney && bar.pointContribution != null
+                        ? `${bar.score}/100 (+${bar.pointContribution.toFixed(2)} pts)`
                         : `${bar.score}/100`;
                       const valueClass = isScorePending || isUnavailable
                         ? "text-slate-400"

@@ -847,6 +847,191 @@ class PostgresSmartMoneyRepository:
             )
         return event_id
 
+    def _count_budget_attempts(self, *, event_type: str, key_field: str, budget_key: str) -> int:
+        """Count cumulative persisted HTTP attempts for a read-only budget key."""
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute(
+                f"""SELECT COUNT(*) AS n
+                   FROM sm_audit_events
+                   WHERE event_type = %s
+                     AND payload->>'{key_field}' = %s""",
+                (event_type, str(budget_key)),
+            )
+            row = cur.fetchone()
+            return int(row["n"]) if row else 0
+
+    def _reserve_budget_attempt(
+        self,
+        *,
+        event_type: str,
+        lock_prefix: str,
+        key_field: str,
+        budget_key: str,
+        grant_id: str,
+        effective_max: int,
+        error_code: str,
+        payload: Dict[str, Any],
+    ) -> int:
+        """Atomically check remaining budget and commit a pre-send attempt reservation."""
+        from analyst_dashboard.smart_money.cohort_catalog import evidence_sha256
+        from analyst_dashboard.smart_money.continuous_pipeline import ContinuousBudgetExceededError
+
+        lock_key = f"{lock_prefix}:{budget_key}"
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (lock_key,))
+            cur.execute(
+                f"""SELECT COUNT(*) AS n
+                   FROM sm_audit_events
+                   WHERE event_type = %s
+                     AND payload->>'{key_field}' = %s""",
+                (event_type, str(budget_key)),
+            )
+            row = cur.fetchone()
+            used = int(row["n"]) if row else 0
+            if used >= effective_max:
+                raise ContinuousBudgetExceededError(
+                    f"PILOT_BUDGET_EXCEEDED: {error_code}: Cumulative HTTP attempts "
+                    f"({used}) reached ceiling ({effective_max}) for {budget_key}."
+                )
+            new_total = used + 1
+            event_id = str(uuid.uuid4())
+            enriched_payload = {
+                **payload,
+                key_field: str(budget_key),
+                "cumulative_attempt_seq": new_total,
+                "phase": "RESERVED_PRE_SEND",
+            }
+            cur.execute(
+                """INSERT INTO sm_audit_events (event_id, event_type, subject_id, payload, event_hash)
+                   VALUES (%s, %s, %s, %s, %s)""",
+                (event_id, event_type, str(grant_id), Json(enriched_payload), evidence_sha256(enriched_payload)),
+            )
+            return new_total
+
+    def count_doc_verify_attempts(self, budget_key: str) -> int:
+        """Count cumulative persisted HTTP attempts for a read-only doc verification budget key."""
+        return self._count_budget_attempts(
+            event_type="SEC_DOC_VERIFICATION_ATTEMPT",
+            key_field="doc_verify_budget_key",
+            budget_key=budget_key,
+        )
+
+    def reserve_doc_verify_attempt(
+        self,
+        *,
+        budget_key: str,
+        grant_id: str,
+        max_attempts: int,
+        payload: Dict[str, Any],
+    ) -> int:
+        """Atomically check remaining read-only verification budget and commit a pre-send charge."""
+        from analyst_dashboard.smart_money.continuous_authorization import BRKB_DOC_VERIFY_MAX_ATTEMPTS
+
+        return self._reserve_budget_attempt(
+            event_type="SEC_DOC_VERIFICATION_ATTEMPT",
+            lock_prefix="DOC_VERIFY",
+            key_field="doc_verify_budget_key",
+            budget_key=budget_key,
+            grant_id=grant_id,
+            effective_max=min(int(max_attempts), BRKB_DOC_VERIFY_MAX_ATTEMPTS),
+            error_code="DOC_VERIFY_BUDGET_EXHAUSTED",
+            payload=payload,
+        )
+
+    def count_catalog_discovery_attempts(self, budget_key: str) -> int:
+        """Count cumulative persisted HTTP attempts for a catalog discovery budget key."""
+        return self._count_budget_attempts(
+            event_type="SEC_CATALOG_DISCOVERY_ATTEMPT",
+            key_field="discovery_budget_key",
+            budget_key=budget_key,
+        )
+
+    def count_catalog_discovery_attempts_by_issuer(self, budget_key: str) -> Dict[str, int]:
+        """Count cumulative persisted catalog discovery HTTP attempts grouped by issuer ticker."""
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute(
+                """SELECT UPPER(COALESCE(payload->>'issuer', '')) AS issuer, COUNT(*) AS n
+                   FROM sm_audit_events
+                   WHERE event_type = 'SEC_CATALOG_DISCOVERY_ATTEMPT'
+                     AND payload->>'discovery_budget_key' = %s
+                   GROUP BY 1""",
+                (str(budget_key),),
+            )
+            return {
+                str(row["issuer"]): int(row["n"])
+                for row in cur.fetchall()
+                if row and str(row["issuer"]).strip()
+            }
+
+    def reserve_catalog_discovery_attempt(
+        self,
+        *,
+        budget_key: str,
+        grant_id: str,
+        max_attempts: int,
+        payload: Dict[str, Any],
+    ) -> int:
+        """Atomically check remaining catalog discovery budget and commit a pre-send charge."""
+        from analyst_dashboard.smart_money.continuous_authorization import EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS
+
+        return self._reserve_budget_attempt(
+            event_type="SEC_CATALOG_DISCOVERY_ATTEMPT",
+            lock_prefix="CATALOG_DISCOVERY",
+            key_field="discovery_budget_key",
+            budget_key=budget_key,
+            grant_id=grant_id,
+            effective_max=min(int(max_attempts), EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS),
+            error_code="CATALOG_DISCOVERY_BUDGET_EXHAUSTED",
+            payload=payload,
+        )
+
+    def count_expansion_retrieval_attempts(self, budget_key: str) -> int:
+        """Count cumulative persisted HTTP attempts for an expansion retrieval budget key."""
+        return self._count_budget_attempts(
+            event_type="SEC_EXPANSION_RETRIEVAL_ATTEMPT",
+            key_field="retrieval_budget_key",
+            budget_key=budget_key,
+        )
+
+    def count_expansion_retrieval_attempts_by_issuer(self, budget_key: str) -> Dict[str, int]:
+        """Count cumulative persisted expansion retrieval HTTP attempts grouped by issuer ticker."""
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute(
+                """SELECT UPPER(COALESCE(payload->>'issuer', '')) AS issuer, COUNT(*) AS n
+                   FROM sm_audit_events
+                   WHERE event_type = 'SEC_EXPANSION_RETRIEVAL_ATTEMPT'
+                     AND payload->>'retrieval_budget_key' = %s
+                   GROUP BY 1""",
+                (str(budget_key),),
+            )
+            return {
+                str(row["issuer"]): int(row["n"])
+                for row in cur.fetchall()
+                if row and str(row["issuer"]).strip()
+            }
+
+    def reserve_expansion_retrieval_attempt(
+        self,
+        *,
+        budget_key: str,
+        grant_id: str,
+        max_attempts: int,
+        payload: Dict[str, Any],
+    ) -> int:
+        """Atomically check remaining expansion retrieval budget and commit a pre-send charge."""
+        from analyst_dashboard.smart_money.continuous_authorization import EXPANSION_RETRIEVAL_MAX_TOTAL_ATTEMPTS
+
+        return self._reserve_budget_attempt(
+            event_type="SEC_EXPANSION_RETRIEVAL_ATTEMPT",
+            lock_prefix="EXPANSION_RETRIEVAL",
+            key_field="retrieval_budget_key",
+            budget_key=budget_key,
+            grant_id=grant_id,
+            effective_max=min(int(max_attempts), EXPANSION_RETRIEVAL_MAX_TOTAL_ATTEMPTS),
+            error_code="EXPANSION_RETRIEVAL_BUDGET_EXHAUSTED",
+            payload=payload,
+        )
+
     def get_backfill_completed_accessions(
         self,
         ticker: str,
@@ -868,12 +1053,49 @@ class PostgresSmartMoneyRepository:
             )
             return {row["accession_number"] for row in cur.fetchall()}
 
+    def get_expansion_filing_states(
+        self,
+        cik: str,
+        accessions: Sequence[str],
+    ) -> Dict[str, Dict[str, Any]]:
+        """Inspect persisted raw filing, availability ledger, and parsed transaction state per accession."""
+        if not accessions:
+            return {}
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute(
+                """SELECT f.accession_number,
+                          f.xml_content,
+                          f.content_hash,
+                          f.accepted_datetime,
+                          f.source_url,
+                          (av.accession_number IS NOT NULL) AS has_ledger,
+                          COUNT(tx.transaction_id) AS tx_count
+                   FROM form4_raw_filings f
+                   LEFT JOIN sm_source_availability_ledger av USING (accession_number)
+                   LEFT JOIN form4_parsed_transactions tx USING (accession_number)
+                   WHERE f.cik = %s
+                     AND f.accession_number = ANY(%s)
+                   GROUP BY f.accession_number, f.xml_content, f.content_hash, f.accepted_datetime, f.source_url, av.accession_number""",
+                (str(cik).zfill(10), list(accessions)),
+            )
+            return {row["accession_number"]: dict(row) for row in cur.fetchall()}
+
     def get_latest_watermark(self) -> Optional[datetime]:
         """Return the latest certified_watermark from sm_reconciliation_receipts, if any."""
         with transaction(dsn=self.dsn) as cur:
             cur.execute(
                 """SELECT certified_watermark
                    FROM sm_reconciliation_receipts
+                   WHERE COALESCE(failure_reasons ->> 'provenance', '') <> 'HISTORICAL_BACKFILL'
+                     AND COALESCE(failure_reasons ->> 'backfill_budget_key', '') NOT LIKE 'HISTORICAL_BACKFILL:%'
+                     AND NOT (
+                         jsonb_typeof(failure_reasons) = 'object'
+                         AND (
+                             failure_reasons ? 'scope_correction_id'
+                             OR failure_reasons ? 'excluded_third_party_accessions'
+                             OR failure_reasons ? 'reversed_by'
+                         )
+                     )
                    ORDER BY interval_end DESC, created_at DESC
                    LIMIT 1"""
             )
@@ -1643,6 +1865,16 @@ class PostgresSmartMoneyRepository:
         """
         query = """
             SELECT * FROM sm_reconciliation_receipts
+            WHERE COALESCE(failure_reasons ->> 'provenance', '') <> 'HISTORICAL_BACKFILL'
+              AND COALESCE(failure_reasons ->> 'backfill_budget_key', '') NOT LIKE 'HISTORICAL_BACKFILL:%'
+              AND NOT (
+                  jsonb_typeof(failure_reasons) = 'object'
+                  AND (
+                      failure_reasons ? 'scope_correction_id'
+                      OR failure_reasons ? 'excluded_third_party_accessions'
+                      OR failure_reasons ? 'reversed_by'
+                  )
+              )
             ORDER BY created_at DESC, receipt_version DESC
             LIMIT 50;
         """
@@ -1940,6 +2172,20 @@ class PostgresSmartMoneyRepository:
               AND coverage_status = 'COMPLETE'
               AND missing_count = 0
               AND material_gap_count = 0
+              AND COALESCE(failure_reasons ->> 'provenance', '') <> 'HISTORICAL_BACKFILL'
+              AND COALESCE(failure_reasons ->> 'backfill_budget_key', '') NOT LIKE 'HISTORICAL_BACKFILL:%%'
+              AND NOT (
+                  jsonb_typeof(failure_reasons) = 'object'
+                  AND (
+                      failure_reasons ? 'scope_correction_id'
+                      OR failure_reasons ? 'excluded_third_party_accessions'
+                      OR failure_reasons ? 'reversed_by'
+                  )
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM sm_reconciliation_receipts newer
+                  WHERE newer.supersedes_receipt_id = sm_reconciliation_receipts.receipt_id
+              )
             ORDER BY receipt_version DESC, created_at DESC;
         """
         eod_end = f"{interval_end[:10]}T23:59:59Z" if len(interval_end) >= 10 else interval_end
@@ -2318,24 +2564,65 @@ class PostgresSmartMoneyRepository:
         """
 
         def _exec(cur):
+            clean_symbols = [str(s).upper().strip() for s in symbols if str(s).strip()]
+            sym_to_ciks: Dict[str, Set[str]] = {}
+            if clean_symbols:
+                cur.execute(
+                    """
+                    SELECT cik, UPPER(ticker) AS ticker, COALESCE(ticker_aliases, '[]'::jsonb) AS ticker_aliases
+                    FROM governed_issuers
+                    WHERE UPPER(ticker) = ANY(%s)
+                       OR COALESCE(ticker_aliases, '[]'::jsonb) ?| %s;
+                    """,
+                    (clean_symbols, clean_symbols),
+                )
+                for g_row in cur.fetchall():
+                    g_cik = str(g_row["cik"]).zfill(10)
+                    p_tick = str(g_row["ticker"]).upper().strip()
+                    if p_tick in clean_symbols:
+                        sym_to_ciks.setdefault(p_tick, set()).add(g_cik)
+                    for al in (g_row.get("ticker_aliases") or []):
+                        al_u = str(al).upper().strip()
+                        if al_u in clean_symbols:
+                            sym_to_ciks.setdefault(al_u, set()).add(g_cik)
+
+            sym_to_cik: Dict[str, str] = {
+                s: next(iter(ciks))
+                for s, ciks in sym_to_ciks.items()
+                if len(ciks) == 1
+            }
+
+            resolved_ciks = sorted(set(sym_to_cik.values()))
+            effective_query = query.replace(
+                "AND f.ticker = ANY(%s)",
+                "AND (f.ticker = ANY(%s) OR f.cik = ANY(%s))",
+            )
             params = (
                 as_of_watermark,
                 min_date,
                 as_of_watermark,
-                [s.upper().strip() for s in symbols],
+                clean_symbols,
+                resolved_ciks,
                 as_of_watermark,
                 as_of_watermark,
                 as_of_watermark,
                 as_of_watermark,
             )
-            cur.execute(query, params)
+            cur.execute(effective_query, params)
             rows = cur.fetchall()
-            out: Dict[str, List[Dict[str, Any]]] = {s.upper().strip(): [] for s in symbols}
+            out: Dict[str, List[Dict[str, Any]]] = {s: [] for s in clean_symbols}
             for r in rows:
-                sym = r["symbol"].upper()
-                if sym not in out:
-                    out[sym] = []
-                out[sym].append(dict(r))
+                row_dict = dict(r)
+                row_sym = str(row_dict.get("symbol") or "").upper().strip()
+                row_cik = str(row_dict.get("issuer_cik") or "").strip().zfill(10) if row_dict.get("issuer_cik") else None
+                matched_syms = [
+                    s for s in clean_symbols
+                    if s == row_sym or (row_cik is not None and sym_to_cik.get(s) == row_cik)
+                ]
+                if not matched_syms and row_sym:
+                    matched_syms = [row_sym]
+                for target_sym in matched_syms:
+                    out.setdefault(target_sym, []).append(row_dict)
             return out
 
         if conn is not None:
@@ -2836,11 +3123,12 @@ class PostgresSmartMoneyRepository:
 
         query = """
             INSERT INTO governed_issuers (
-                cik, ticker, company_name, sic, fiscal_year_end,
+                cik, ticker, ticker_aliases, company_name, sic, fiscal_year_end,
                 scannable, universe_build_id, manifest_hash, updated_at
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW())
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, NOW())
             ON CONFLICT (cik) DO UPDATE SET
                 ticker = EXCLUDED.ticker,
+                ticker_aliases = EXCLUDED.ticker_aliases,
                 company_name = EXCLUDED.company_name,
                 scannable = EXCLUDED.scannable,
                 universe_build_id = EXCLUDED.universe_build_id,
@@ -2849,18 +3137,74 @@ class PostgresSmartMoneyRepository:
         """
 
         def _exec(cur):
+            grouped: Dict[str, Dict[str, Any]] = {}
+            sym_to_ciks: Dict[str, Set[str]] = {}
             for iss in issuers:
+                norm_cik = str(iss["cik"]).strip().zfill(10)
+                clean_primary = str(iss["ticker"]).upper().strip()
+                raw_aliases = iss.get("ticker_aliases") or iss.get("covered_tickers") or []
+                all_syms = {clean_primary} | {
+                    str(a).upper().strip() for a in raw_aliases if str(a).strip()
+                }
+                for sym in all_syms:
+                    sym_to_ciks.setdefault(sym, set()).add(norm_cik)
+                if norm_cik not in grouped:
+                    grouped[norm_cik] = {
+                        "cik": norm_cik,
+                        "ticker": clean_primary,
+                        "aliases": set(all_syms) - {clean_primary},
+                        "company_name": iss["company_name"],
+                        "sic": iss.get("sic"),
+                        "fiscal_year_end": iss.get("fiscal_year_end"),
+                        "scannable": iss.get("scannable", True),
+                        "universe_build_id": iss["universe_build_id"],
+                        "manifest_hash": iss["manifest_hash"],
+                    }
+                else:
+                    grouped[norm_cik]["aliases"].update(all_syms - {grouped[norm_cik]["ticker"]})
+
+            # Also check existing governed_issuers so an alias cannot collide with another CIK already stored
+            all_candidate_aliases = sorted({a for g in grouped.values() for a in g["aliases"]})
+            if all_candidate_aliases:
+                cur.execute(
+                    """
+                    SELECT cik, UPPER(ticker) AS ticker, COALESCE(ticker_aliases, '[]'::jsonb) AS ticker_aliases
+                    FROM governed_issuers
+                    WHERE UPPER(ticker) = ANY(%s)
+                       OR COALESCE(ticker_aliases, '[]'::jsonb) ?| %s;
+                    """,
+                    (all_candidate_aliases, all_candidate_aliases),
+                )
+                for ex in cur.fetchall():
+                    if isinstance(ex, dict):
+                        ex_cik = str(ex["cik"]).strip().zfill(10)
+                        ex_tick = str(ex["ticker"]).upper().strip()
+                        ex_als = ex.get("ticker_aliases") or []
+                    else:
+                        ex_cik = str(ex[0]).strip().zfill(10)
+                        ex_tick = str(ex[1]).upper().strip()
+                        ex_als = ex[2] or []
+                    sym_to_ciks.setdefault(ex_tick, set()).add(ex_cik)
+                    for ex_al in ex_als:
+                        sym_to_ciks.setdefault(str(ex_al).upper().strip(), set()).add(ex_cik)
+
+            for norm_cik, g in grouped.items():
+                trusted_aliases = sorted(
+                    a for a in g["aliases"]
+                    if a != g["ticker"] and len(sym_to_ciks.get(a, set())) <= 1
+                )
                 cur.execute(query, (
-                    iss["cik"],
-                    iss["ticker"],
-                    iss["company_name"],
-                    iss.get("sic"),
-                    iss.get("fiscal_year_end"),
-                    iss.get("scannable", True),
-                    iss["universe_build_id"],
-                    iss["manifest_hash"],
+                    g["cik"],
+                    g["ticker"],
+                    Json(trusted_aliases),
+                    g["company_name"],
+                    g["sic"],
+                    g["fiscal_year_end"],
+                    g["scannable"],
+                    g["universe_build_id"],
+                    g["manifest_hash"],
                 ))
-            return len(issuers)
+            return len(grouped)
 
         if conn is not None:
             with conn.cursor() as cur:
@@ -2870,17 +3214,24 @@ class PostgresSmartMoneyRepository:
                 return _exec(cur)
 
     def get_governed_issuer(self, ticker: str, conn: Optional[PgConnection] = None) -> Optional[Dict[str, Any]]:
-        """Retrieves authoritative governed issuer record for a ticker."""
+        """Retrieves authoritative governed issuer record for a primary ticker or verified alias."""
+        clean_ticker = ticker.upper().strip()
         query = """
-            SELECT cik, ticker, company_name, sic, fiscal_year_end,
+            SELECT cik, ticker, COALESCE(ticker_aliases, '[]'::jsonb) AS ticker_aliases,
+                   company_name, sic, fiscal_year_end,
                    scannable, universe_build_id, manifest_hash, updated_at
             FROM governed_issuers
-            WHERE ticker = %s LIMIT 1;
+            WHERE UPPER(ticker) = %s
+               OR COALESCE(ticker_aliases, '[]'::jsonb) ? %s
+            ORDER BY CASE WHEN UPPER(ticker) = %s THEN 0 ELSE 1 END
+            LIMIT 2;
         """
         def _exec(cur):
-            cur.execute(query, (ticker.upper().strip(),))
-            row = cur.fetchone()
-            return dict(row) if row else None
+            cur.execute(query, (clean_ticker, clean_ticker, clean_ticker))
+            rows = cur.fetchall()
+            if len(rows) != 1:
+                return None
+            return dict(rows[0])
 
         if conn is not None:
             with conn.cursor(cursor_factory=RealDictCursor) as cur:
@@ -3341,5 +3692,94 @@ class PostgresSmartMoneyRepository:
             "CANONICAL_DELETION_PROHIBITED: Destructive deletion of canonical Smart Money evidence is prohibited. "
             "No authorized legal retention authority is configured."
         )
+
+
+def _extract_accession_set(items: Any) -> Set[str]:
+    out: Set[str] = set()
+    if not isinstance(items, list):
+        return out
+    for item in items:
+        acc = item.get("accession_number") if isinstance(item, dict) else item
+        if isinstance(acc, str) and acc.strip():
+            out.add(acc.strip())
+    return out
+
+
+def load_scope_excluded_accessions(
+    cur: Any,
+    issuer_cik: Optional[str] = None,
+) -> Set[str]:
+    """Return accession numbers excluded from issuer scope only when audit correction,
+    prior receipt, and COMPLETE superseding receipt match on issuer, receipt ID, and accession set."""
+    norm_target = str(issuer_cik).zfill(10) if issuer_cik else None
+    cur.execute(
+        """
+        SELECT e.subject_id,
+               e.payload,
+               r.supersedes_receipt_id::text,
+               r.failure_reasons,
+               prev.failure_reasons AS prev_failure_reasons
+        FROM sm_audit_events e
+        JOIN sm_reconciliation_receipts r
+          ON r.supersedes_receipt_id::text = e.subject_id
+        LEFT JOIN sm_reconciliation_receipts prev
+          ON prev.receipt_id = r.supersedes_receipt_id
+        WHERE e.event_type = 'BRKB_ISSUER_SCOPE_CORRECTION'
+          AND r.coverage_status = 'COMPLETE'
+          AND r.missing_count = 0
+          AND r.material_gap_count = 0
+          AND NOT EXISTS (
+              SELECT 1
+              FROM sm_reconciliation_receipts newer
+              WHERE (
+                  newer.supersedes_receipt_id = r.receipt_id
+                  OR (
+                      newer.supersedes_receipt_id::text = e.subject_id
+                      AND (newer.receipt_version, newer.created_at, newer.receipt_id)
+                        > (r.receipt_version, r.created_at, r.receipt_id)
+                  )
+              )
+          )
+        """
+    )
+    excluded: Set[str] = set()
+    for row in cur.fetchall():
+        if isinstance(row, dict):
+            subj = str(row.get("subject_id") or "")
+            payload = row.get("payload")
+            sup_id = str(row.get("supersedes_receipt_id") or "")
+            rec_fr = row.get("failure_reasons")
+            prev_fr = row.get("prev_failure_reasons")
+        else:
+            subj = str(row[0] or "")
+            payload = row[1]
+            sup_id = str(row[2] or "")
+            rec_fr = row[3]
+            prev_fr = row[4]
+
+        if not isinstance(payload, dict) or not isinstance(rec_fr, dict):
+            continue
+        if str(payload.get("supersedes_receipt_id") or "") != subj or sup_id != subj:
+            continue
+
+        row_cik = str(payload.get("target_issuer_cik") or "").strip().zfill(10)
+        if not row_cik or (norm_target and row_cik != norm_target):
+            continue
+
+        budget_key = str(rec_fr.get("backfill_budget_key") or "")
+        if budget_key and budget_key.count(":") >= 2:
+            if budget_key.split(":")[1].zfill(10) != row_cik:
+                continue
+        if isinstance(prev_fr, dict):
+            prev_bk = str(prev_fr.get("backfill_budget_key") or "")
+            if prev_bk and budget_key and prev_bk != budget_key:
+                continue
+
+        ev_accs = _extract_accession_set(payload.get("excluded_accessions"))
+        rec_accs = _extract_accession_set(rec_fr.get("excluded_third_party_accessions"))
+        if not ev_accs or ev_accs != rec_accs:
+            continue
+        excluded.update(ev_accs)
+    return excluded
 
 

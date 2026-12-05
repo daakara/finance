@@ -23,8 +23,45 @@ SCOPE_DAILY_10 = "DAILY_10_ISSUER_FORM4"
 SCOPE_TRIAL_2 = "RECURRING_2_ISSUER_FORM4_TRIAL"
 SCOPE_TRIAL_10 = "RECURRING_10_ISSUER_FORM4_PILOT"
 SCOPE_HISTORICAL_BACKFILL = "HISTORICAL_BACKFILL"
+SCOPE_BRKB_DOC_VERIFY = "BRKB_DOC_VERIFICATION_READ_ONLY"
+SCOPE_EXPANSION_CATALOG_DISCOVERY = "EXPANSION_2_CIK_CATALOG_DISCOVERY"
+SCOPE_EXPANSION_FILING_RETRIEVAL = "EXPANSION_2_CIK_FILING_RETRIEVAL"
 HISTORICAL_BACKFILL_MAX_WINDOW_SECONDS = 15 * 60
 HISTORICAL_BACKFILL_MAX_ATTEMPTS = 12
+BRKB_DOC_VERIFY_MAX_WINDOW_SECONDS = 15 * 60
+BRKB_DOC_VERIFY_MAX_ATTEMPTS = 4
+EXPANSION_DISCOVERY_UNIVERSE_ID = "UB-ARX-EXPANSION-500-20261108"
+EXPANSION_DISCOVERY_MAX_WINDOW_SECONDS = 15 * 60
+EXPANSION_DISCOVERY_MAX_PER_CIK_ATTEMPTS = 4
+EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS = 8
+EXPANSION_RETRIEVAL_MAX_WINDOW_SECONDS = 15 * 60
+EXPANSION_RETRIEVAL_PER_CIK_CAPS: dict[str, int] = {"FOX": 36, "NWS": 24}
+EXPANSION_RETRIEVAL_MAX_TOTAL_ATTEMPTS = 60
+EXPANSION_RETRIEVAL_MANIFEST_SHA256 = "139a8105f0efa96bfd8ac995e90647808ce9e463c62cce436b65196b4cf3d4d8"
+EXPANSION_DISCOVERY_CIKS: dict[str, str] = {
+    "FOX": "0001754301",
+    "NWS": "0001564708",
+}
+EXPANSION_DISCOVERY_ALIAS_PAIRS: dict[str, tuple[str, ...]] = {
+    "0001754301": ("FOX", "FOXA"),
+    "0001564708": ("NWS", "NWSA"),
+}
+EXPANSION_DISCOVERY_ALLOWLIST_SHA256 = hashlib.sha256(
+    json.dumps(
+        [{"cik": "0001564708", "ticker": "NWS"}, {"cik": "0001754301", "ticker": "FOX"}],
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+).hexdigest()
+BRKB_DOC_VERIFY_TICKER = "BRK-B"
+BRKB_DOC_VERIFY_CIK = "0001067983"
+BRKB_DOC_VERIFY_TARGETS: dict[str, str] = {
+    "0001193125-26-397059": "https://www.sec.gov/Archives/edgar/data/1067983/000119312526397059/ownership.xml",
+    "0001193125-26-403089": "https://www.sec.gov/Archives/edgar/data/1067983/000119312526403089/ownership.xml",
+    "0001193125-26-409451": "https://www.sec.gov/Archives/edgar/data/1067983/000119312526409451/ownership.xml",
+    "0001193125-26-414744": "https://www.sec.gov/Archives/edgar/data/1067983/000119312526414744/ownership.xml",
+}
+BRKB_DOC_VERIFY_ALLOWLIST_SHA256 = "fe0724ae427d1bc6431bb9043bbee880531cc046103f9383162cfa3c68af8e94"
 HISTORICAL_BACKFILL_JPM_TICKER = "JPM"
 HISTORICAL_BACKFILL_JPM_CIK = "0000019617"
 HISTORICAL_BACKFILL_JPM_ACCESSIONS = (
@@ -102,6 +139,23 @@ def parse_backfill_allowlist(env: Mapping[str, str] | None = None) -> tuple[str,
     if computed_sha != expected_sha:
         raise RuntimeError("BACKFILL_ALLOWLIST_TAMPERED")
     return tuple(accessions)
+
+
+def parse_discovery_caps(env: Mapping[str, str] | None = None) -> tuple[int, int]:
+    """Validate optional per-CIK and total wire-request caps for expansion catalog discovery."""
+    values = os.environ if env is None else env
+    raw_per_cik = (values.get("ARX_DISCOVERY_MAX_PER_CIK") or str(EXPANSION_DISCOVERY_MAX_PER_CIK_ATTEMPTS)).strip()
+    raw_total = (values.get("ARX_DISCOVERY_MAX_TOTAL") or str(EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS)).strip()
+    try:
+        per_cik = int(raw_per_cik)
+        total = int(raw_total)
+    except ValueError as exc:
+        raise RuntimeError("DISCOVERY_CAP_INVALID") from exc
+    if per_cik <= 0 or per_cik > EXPANSION_DISCOVERY_MAX_PER_CIK_ATTEMPTS:
+        raise RuntimeError("DISCOVERY_PER_CIK_CAP_EXCEEDED")
+    if total <= 0 or total > EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS or per_cik > total:
+        raise RuntimeError("DISCOVERY_TOTAL_CAP_EXCEEDED")
+    return per_cik, total
 
 
 def cohort_pilot_grant_window(values: Mapping[str, str]) -> tuple[datetime, datetime]:
@@ -183,10 +237,23 @@ def require_continuous_authorization(
         raise RuntimeError("CONTINUOUS_AUTH_OWNER_REQUIRED")
 
     scope = values.get("ARX_CONTINUOUS_AUTH_SCOPE")
-    if scope not in (SCOPE_DAILY_10, SCOPE_TRIAL_2, SCOPE_TRIAL_10, SCOPE_HISTORICAL_BACKFILL):
+    if scope not in (
+        SCOPE_DAILY_10,
+        SCOPE_TRIAL_2,
+        SCOPE_TRIAL_10,
+        SCOPE_HISTORICAL_BACKFILL,
+        SCOPE_BRKB_DOC_VERIFY,
+        SCOPE_EXPANSION_CATALOG_DISCOVERY,
+        SCOPE_EXPANSION_FILING_RETRIEVAL,
+    ):
         raise RuntimeError("CONTINUOUS_AUTH_SCOPE_MISMATCH")
 
-    if values.get("ARX_CONTINUOUS_AUTH_UNIVERSE_ID") != _UNIVERSE:
+    expected_universe = (
+        EXPANSION_DISCOVERY_UNIVERSE_ID
+        if scope in (SCOPE_EXPANSION_CATALOG_DISCOVERY, SCOPE_EXPANSION_FILING_RETRIEVAL)
+        else _UNIVERSE
+    )
+    if values.get("ARX_CONTINUOUS_AUTH_UNIVERSE_ID") != expected_universe:
         raise RuntimeError("CONTINUOUS_AUTH_UNIVERSE_MISMATCH")
 
     grant_id = values.get("ARX_CONTINUOUS_AUTH_ID", "")
@@ -239,6 +306,54 @@ def require_continuous_authorization(
             raise RuntimeError("BACKFILL_ACCESSION_OUT_OF_SCOPE")
         issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
         expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
+    elif scope == SCOPE_BRKB_DOC_VERIFY:
+        if not issuers or len(issuers) != 1:
+            raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+        item = issuers[0]
+        t = (item.get("ticker") or "").strip().upper()
+        c = str(item.get("cik", "")).strip().zfill(10)
+        if t != BRKB_DOC_VERIFY_TICKER or c != BRKB_DOC_VERIFY_CIK:
+            raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+        allowlist_sha = (values.get("ARX_DOC_VERIFY_ALLOWLIST_SHA256") or "").strip().lower()
+        if allowlist_sha != BRKB_DOC_VERIFY_ALLOWLIST_SHA256:
+            raise RuntimeError("DOC_VERIFY_ALLOWLIST_MISMATCH")
+        issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
+        expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
+    elif scope == SCOPE_EXPANSION_CATALOG_DISCOVERY:
+        if not issuers or len(issuers) != len(EXPANSION_DISCOVERY_CIKS):
+            raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+        seen_ciks: dict[str, str] = {}
+        for item in issuers:
+            t = (item.get("ticker") or "").strip().upper()
+            c = str(item.get("cik", "")).strip().zfill(10)
+            if t not in EXPANSION_DISCOVERY_CIKS or EXPANSION_DISCOVERY_CIKS[t] != c:
+                raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+            seen_ciks[t] = c
+        if seen_ciks != EXPANSION_DISCOVERY_CIKS:
+            raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+        allowlist_sha = (values.get("ARX_DISCOVERY_ALLOWLIST_SHA256") or "").strip().lower()
+        if allowlist_sha != EXPANSION_DISCOVERY_ALLOWLIST_SHA256:
+            raise RuntimeError("DISCOVERY_ALLOWLIST_MISMATCH")
+        parse_discovery_caps(values)
+        issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
+        expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
+    elif scope == SCOPE_EXPANSION_FILING_RETRIEVAL:
+        if not issuers or len(issuers) != len(EXPANSION_DISCOVERY_CIKS):
+            raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+        seen_ret_ciks: dict[str, str] = {}
+        for item in issuers:
+            t = (item.get("ticker") or "").strip().upper()
+            c = str(item.get("cik", "")).strip().zfill(10)
+            if t not in EXPANSION_DISCOVERY_CIKS or EXPANSION_DISCOVERY_CIKS[t] != c:
+                raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+            seen_ret_ciks[t] = c
+        if seen_ret_ciks != EXPANSION_DISCOVERY_CIKS:
+            raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+        manifest_sha = (values.get("ARX_RETRIEVAL_MANIFEST_SHA256") or "").strip().lower()
+        if manifest_sha != EXPANSION_RETRIEVAL_MANIFEST_SHA256:
+            raise RuntimeError("RETRIEVAL_MANIFEST_MISMATCH")
+        issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
+        expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
     else:
         issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
         expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
@@ -249,13 +364,29 @@ def require_continuous_authorization(
     max_window = (
         HISTORICAL_BACKFILL_MAX_WINDOW_SECONDS
         if scope == SCOPE_HISTORICAL_BACKFILL
-        else _MAX_SECONDS
+        else (
+            BRKB_DOC_VERIFY_MAX_WINDOW_SECONDS
+            if scope == SCOPE_BRKB_DOC_VERIFY
+            else (
+                EXPANSION_DISCOVERY_MAX_WINDOW_SECONDS
+                if scope in (SCOPE_EXPANSION_CATALOG_DISCOVERY, SCOPE_EXPANSION_FILING_RETRIEVAL)
+                else _MAX_SECONDS
+            )
+        )
     )
     if window <= 0 or window > max_window:
         raise RuntimeError(
             "BACKFILL_WINDOW_EXCEEDED"
             if scope == SCOPE_HISTORICAL_BACKFILL and window > max_window
-            else "CONTINUOUS_AUTH_WINDOW_INVALID"
+            else (
+                "DOC_VERIFY_WINDOW_EXCEEDED"
+                if scope == SCOPE_BRKB_DOC_VERIFY and window > max_window
+                else (
+                    "DISCOVERY_WINDOW_EXCEEDED"
+                    if scope == SCOPE_EXPANSION_CATALOG_DISCOVERY and window > max_window
+                    else "CONTINUOUS_AUTH_WINDOW_INVALID"
+                )
+            )
         )
     if current < issued:
         raise RuntimeError("CONTINUOUS_AUTH_NOT_YET_VALID")

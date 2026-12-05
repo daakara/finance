@@ -131,4 +131,63 @@ describe("StandardTerminalView 4-pillar verdict strip", () => {
     expect(strip.textContent).toContain("Unverified");
     expect(strip.textContent).toContain("85/100");
   });
+
+  it("renders Smart Money score and point contribution when scored", () => {
+    const insight = {
+      symbol: "NVDA",
+      userRole: "LONG_TERM",
+      verdictLabel: "Evidence Incomplete — Corporate Operating Company",
+      setupScore: 38,
+      terminalState: {
+        isActionable: false,
+        decisionState: "WAITING",
+        actionabilityLabel: "NOT ACTIONABLE",
+        headlineExplanation: "Unverified fundamental accounting disclosures.",
+        nextCondition: "Recovery above $156.22 required to clear setup.",
+        factorAgreement: { displayLabel: "1/4 Positive Signals" },
+      },
+      standard: {
+        bottomLine: "Evidence Incomplete",
+        signalsRatio: "1/4",
+        confluenceBreakdown: [
+          { dimension: "Chart Structure", score: 30, status: "warning", pillar: "TECHNICAL_STRUCTURE" },
+          { dimension: "Company Health", score: 0, status: "unverified", pillar: "FUNDAMENTAL_SOLVENCY" },
+          {
+            dimension: "Smart Money Flow",
+            score: 35,
+            status: "warning",
+            pillar: "SMART_MONEY_FLOW",
+            pointContribution: 8.75,
+            certifiedFilingsCount: 16,
+            cachedFilingsCount: 17,
+          },
+          { dimension: "Market Tailwinds & Stop", score: 85, status: "positive", pillar: "MACRO_SAFETY_FLOOR" },
+        ],
+        keyLevels: {
+          currentPrice: 150.57,
+          watchZone: "Unavailable",
+          stopLoss: 146.07,
+          stopLossPct: 3.0,
+        },
+      },
+      guided: { walkthroughSteps: [] },
+      quant: {},
+      dataQuality: {},
+    } as unknown as QuantitativeInsight;
+
+    render(
+      <StandardTerminalView
+        insight={insight}
+        onOpenSizer={() => {}}
+        onOpenWhy={() => {}}
+        isCleared={false}
+        activeBlocker="Evidence Incomplete"
+        passedCount={2}
+      />
+    );
+
+    const strip = screen.getByTestId("verdict-pillar-strip");
+    expect(strip.textContent).toContain("Smart Money Flow");
+    expect(strip.textContent).toContain("35/100 (+8.75 pts)");
+  });
 });

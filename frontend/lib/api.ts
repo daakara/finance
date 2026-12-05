@@ -703,6 +703,10 @@ export interface ConfluencePillar {
   scoringEligibility?: string;
   filingsAvailable?: boolean;
   filingsCount?: number;
+  certifiedFilingsCount?: number;
+  cachedFilingsCount?: number;
+  pointContribution?: number;
+  certifiedWatermark?: string | null;
   latestFilingDate?: string | null;
   coverageStatus?: string;
   issuerSupportStatus?: string | null;

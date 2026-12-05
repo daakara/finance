@@ -1,7 +1,7 @@
 {
-  "release_candidate_commit": "74d611cf4e755e0d61b46919b79f368dff06a238",
+  "release_candidate_commit": "693ea46d53c151cda20fd526253ef64d5fcee09b",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 138,
+  "total_files": 163,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -15,11 +15,11 @@
     },
     ".github/workflows/sm-continuous-authorization.yml": {
       "operation": "M",
-      "originating_pr_number": 346,
-      "originating_commit": "e4a1830c51e70f17fbd6253659a623900326b2db",
-      "governing_requirement": "PR #346: qualify cohort canonical transfer runner (#165)",
-      "sha256": "712ce6e30b7863ae4bfa24c7a682d94a374321a99731a66ff46e8e7fbd8d56fc",
-      "size_bytes": 4057
+      "originating_pr_number": 355,
+      "originating_commit": "2abe066405cab4b81418f7c4927d334b6d5aaff1",
+      "governing_requirement": "PR #355: honor verified BRK-B issuer scope corrections (#165)",
+      "sha256": "fa7a4a47bf91dd123acb18ceaeeba1b3c66b0848ade3c1d68b666f0e9a9f4852",
+      "size_bytes": 4350
     },
     ".gitignore": {
       "operation": "M",
@@ -47,11 +47,11 @@
     },
     "analyst_dashboard/analyzers/scanner_runner.py": {
       "operation": "M",
-      "originating_pr_number": 345,
-      "originating_commit": "e4e4dbdbce5300649f0ab4af3ee29d1887fc0930",
-      "governing_requirement": "PR #348: Offline PARTIAL Smart Money preview snapshot, gap reconciliation, and activation/rollback (Issue #165)",
-      "sha256": "fbfc0eb200d052b360f1f75d1e02b10400fe303332d01aacfc850290d6eae334",
-      "size_bytes": 97970
+      "originating_pr_number": 364,
+      "originating_commit": "adc4768f",
+      "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
+      "sha256": "bcaaec40587e192acec97074e8a0f0c8b1c293dcae0e16c32235922d1b109581",
+      "size_bytes": 98813
     },
     "analyst_dashboard/analyzers/self_healing_engine.py": {
       "operation": "M",
@@ -63,11 +63,11 @@
     },
     "analyst_dashboard/analyzers/smart_money.py": {
       "operation": "M",
-      "originating_pr_number": 345,
-      "originating_commit": "e4e4dbdbce5300649f0ab4af3ee29d1887fc0930",
-      "governing_requirement": "PR #348: Offline PARTIAL Smart Money preview snapshot, gap reconciliation, and activation/rollback (Issue #165)",
-      "sha256": "198dbe74e04293b83259994e695268fb8ae5f03710139f5455a21456db614a40",
-      "size_bytes": 195472
+      "originating_pr_number": 369,
+      "originating_commit": "8f20b946",
+      "governing_requirement": "PR #369: flatten effective nested Form 4 transactions and fail closed on non-COMPLETE zero-result envelopes (#165)",
+      "sha256": "1290a6c14cb6f07b90adc1b538ebeb4337800e8f90273b51c90ae72cfb489c6b",
+      "size_bytes": 203315
     },
     "analyst_dashboard/corporate_events.py": {
       "operation": "M",
@@ -86,12 +86,10 @@
       "size_bytes": 5041
     },
     "analyst_dashboard/data/sec_edgar_fetcher.py": {
-      "operation": "M",
-      "originating_pr_number": 339,
-      "originating_commit": "752cc56806c1f253ac5fbe8f7a1ed7d35ccf9a42",
-      "governing_requirement": "PR #339: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
-      "sha256": "989e75e02571ccc23259202ba6b681708844491fd997ad83d13dc13d21259ae7",
-      "size_bytes": 109942
+      "sha256": "1039452f2fd0ca260da1a196b8f1d850adc9bb6c05dcd2fff06d326fd653ca40",
+      "status": "modified",
+      "pr": 376,
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
     },
     "analyst_dashboard/provenance/evidence_contract.py": {
       "operation": "M",
@@ -141,6 +139,14 @@
       "sha256": "97a0cf158ff3b740f1bc9157d00f5adf98b1f329b9b26b9ebc3a6798ca7e7879",
       "size_bytes": 18384
     },
+    "analyst_dashboard/smart_money/brkb_doc_verify.py": {
+      "operation": "A",
+      "sha256": "a1f97185893401fd6a69282959bf6b200f5ed12a9f360afb99ac95316559702b",
+      "size_bytes": 10171,
+      "originating_pr_number": 353,
+      "originating_commit": "823536ebe5e4b3e92b3382f3f3ec2d7a71e3642d",
+      "governing_requirement": "PR #353: isolated one-shot read-only BRK-B document verification path (#165)"
+    },
     "analyst_dashboard/smart_money/cohort_canonical_transfer.py": {
       "operation": "A",
       "originating_pr_number": 346,
@@ -159,19 +165,19 @@
     },
     "analyst_dashboard/smart_money/continuous_authorization.py": {
       "operation": "M",
-      "originating_pr_number": 342,
-      "originating_commit": "1131827d636a6da9ed8b43785b99669cc262917d",
-      "governing_requirement": "PR #342: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
-      "sha256": "f19843d91ab9bda58a3cf88841d3962bda57f1e49d24007d3e3d024b7ecbb5c8",
-      "size_bytes": 11188
+      "originating_pr_number": 373,
+      "originating_commit": "823536ebe5e4b3e92b3382f3f3ec2d7a71e3642d",
+      "governing_requirement": "PR #373: add EXPANSION_2_CIK_FILING_RETRIEVAL scope and 36/24/60 caps (#165)",
+      "sha256": "2ad428e5a613728a8f5ce35722983e7253c7ed11dc1174983e9f2368729c0947",
+      "size_bytes": 17947
     },
     "analyst_dashboard/smart_money/continuous_pipeline.py": {
       "operation": "M",
-      "originating_pr_number": 341,
-      "originating_commit": "5eb90749d98dfcea3b22ad4c2bff53013b455a9e",
-      "governing_requirement": "PR #341: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
-      "sha256": "56718aa2e9317a789abb35662a3c8b181449867894c9173f95ba6482da555a68",
-      "size_bytes": 130342
+      "originating_pr_number": 373,
+      "originating_commit": "823536ebe5e4b3e92b3382f3f3ec2d7a71e3642d",
+      "governing_requirement": "PR #373: wire-level cap ceilings for EXPANSION_2_CIK_FILING_RETRIEVAL (#165)",
+      "sha256": "70691f375264fdc2331a38c9ddec13b856efa38598d5e274165f0d2c00e2896b",
+      "size_bytes": 131788
     },
     "analyst_dashboard/smart_money/historical_backfill.py": {
       "operation": "A",
@@ -207,11 +213,11 @@
     },
     "analyst_dashboard/smart_money/storage/postgres_repository.py": {
       "operation": "M",
-      "originating_pr_number": 342,
-      "originating_commit": "1131827d636a6da9ed8b43785b99669cc262917d",
-      "governing_requirement": "PR #342: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
-      "sha256": "dbe82ff480824f2603d63a91be9a39d6d45d0114d14e42a4e8274be4b9decfcf",
-      "size_bytes": 158490
+      "originating_pr_number": 373,
+      "originating_commit": "065101fa",
+      "governing_requirement": "PR #373: expansion retrieval budget tracking and filing state inspection (#165)",
+      "sha256": "a323ba993f032e26b803de4dc4a7b8c2418f74ada8350dc0abec11bcaf541cc1",
+      "size_bytes": 178292
     },
     "analyst_dashboard/smart_money/worker.py": {
       "operation": "M",
@@ -230,12 +236,10 @@
       "size_bytes": 15605
     },
     "api/routes/analytics.py": {
-      "operation": "M",
-      "originating_pr_number": 347,
-      "originating_commit": "66940fd315fd4be8b0d2c29cd4aa56a6c9854cf8",
-      "governing_requirement": "PR #347: Enforce as_of availability cutoff on dated Smart Money reads (Issue #165)",
-      "sha256": "db606bf930c74209ba75f40691b8ac18b00c34746c0536ea46f0b9ddd02d0cf4",
-      "size_bytes": 97805
+      "sha256": "b01eeed8e1bb539c96d92783cf32b6b594d733f5026a58f1cd2506a4d5984705",
+      "status": "modified",
+      "pr": 376,
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
     },
     "api/routes/market.py": {
       "operation": "M",
@@ -317,6 +321,14 @@
       "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
       "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
     },
+    "frontend/app/compare/page.tsx": {
+      "operation": "M",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "48f1c37c36c1f99a9f228dc81154e8af272750058bf1583e7ba31e139f0c60df",
+      "size_bytes": 44414
+    },
     "frontend/app/globals.css": {
       "operation": "M",
       "originating_pr_number": 329,
@@ -344,10 +356,34 @@
     "frontend/app/radar/page.tsx": {
       "operation": "M",
       "originating_pr_number": 356,
-      "originating_commit": "7d8a47b7a8e580fa0a6a25a7538ca6ac1734345a",
+      "originating_commit": "ee12afa36f0fce5e24bbc45261e7e14bf4369e48",
       "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
       "sha256": "1cce261e002ba4e3ee77752cedd8ee96cd575eef86a0b4df7a284571b9df3852",
       "size_bytes": 142578
+    },
+    "frontend/app/screener/page.tsx": {
+      "operation": "M",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "20c0c18bc431fedb74ba37f49ed37d3206dc83aed433d18e5e243b9cdff80834",
+      "size_bytes": 1156
+    },
+    "frontend/app/setups/page.tsx": {
+      "operation": "M",
+      "originating_pr_number": 356,
+      "originating_commit": "ee12afa36f0fce5e24bbc45261e7e14bf4369e48",
+      "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
+      "sha256": "63f98152ee762d406901f6a63444216fe9c6bc672c4e47d9023077405dac2ad4",
+      "size_bytes": 62753
+    },
+    "frontend/app/smart-money/page.tsx": {
+      "operation": "M",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "fc5f32c053acaf52dd3b3278e7e6ac0e794ade0ca5f866abcc0a0b346cf5366c",
+      "size_bytes": 50133
     },
     "frontend/app/stock/page.tsx": {
       "operation": "M",
@@ -421,6 +457,14 @@
       "sha256": "ac93f7c8b3f2acb071cd10ba9ea4eb8922bcf7225cb1a916a4779e0702aeeece",
       "size_bytes": 52247
     },
+    "frontend/components/ParameterizedNoindexGuard.tsx": {
+      "operation": "A",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "218d4edbe69c777b50d9ed271a3c4f8320bdf591689b652a7257165a1e1770df",
+      "size_bytes": 1369
+    },
     "frontend/components/PreFlightChecklistModal.tsx": {
       "operation": "M",
       "originating_pr_number": 329,
@@ -461,13 +505,19 @@
       "sha256": "6026e40f5056c50e097f6ef98b5181bb4461f12979b8c9563268779787c01ba9",
       "size_bytes": 18005
     },
-    "frontend/components/WhyInspectModal.tsx": {
+    "frontend/components/WeeklyConfluenceSpotlight.tsx": {
       "operation": "M",
-      "originating_pr_number": 329,
-      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
-      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
-      "sha256": "9603b359c32cb67f13cbf13bae44f76be3b95800262b1bd4f5590d1883e7c53e",
-      "size_bytes": 24680
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "7dc05b231f01eb380d66addfedd9027198c91990dddc0956a374d23d9e2ec240",
+      "size_bytes": 51021
+    },
+    "frontend/components/WhyInspectModal.tsx": {
+      "sha256": "243440a7db69584203e50cb46dbb46e1fc084fbcd9f5f168ae40ef4eb5cf5688",
+      "status": "modified",
+      "pr": 376,
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
     },
     "frontend/components/__tests__/AssetDiscoveryMenus.test.tsx": {
       "operation": "A",
@@ -542,12 +592,10 @@
       "size_bytes": 6862
     },
     "frontend/components/terminal/StandardTerminalView.tsx": {
-      "operation": "M",
-      "originating_pr_number": 361,
-      "originating_commit": "10ae1268d30683308891ba920a0fa636d2603cb6",
-      "governing_requirement": "PR #361: Show Filings available / Not scored on held Smart Money Flow tile",
-      "sha256": "3cf33ba277ea129e13d1528589bc331ba7c74f2ae8f4a2ae157a5a28c2b54f03",
-      "size_bytes": 31981
+      "sha256": "9ed0d36f3bd6f91b3169339b5ebc99045ad2ed954802943a26f93db98651175d",
+      "status": "modified",
+      "pr": 376,
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
     },
     "frontend/functions/api/assets/search.ts": {
       "operation": "A",
@@ -605,13 +653,19 @@
       "sha256": "d2f5a5c821c019796d74f6008a2f403978fc0241c2b69b189ae4714115905e0d",
       "size_bytes": 7668
     },
+    "frontend/lib/__tests__/technicalSeoPolicy.test.ts": {
+      "operation": "A",
+      "originating_pr_number": 354,
+      "originating_commit": "07e560a5e2e8298712c3d948336b44a53dec70bb",
+      "governing_requirement": "PR #354: Edge X-Robots-Tag noindex for parameterized hubs & structure test alignment",
+      "sha256": "015dc9fe23864e9dd1475e0631b95e21f362cd2bfd9ede0cf02304d81082c8da",
+      "size_bytes": 2824
+    },
     "frontend/lib/api.ts": {
-      "operation": "M",
-      "sha256": "eb97915b00261beb22d9741c8fcc730af3ddd210dc849184d815c2eb65c4a294",
-      "size_bytes": 204698,
-      "originating_pr_number": 327,
-      "originating_commit": "ad0108205ac78562a429c79b75842e0d1ba7df63",
-      "governing_requirement": "ARX-S4-RADAR-001 / PR #327: Radar operational truth, candidate isolation, served-row date bounds, and pending state remediation"
+      "sha256": "c3962ae14a82cd9adc7ff89e6e909c1295075b20f27e43f85e40456795983292",
+      "status": "modified",
+      "pr": 376,
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
     },
     "frontend/lib/assessmentEngine.ts": {
       "operation": "M",
@@ -628,6 +682,14 @@
       "governing_requirement": "PR #323: discover new US listings from existing authenticated reference directory without history or scoring prerequisites",
       "sha256": "6bc4d21c38c3fa76b74ce041c4b49b2798efc169e0a7334037c288f2b86130f5",
       "size_bytes": 2787
+    },
+    "frontend/lib/canonicalRoutes.ts": {
+      "operation": "A",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "b4ea5bb066d5786980b6224ec4ec7d38f3ad06ece0d24c488b1c8150bdf3061c",
+      "size_bytes": 1443
     },
     "frontend/lib/dataProvenance.ts": {
       "operation": "M",
@@ -654,20 +716,16 @@
       "size_bytes": 8847
     },
     "frontend/lib/evidenceDomains.ts": {
-      "operation": "M",
-      "originating_pr_number": 332,
-      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
-      "governing_requirement": "PR #332: SEC Form 4 disclosure copy and unverified domain precision",
-      "sha256": "4a0c3bfa2ecc06fec3a7b04ff18df25945e1417fb49a570d40b4c9f1c264ccc6",
-      "size_bytes": 29020
+      "sha256": "b72cb91425798573a886d9c5fd0c8732c0f76b77d91d534b6bb41c49861c367e",
+      "status": "modified",
+      "pr": 376,
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
     },
     "frontend/lib/insightGenerator.ts": {
-      "operation": "M",
-      "originating_pr_number": 361,
-      "originating_commit": "10ae1268d30683308891ba920a0fa636d2603cb6",
-      "governing_requirement": "PR #361: Show Filings available / Not scored on held Smart Money Flow tile",
-      "sha256": "80d7cec75a26756242c0506e3fe6841fb72d1d5931b0cf98e20a9678e1994113",
-      "size_bytes": 43271
+      "sha256": "9a42db4c17559a0f0a982f88f92aa643710a4ef1cbf577a3037edfd3198ed2fe",
+      "status": "modified",
+      "pr": 376,
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
     },
     "frontend/lib/institutionalFeeds.ts": {
       "operation": "M",
@@ -733,6 +791,14 @@
       "sha256": "ccdd5fea22e4b1fc02da126e1412b4a51c04de6fce07bd3f19c5e1b3ab748684",
       "size_bytes": 1981
     },
+    "frontend/public/_redirects": {
+      "operation": "M",
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "d4cdee7b28cd17ec79bdcf31ec234f5b466baf5b1f64710df14bea68a1fc585c",
+      "size_bytes": 391
+    },
     "frontend/tests/cspAndTelemetryConsoleIntegrity.test.ts": {
       "operation": "A",
       "originating_pr_number": 319,
@@ -781,21 +847,27 @@
       "sha256": "951f9c7824931c7e983644d7d509554ec06565eeaec067e8db8b8a0d81344ae6",
       "size_bytes": 18182
     },
-    "frontend/types/insight.ts": {
+    "frontend/tests/technicalSeoRoutingAndCanonicals.test.ts": {
       "operation": "M",
-      "originating_pr_number": 361,
-      "originating_commit": "10ae1268d30683308891ba920a0fa636d2603cb6",
-      "governing_requirement": "PR #361: Show Filings available / Not scored on held Smart Money Flow tile",
-      "sha256": "87e92e9d7a6fd31a7e5ec0b0575b716ee86c665b21b969caaf70f6b07a693c2e",
-      "size_bytes": 7597
+      "originating_pr_number": 351,
+      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
+      "sha256": "a3ac24f9c59ba67bdae81dc245cf60142e665d2792124e860dbb8217b3d57a1c",
+      "size_bytes": 10853
+    },
+    "frontend/types/insight.ts": {
+      "sha256": "558f5dc8843855b6721f393e3e8a21fe413327794990378d41ef7b224aa17412",
+      "status": "modified",
+      "pr": 376,
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
     },
     "requirements.txt": {
       "operation": "M",
-      "originating_pr_number": 319,
-      "originating_commit": "ac2d3c8f46a6e69ca55a5f367f7e3bbfd08a9ff6",
-      "governing_requirement": "Issue #165 / Sprint P3 #231: Cap sentry-sdk below 3.0.0 to prevent breaking change in worker exception capture",
-      "sha256": "514e6161fb66b25a3b6d2c29cb973c30a3171634fc0da27b31b7b8b3cbb28d28",
-      "size_bytes": 472
+      "originating_pr_number": 367,
+      "originating_commit": "261fdd32",
+      "governing_requirement": "PR #367: Constrain opentelemetry-api<1.46.0 for fastapi 0.165.1 compatibility",
+      "sha256": "6d61077b22293fbb95e0e9dc6c76a1c067461eed0c7f1e9eb1f5722a7975175b",
+      "size_bytes": 725
     },
     "scripts/research/acquire_nvda_fundamentals.py": {
       "operation": "A",
@@ -804,6 +876,14 @@
       "governing_requirement": "Issue #165 / Sprint P3 #231: Bounded acquisition tooling and offline normalizer qualification for NVDA SEC EDGAR fundamentals",
       "sha256": "80ee60f6acfb35a90563e0e3db91650987ea79770a21604180cabda22a667610",
       "size_bytes": 14952
+    },
+    "scripts/smart_money/verify_brkb_unresolved_docs.py": {
+      "operation": "A",
+      "sha256": "79b0aadd991353d23d29b71236f01e8f65c79985b360f6744e7a326b37c5cc22",
+      "size_bytes": 397,
+      "originating_pr_number": 353,
+      "originating_commit": "823536ebe5e4b3e92b3382f3f3ec2d7a71e3642d",
+      "governing_requirement": "PR #353: isolated one-shot read-only BRK-B document verification path (#165)"
     },
     "tests/test_adversarial_phase16_verification.py": {
       "operation": "M",
@@ -836,6 +916,14 @@
       "governing_requirement": "PR #323: discover new US listings from existing authenticated reference directory without history or scoring prerequisites",
       "sha256": "844aeb0a54e0594c5d8c1eea3a0c9dbbfb3d1c60117921c9db48fbcb3ff1ab85",
       "size_bytes": 6529
+    },
+    "tests/test_brkb_doc_verify.py": {
+      "operation": "A",
+      "sha256": "b693e5484dc197d4193e5f8528435ccc1b05d6bca917b9abc6218a8c5cd4e9cb",
+      "size_bytes": 12648,
+      "originating_pr_number": 353,
+      "originating_commit": "823536ebe5e4b3e92b3382f3f3ec2d7a71e3642d",
+      "governing_requirement": "PR #353: isolated one-shot read-only BRK-B document verification path (#165)"
     },
     "tests/test_category_b_analytics.py": {
       "operation": "M",
@@ -884,6 +972,14 @@
       "governing_requirement": "Issue #165 / Sprint P3 #231: Offline regressions for runtime estimates, metadata-only verification, missing/future/stale evidence and ETF exemption",
       "sha256": "a98fbf1ba7cfc92193577157d60b5709c66d6470e0ff81c856926b1d628da7eb",
       "size_bytes": 3028
+    },
+    "tests/test_nextjs_frontend_structure.py": {
+      "operation": "M",
+      "originating_pr_number": 354,
+      "originating_commit": "07e560a5e2e8298712c3d948336b44a53dec70bb",
+      "governing_requirement": "PR #354: Edge X-Robots-Tag noindex for parameterized hubs & structure test alignment",
+      "sha256": "5a2d213a8752a3918e3b61ddef8cbfd923756cb36bcd1dd8e5f4bd1acd40ad77",
+      "size_bytes": 34359
     },
     "tests/test_offline_fundamentals_reader.py": {
       "operation": "A",
@@ -973,114 +1069,26 @@
       "sha256": "d09bf2c7401a71b62a4d6c893769f3bb80551b4d4b4320c77a852a2f7f20596e",
       "size_bytes": 112650
     },
-    "frontend/app/compare/page.tsx": {
-      "operation": "M",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "48f1c37c36c1f99a9f228dc81154e8af272750058bf1583e7ba31e139f0c60df",
-      "size_bytes": 44414
-    },
-    "frontend/app/screener/page.tsx": {
-      "operation": "M",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "20c0c18bc431fedb74ba37f49ed37d3206dc83aed433d18e5e243b9cdff80834",
-      "size_bytes": 1156
-    },
-    "frontend/app/setups/page.tsx": {
-      "operation": "M",
-      "originating_pr_number": 356,
-      "originating_commit": "7d8a47b7a8e580fa0a6a25a7538ca6ac1734345a",
-      "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
-      "sha256": "63f98152ee762d406901f6a63444216fe9c6bc672c4e47d9023077405dac2ad4",
-      "size_bytes": 62753
-    },
-    "frontend/app/smart-money/page.tsx": {
-      "operation": "M",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "fc5f32c053acaf52dd3b3278e7e6ac0e794ade0ca5f866abcc0a0b346cf5366c",
-      "size_bytes": 50133
-    },
-    "frontend/components/ParameterizedNoindexGuard.tsx": {
-      "operation": "A",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "218d4edbe69c777b50d9ed271a3c4f8320bdf591689b652a7257165a1e1770df",
-      "size_bytes": 1369
-    },
-    "frontend/components/WeeklyConfluenceSpotlight.tsx": {
-      "operation": "M",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "7dc05b231f01eb380d66addfedd9027198c91990dddc0956a374d23d9e2ec240",
-      "size_bytes": 51021
-    },
-    "frontend/lib/__tests__/technicalSeoPolicy.test.ts": {
-      "operation": "M",
-      "originating_pr_number": 354,
-      "originating_commit": "02ba8d67bf7883660d9b702595ee0803367f06c1",
-      "governing_requirement": "PR #354: Edge X-Robots-Tag noindex for parameterized hubs & structure test alignment",
-      "sha256": "015dc9fe23864e9dd1475e0631b95e21f362cd2bfd9ede0cf02304d81082c8da",
-      "size_bytes": 2824
-    },
-    "frontend/lib/canonicalRoutes.ts": {
-      "operation": "A",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "b4ea5bb066d5786980b6224ec4ec7d38f3ad06ece0d24c488b1c8150bdf3061c",
-      "size_bytes": 1443
-    },
-    "frontend/public/_redirects": {
-      "operation": "M",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "d4cdee7b28cd17ec79bdcf31ec234f5b466baf5b1f64710df14bea68a1fc585c",
-      "size_bytes": 391
-    },
-    "frontend/tests/technicalSeoRoutingAndCanonicals.test.ts": {
-      "operation": "M",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
-      "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "a3ac24f9c59ba67bdae81dc245cf60142e665d2792124e860dbb8217b3d57a1c",
-      "size_bytes": 10853
-    },
-    "tests/test_nextjs_frontend_structure.py": {
-      "operation": "M",
-      "originating_pr_number": 354,
-      "originating_commit": "02ba8d67bf7883660d9b702595ee0803367f06c1",
-      "governing_requirement": "PR #354: Edge X-Robots-Tag noindex for parameterized hubs & structure test alignment",
-      "sha256": "5a2d213a8752a3918e3b61ddef8cbfd923756cb36bcd1dd8e5f4bd1acd40ad77",
-      "size_bytes": 34359
-    },
     "frontend/functions/_middleware.ts": {
       "operation": "A",
       "originating_pr_number": 354,
-      "originating_commit": "02ba8d67bf7883660d9b702595ee0803367f06c1",
+      "originating_commit": "07e560a5e2e8298712c3d948336b44a53dec70bb",
       "governing_requirement": "PR #354: Edge X-Robots-Tag noindex for parameterized hubs & structure test alignment",
       "sha256": "9c226dc3cc958bd3a7e5f06b23c670b6c02c03689a4d41d5542478d555e4f2e1",
       "size_bytes": 1198
     },
-    "scripts/release/rq02_diff_integrity.py": {
-      "operation": "M",
-      "originating_pr_number": 366,
-      "originating_commit": "0bb63f085e39229947bc61f7881c17df872f0486",
-      "governing_requirement": "PR #366: Link stock detail pages to published /compare/[pair]/ pages",
-      "sha256": "7d1c60ea602494ea89abfdd7418eed3ed5fc269d051361f232ed9754532861ca",
-      "size_bytes": 58366
+    "tests/test_scope_correction_pg16.py": {
+      "operation": "A",
+      "originating_pr_number": 355,
+      "originating_commit": "2abe066405cab4b81418f7c4927d334b6d5aaff1",
+      "governing_requirement": "PR #355: honor verified BRK-B issuer scope corrections (#165)",
+      "sha256": "444a05d03f7ad15ef35107a80f3114bef89f27f635e98a5798129f1d29ee5424",
+      "size_bytes": 40565
     },
     "frontend/app/guide/page.tsx": {
       "operation": "M",
       "originating_pr_number": 356,
-      "originating_commit": "7d8a47b7a8e580fa0a6a25a7538ca6ac1734345a",
+      "originating_commit": "ee12afa36f0fce5e24bbc45261e7e14bf4369e48",
       "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
       "sha256": "3fdc31ed606662acef2d0243d0c8937f0e61e1ced2b61390d0e8fceeabc8787b",
       "size_bytes": 5588
@@ -1088,7 +1096,7 @@
     "frontend/app/screener/layout.tsx": {
       "operation": "M",
       "originating_pr_number": 356,
-      "originating_commit": "7d8a47b7a8e580fa0a6a25a7538ca6ac1734345a",
+      "originating_commit": "ee12afa36f0fce5e24bbc45261e7e14bf4369e48",
       "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
       "sha256": "7ff4cffc685317bdaaf0dde42f4331b5604497be7d33b2db6746d31786d247fb",
       "size_bytes": 2170
@@ -1096,7 +1104,7 @@
     "frontend/app/strategy/[type]/page.tsx": {
       "operation": "M",
       "originating_pr_number": 358,
-      "originating_commit": "f5325198a71663652dc805d39947770565207164",
+      "originating_commit": "186d839f5fcd8678eda0753a530842d6ad371666",
       "governing_requirement": "PR #358: Prod-lineage VCP definition and strategy content differentiation (PR #338 VCP scope)",
       "sha256": "b8012efda1b7fd569cc08b72a44829470c332969d55be219f1cc01ad3c6d23de",
       "size_bytes": 14075
@@ -1104,23 +1112,21 @@
     "frontend/lib/glossaryCatalog.ts": {
       "operation": "M",
       "originating_pr_number": 365,
-      "originating_commit": "2ccdf780b4055af21102850614ebcd0e086ffc2f",
+      "originating_commit": "9d182a5c5bb895bae2be03f80b7509f5e5fe7f21",
       "governing_requirement": "PR #365: Refine Cornish-Fisher VaR glossary entry (PR #338 VaR scope)",
       "sha256": "96105e2d6a06da3355e72212dadd8e97b9f00f4cb0998a54b7c00131b2969e60",
       "size_bytes": 22036
     },
     "frontend/components/__tests__/StandardVerdictPillarStrip.test.tsx": {
-      "operation": "A",
-      "originating_pr_number": 361,
-      "originating_commit": "10ae1268d30683308891ba920a0fa636d2603cb6",
-      "governing_requirement": "PR #361: Show Filings available / Not scored on held Smart Money Flow tile",
-      "sha256": "9d91266c1a1709c437487ff0bf703ce82da83acffedf1f4f13247ac518f1cc59",
-      "size_bytes": 5100
+      "sha256": "f782ce620bce03bf741e76adb7c69d136884332a570454cab9ab44feaaa76390",
+      "status": "modified",
+      "pr": 376,
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
     },
     "frontend/lib/seoCatalogs.ts": {
       "operation": "M",
       "originating_pr_number": 366,
-      "originating_commit": "0bb63f085e39229947bc61f7881c17df872f0486",
+      "originating_commit": "32520319",
       "governing_requirement": "PR #366: Link stock detail pages to published /compare/[pair]/ pages",
       "sha256": "576bb4c48463079aec94a9070806ea5650d4d0c4523ea3345fe5cfc75f40fa6b",
       "size_bytes": 27336
@@ -1128,7 +1134,7 @@
     "frontend/app/stock/[ticker]/page.tsx": {
       "operation": "M",
       "originating_pr_number": 366,
-      "originating_commit": "0bb63f085e39229947bc61f7881c17df872f0486",
+      "originating_commit": "32520319",
       "governing_requirement": "PR #366: Link stock detail pages to published /compare/[pair]/ pages",
       "sha256": "5b499e8743a8c48e62fe6d20a97882e0ee0adb1c6645725247540f04bd07a6ce",
       "size_bytes": 28595
@@ -1136,15 +1142,15 @@
     "frontend/app/politician/[slug]/page.tsx": {
       "operation": "M",
       "originating_pr_number": 362,
-      "originating_commit": "18776b2da4e5d00fb10ee907895ad7ec5f80c090",
+      "originating_commit": "cfe1cdd2",
       "governing_requirement": "PR #362: Phase 2 bidirectional stock->strategy and politician->committee topic linking",
       "sha256": "4edaf84052490d4c1590b94e5a9be2fb2bf06e2edf6affa21b2db174bb2f5a63",
       "size_bytes": 13400
     },
     "frontend/lib/__tests__/bidirectionalTopicLinking.test.ts": {
-      "operation": "M",
+      "operation": "A",
       "originating_pr_number": 366,
-      "originating_commit": "0bb63f085e39229947bc61f7881c17df872f0486",
+      "originating_commit": "32520319",
       "governing_requirement": "PR #366: Link stock detail pages to published /compare/[pair]/ pages",
       "sha256": "7d232d166a88ea0f7784a7f216297c24e6ff3cf50c99259c36aa760d2d71f393",
       "size_bytes": 2195
@@ -1152,10 +1158,120 @@
     "frontend/scripts/verify-seo-phase1.mjs": {
       "operation": "M",
       "originating_pr_number": 363,
-      "originating_commit": "35972de3ea1243f331b61e053a0a08b0c1b75812",
+      "originating_commit": "2bb902f7",
       "governing_requirement": "PR #363: Align verify-seo-phase1.mjs with maintained route contract and directory-only stock discovery",
       "sha256": "83338235ce1e8b1d4bd0b037fbed01691262b006ec834c7850a0689c210080f9",
       "size_bytes": 19469
+    },
+    "analyst_dashboard/smart_money/storage/postgres_schema.py": {
+      "operation": "M",
+      "originating_pr_number": 364,
+      "originating_commit": "adc4768f",
+      "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
+      "sha256": "0884e2b168256921448c622eda23416a11084606034e3bc38eeb82818049ca64",
+      "size_bytes": 13677
+    },
+    "tests/test_shared_cik_and_verified_zero.py": {
+      "operation": "A",
+      "originating_pr_number": 364,
+      "originating_commit": "065101fa",
+      "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
+      "sha256": "a9599acfd75de532474bea0ccb73debbc23e2c949e254b73bd2a252ee3bc385a",
+      "size_bytes": 14237
+    },
+    "tests/test_nvda_form4_shadow_scoring.py": {
+      "sha256": "a152c56fec04351170d6a0519fb7cd793f2535be150c5a79061f4e8749faa025",
+      "status": "modified",
+      "pr": 376,
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
+    },
+    ".github/workflows/sm-backup-pg16-compat.yml": {
+      "sha256": "7644d7c0eb6a6284f0ba081e5002e6ee7c8a5a1128594179a12f5c4412173105",
+      "status": "modified",
+      "pr": 371,
+      "note": "PR #371 PG16 NVDA retained window replay"
+    },
+    "tests/test_nvda_form4_shadow_pg16_route.py": {
+      "operation": "A",
+      "sha256": "d41065b075b69a0878b719c7e3341c92581dacb6bb78bf01688f437bf9bfbc9b",
+      "size_bytes": 15582,
+      "originating_pr_number": 369,
+      "governing_requirement": "PR #369: PG16 real-route parity and zero-row certified-zero integration tests (#165)"
+    },
+    "analyst_dashboard/smart_money/expansion_catalog_discovery.py": {
+      "operation": "A",
+      "sha256": "7e78a2ad5f02964b7d5d35701c6e9d29c45e81203cd25c1a0a60dd2497ed8f6e",
+      "size_bytes": 19499,
+      "originating_pr_number": 372,
+      "governing_requirement": "PR #372: retain 90d Form 4/4-A entries, unresolved amendment links, and per-CIK prior caps (#165)"
+    },
+    "tests/test_expansion_catalog_discovery.py": {
+      "operation": "A",
+      "sha256": "0950d9b342f36dce468c0d322a18787023bf9b07182e30526828f4712cf06b08",
+      "size_bytes": 23345,
+      "originating_pr_number": 372,
+      "governing_requirement": "PR #372: tests for 90d cutoff, unresolved 4/A links, and per-CIK prior caps (#165)"
+    },
+    "scripts/release/rq02_diff_integrity.py": {
+      "sha256": "5b7fd3b6ffeb3e890f56908204f09eff687939f5822ae063d53a6de258cd6e75",
+      "status": "modified",
+      "pr": 376,
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
+    },
+    "tests/test_nvda_retained_window_pg16.py": {
+      "sha256": "9c048959636f4d37030d8169f856a471b7b8a7a939dbc8b7e480ddac430ccba3",
+      "status": "added",
+      "pr": 371,
+      "note": "PR #371 synthetic PG16 retained window replay test"
+    },
+    "analyst_dashboard/smart_money/expansion_manifest_retrieval.py": {
+      "operation": "A",
+      "sha256": "df1685400f923267bccc39ac1955c5fced2e8947c5a783d1dc14b6b52380e7f7",
+      "size_bytes": 19963,
+      "originating_pr_number": 373,
+      "governing_requirement": "PR #373: bounded 42-doc FOX/NWS manifest retrieval runner (#165)"
+    },
+    "tests/test_expansion_manifest_retrieval.py": {
+      "operation": "A",
+      "sha256": "9644ce1391fc5afa41e4572f4d63f12749b3d8e21c395c08eeb78aafacced093",
+      "size_bytes": 13116,
+      "originating_pr_number": 373,
+      "governing_requirement": "PR #373: PG16 retrieval, resume, holding-only, and missing-tx regression tests (#165)"
+    },
+    "analyst_dashboard/data/market_db.py": {
+      "operation": "M",
+      "sha256": "92693f0ccfd17294157e995064ec334ef61d9930b613b9b2c0efff6f63361149",
+      "size_bytes": 40628,
+      "originating_pr_number": 374,
+      "governing_requirement": "PR #374: add accession_number column and anti-masking POINT_IN_TIME selector in get_factor_snapshot (#165)"
+    },
+    "analyst_dashboard/research/sourced_fundamentals/snapshot_bridge.py": {
+      "operation": "A",
+      "sha256": "03c69a53b0c49d41649cb9b34816e27363c25e106d123a1ed1ab3d8f23fe0773",
+      "size_bytes": 6904,
+      "originating_pr_number": 374,
+      "governing_requirement": "PR #374: NVDA-only offline 10-Q snapshot bridge with HOLD_SEC_001 preservation (#165)"
+    },
+    "tests/test_nvda_sec_fundamentals_snapshot_bridge.py": {
+      "operation": "A",
+      "sha256": "43e359590c7cadcb6d243454e6d757b6db883b94c108c3a5d97afed1665c7cb9",
+      "size_bytes": 12635,
+      "originating_pr_number": 374,
+      "governing_requirement": "PR #374: real-route disposable DB, selector, historical, and stale-evidence regressions (#165)"
+    },
+    "analyst_dashboard/analyzers/decision_trace.py": {
+      "operation": "M",
+      "sha256": "784ec1980b5e9030f4571f8c6134e5330bf49657537eaf69c0f0b7c2a0e43b1b",
+      "size_bytes": 18314,
+      "originating_pr_number": 375,
+      "governing_requirement": "PR #375: expose setupValid/setupValidity/stopOutScope and prevent delayed/hypothetical stop-out labels in decisionTrace (#165)"
+    },
+    "tests/test_setup_validity_and_stop_out_context.py": {
+      "operation": "A",
+      "sha256": "a9ce6c09f04a6de56562727c056cd60ffa2831ff94ba6bed9aca8da663c4b4b2",
+      "size_bytes": 7658,
+      "originating_pr_number": 375,
+      "governing_requirement": "PR #375: live NVDA delayed-quote, confirmed setup breach, and tracked position stop-out tests (#165)"
     }
   },
   "qualification_framework_files": {
@@ -1165,9 +1281,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #366",
-      "sha256": "7d1c60ea602494ea89abfdd7418eed3ed5fc269d051361f232ed9754532861ca",
-      "size_bytes": 58366
+      "description": "Hardened diff integrity validation with approved PR registry through PR #375 (incl. #364, #369..#374)",
+      "sha256": "5b7fd3b6ffeb3e890f56908204f09eff687939f5822ae063d53a6de258cd6e75",
+      "size_bytes": 58411
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",

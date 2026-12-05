@@ -142,6 +142,7 @@ class MarketDatabaseEngine:
                             fetched_at TEXT,
                             point_in_time_status TEXT DEFAULT 'CURRENT_ONLY',
                             source TEXT DEFAULT 'unknown',
+                            accession_number TEXT,
                             current_price REAL,
                             price_change_24h REAL,
                             growth_score INTEGER,
@@ -173,6 +174,7 @@ class MarketDatabaseEngine:
                             fetched_at TEXT,
                             point_in_time_status TEXT DEFAULT 'CURRENT_ONLY',
                             source TEXT DEFAULT 'unknown',
+                            accession_number TEXT,
                             current_price REAL,
                             price_change_24h REAL,
                             growth_score INTEGER,
@@ -212,6 +214,8 @@ class MarketDatabaseEngine:
                     cursor.execute("CREATE INDEX IF NOT EXISTS idx_factor_sym_id ON asset_factor_snapshots (symbol, id DESC)")
                     logger.info("Migration of asset_factor_snapshots to versioned PIT store complete.")
                 else:
+                    if "accession_number" not in existing_cols:
+                        cursor.execute("ALTER TABLE asset_factor_snapshots ADD COLUMN accession_number TEXT")
                     cursor.execute("CREATE INDEX IF NOT EXISTS idx_factor_sym_avail ON asset_factor_snapshots (symbol, available_from)")
                     cursor.execute("CREATE INDEX IF NOT EXISTS idx_factor_sym_asof ON asset_factor_snapshots (symbol, as_of_date)")
                     cursor.execute("CREATE INDEX IF NOT EXISTS idx_factor_sym_id ON asset_factor_snapshots (symbol, id DESC)")
@@ -636,6 +640,7 @@ class MarketDatabaseEngine:
                     pit_status = pit_status.value
 
                 source = snapshot.get("source") or ("SEC_EDGAR" if acceptance_dt else "LIVE_RUNTIME")
+                accession_number = snapshot.get("accession_number") or snapshot.get("accessionNumber")
 
                 # Robust extraction supporting both camelCase and snake_case factor score keys
                 growth = snapshot.get("growthScore") if snapshot.get("growthScore") is not None else snapshot.get("growth_score")
@@ -650,10 +655,10 @@ class MarketDatabaseEngine:
                     INSERT INTO asset_factor_snapshots (
                         symbol, as_of_date, period_end, filing_date, acceptance_datetime,
                         available_from, fetched_at, point_in_time_status, source,
-                        current_price, price_change_24h, growth_score, quality_score,
+                        accession_number, current_price, price_change_24h, growth_score, quality_score,
                         valuation_score, momentum_score, tail_risk_score, composite_score,
                         piotroski_f, verdict
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
                     upper,
                     as_of,
@@ -664,6 +669,7 @@ class MarketDatabaseEngine:
                     fetched_at,
                     str(pit_status),
                     source,
+                    accession_number,
                     float(snapshot["currentPrice"]) if snapshot.get("currentPrice") is not None else (float(snapshot["current_price"]) if snapshot.get("current_price") is not None else None),
                     float(snapshot["priceChangePct24h"]) if snapshot.get("priceChangePct24h") is not None else (float(snapshot["price_change_24h"]) if snapshot.get("price_change_24h") is not None else None),
                     int(growth) if growth is not None else None,
@@ -698,13 +704,28 @@ class MarketDatabaseEngine:
         try:
             cursor = conn.cursor()
             if evaluation_timestamp is None:
+                # Anti-masking: prefer latest filing-backed POINT_IN_TIME snapshot over LIVE_RUNTIME rows
                 cursor.execute("""
                     SELECT * FROM asset_factor_snapshots
                     WHERE symbol = ?
+                      AND point_in_time_status = 'POINT_IN_TIME'
+                      AND LOWER(COALESCE(source, '')) IN (
+                          'sec_edgar', 'sec_10k', 'sec_10q', 'sec_form4', 'sec_13f',
+                          'financial_modeling_prep', 'fmp', 'alphavantage', 'bloomberg', 'factset'
+                      )
+                      AND (filing_date IS NOT NULL OR as_of_date IS NOT NULL OR available_from IS NOT NULL)
                     ORDER BY id DESC
                     LIMIT 1
                 """, (upper,))
                 row = cursor.fetchone()
+                if not row:
+                    cursor.execute("""
+                        SELECT * FROM asset_factor_snapshots
+                        WHERE symbol = ?
+                        ORDER BY id DESC
+                        LIMIT 1
+                    """, (upper,))
+                    row = cursor.fetchone()
                 if not row:
                     return None
                 return dict(row)
