@@ -165,19 +165,19 @@
     },
     "analyst_dashboard/smart_money/continuous_authorization.py": {
       "operation": "M",
-      "originating_pr_number": 353,
+      "originating_pr_number": 373,
       "originating_commit": "823536ebe5e4b3e92b3382f3f3ec2d7a71e3642d",
-      "governing_requirement": "PR #370: 2-CIK expansion catalog discovery authorization scope (#165)",
-      "sha256": "a5ceda3a28867a719a826a1a2725833b4969d5f309870ae46a303fb9da59f648",
-      "size_bytes": 16438
+      "governing_requirement": "PR #373: add EXPANSION_2_CIK_FILING_RETRIEVAL scope and 36/24/60 caps (#165)",
+      "sha256": "2ad428e5a613728a8f5ce35722983e7253c7ed11dc1174983e9f2368729c0947",
+      "size_bytes": 17947
     },
     "analyst_dashboard/smart_money/continuous_pipeline.py": {
       "operation": "M",
-      "originating_pr_number": 353,
+      "originating_pr_number": 373,
       "originating_commit": "823536ebe5e4b3e92b3382f3f3ec2d7a71e3642d",
-      "governing_requirement": "PR #370: wire-level cap support for 2-CIK expansion catalog discovery (#165)",
-      "sha256": "5b5ff4aecd7bbe7658c798819799473842a1cb33a83964f4dcdc29c4d3fd2fad",
-      "size_bytes": 131240
+      "governing_requirement": "PR #373: wire-level cap ceilings for EXPANSION_2_CIK_FILING_RETRIEVAL (#165)",
+      "sha256": "70691f375264fdc2331a38c9ddec13b856efa38598d5e274165f0d2c00e2896b",
+      "size_bytes": 131788
     },
     "analyst_dashboard/smart_money/historical_backfill.py": {
       "operation": "A",
@@ -213,11 +213,11 @@
     },
     "analyst_dashboard/smart_money/storage/postgres_repository.py": {
       "operation": "M",
-      "originating_pr_number": 372,
+      "originating_pr_number": 373,
       "originating_commit": "065101fa",
-      "governing_requirement": "PR #372: count catalog discovery attempts by issuer (#165)",
-      "sha256": "f012bcbc42647b7e80a0ab091036dc974ed40163bf20e00a100c7e7b86c66b05",
-      "size_bytes": 174951
+      "governing_requirement": "PR #373: expansion retrieval budget tracking and filing state inspection (#165)",
+      "sha256": "a323ba993f032e26b803de4dc4a7b8c2418f74ada8350dc0abec11bcaf541cc1",
+      "size_bytes": 178292
     },
     "analyst_dashboard/smart_money/worker.py": {
       "operation": "M",
@@ -1227,16 +1227,31 @@
       "governing_requirement": "PR #372: tests for 90d cutoff, unresolved 4/A links, and per-CIK prior caps (#165)"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "sha256": "199002e5a86b8e55175b321752c1ccfc5fed2e103b42e2c63f434ea9f37b3eb6",
-      "status": "modified",
-      "pr": 371,
-      "note": "PR #371 + PR #372 APPROVED_PRS"
+      "operation": "M",
+      "sha256": "d69f3f5c6175aafe6ca705b40fc2c20a2244eb67ada22ca6ae584137674d50e9",
+      "size_bytes": 58401,
+      "originating_pr_number": 373,
+      "governing_requirement": "PR #371 + PR #372 + PR #373 APPROVED_PRS (#165)"
     },
     "tests/test_nvda_retained_window_pg16.py": {
       "sha256": "9c048959636f4d37030d8169f856a471b7b8a7a939dbc8b7e480ddac430ccba3",
       "status": "added",
       "pr": 371,
       "note": "PR #371 synthetic PG16 retained window replay test"
+    },
+    "analyst_dashboard/smart_money/expansion_manifest_retrieval.py": {
+      "operation": "A",
+      "sha256": "df1685400f923267bccc39ac1955c5fced2e8947c5a783d1dc14b6b52380e7f7",
+      "size_bytes": 19963,
+      "originating_pr_number": 373,
+      "governing_requirement": "PR #373: bounded 42-doc FOX/NWS manifest retrieval runner (#165)"
+    },
+    "tests/test_expansion_manifest_retrieval.py": {
+      "operation": "A",
+      "sha256": "9644ce1391fc5afa41e4572f4d63f12749b3d8e21c395c08eeb78aafacced093",
+      "size_bytes": 13116,
+      "originating_pr_number": 373,
+      "governing_requirement": "PR #373: PG16 retrieval, resume, holding-only, and missing-tx regression tests (#165)"
     }
   },
   "qualification_framework_files": {
@@ -1246,9 +1261,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #372 (incl. #364, #369, #370)",
-      "sha256": "199002e5a86b8e55175b321752c1ccfc5fed2e103b42e2c63f434ea9f37b3eb6",
-      "size_bytes": 58391
+      "description": "Hardened diff integrity validation with approved PR registry through PR #373 (incl. #364, #369, #370, #371, #372)",
+      "sha256": "d69f3f5c6175aafe6ca705b40fc2c20a2244eb67ada22ca6ae584137674d50e9",
+      "size_bytes": 58401
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
