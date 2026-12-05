@@ -1,7 +1,7 @@
 {
   "release_candidate_commit": "693ea46d53c151cda20fd526253ef64d5fcee09b",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 156,
+  "total_files": 161,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -86,10 +86,10 @@
       "size_bytes": 5041
     },
     "analyst_dashboard/data/sec_edgar_fetcher.py": {
-      "sha256": "72954c334afbc81d80eaf7783dad35efa086809e46d9bed95a7aa9c17c68a1cc",
+      "sha256": "1039452f2fd0ca260da1a196b8f1d850adc9bb6c05dcd2fff06d326fd653ca40",
       "status": "modified",
-      "pr": 371,
-      "note": "PR #371 scope NVDA shadow reader to receipt accession inventory"
+      "pr": 376,
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
     },
     "analyst_dashboard/provenance/evidence_contract.py": {
       "operation": "M",
@@ -236,10 +236,10 @@
       "size_bytes": 15605
     },
     "api/routes/analytics.py": {
-      "sha256": "37224723d865c1fb10ec0b694563e380f1cb4c79882d40eb6a46e8cef8e6518f",
+      "sha256": "b01eeed8e1bb539c96d92783cf32b6b594d733f5026a58f1cd2506a4d5984705",
       "status": "modified",
-      "pr": 371,
-      "note": "PR #371 shadow provenance error propagation"
+      "pr": 376,
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
     },
     "api/routes/market.py": {
       "operation": "M",
@@ -514,12 +514,10 @@
       "size_bytes": 51021
     },
     "frontend/components/WhyInspectModal.tsx": {
-      "operation": "M",
-      "originating_pr_number": 329,
-      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
-      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
-      "sha256": "9603b359c32cb67f13cbf13bae44f76be3b95800262b1bd4f5590d1883e7c53e",
-      "size_bytes": 24680
+      "sha256": "945b4ebe762aea85f6e275f529f32c64a19cdfaaa561a15460437c4884973061",
+      "status": "modified",
+      "pr": 376,
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
     },
     "frontend/components/__tests__/AssetDiscoveryMenus.test.tsx": {
       "operation": "A",
@@ -594,12 +592,10 @@
       "size_bytes": 6862
     },
     "frontend/components/terminal/StandardTerminalView.tsx": {
-      "operation": "M",
-      "originating_pr_number": 361,
-      "originating_commit": "7d115539",
-      "governing_requirement": "PR #361: Show Filings available / Not scored on held Smart Money Flow tile",
-      "sha256": "3cf33ba277ea129e13d1528589bc331ba7c74f2ae8f4a2ae157a5a28c2b54f03",
-      "size_bytes": 31981
+      "sha256": "9ed0d36f3bd6f91b3169339b5ebc99045ad2ed954802943a26f93db98651175d",
+      "status": "modified",
+      "pr": 376,
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
     },
     "frontend/functions/api/assets/search.ts": {
       "operation": "A",
@@ -666,12 +662,10 @@
       "size_bytes": 2824
     },
     "frontend/lib/api.ts": {
-      "operation": "M",
-      "sha256": "eb97915b00261beb22d9741c8fcc730af3ddd210dc849184d815c2eb65c4a294",
-      "size_bytes": 204698,
-      "originating_pr_number": 327,
-      "originating_commit": "ad0108205ac78562a429c79b75842e0d1ba7df63",
-      "governing_requirement": "ARX-S4-RADAR-001 / PR #327: Radar operational truth, candidate isolation, served-row date bounds, and pending state remediation"
+      "sha256": "c3962ae14a82cd9adc7ff89e6e909c1295075b20f27e43f85e40456795983292",
+      "status": "modified",
+      "pr": 376,
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
     },
     "frontend/lib/assessmentEngine.ts": {
       "operation": "M",
@@ -722,20 +716,16 @@
       "size_bytes": 8847
     },
     "frontend/lib/evidenceDomains.ts": {
-      "operation": "M",
-      "originating_pr_number": 332,
-      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
-      "governing_requirement": "PR #332: SEC Form 4 disclosure copy and unverified domain precision",
-      "sha256": "4a0c3bfa2ecc06fec3a7b04ff18df25945e1417fb49a570d40b4c9f1c264ccc6",
-      "size_bytes": 29020
+      "sha256": "b72cb91425798573a886d9c5fd0c8732c0f76b77d91d534b6bb41c49861c367e",
+      "status": "modified",
+      "pr": 376,
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
     },
     "frontend/lib/insightGenerator.ts": {
-      "operation": "M",
-      "originating_pr_number": 361,
-      "originating_commit": "7d115539",
-      "governing_requirement": "PR #361: Show Filings available / Not scored on held Smart Money Flow tile",
-      "sha256": "80d7cec75a26756242c0506e3fe6841fb72d1d5931b0cf98e20a9678e1994113",
-      "size_bytes": 43271
+      "sha256": "96e07c9eaee2b1d184dbc3e07cb2c602bb0ba8b8cd41d73fec73afdf98be5e32",
+      "status": "modified",
+      "pr": 376,
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
     },
     "frontend/lib/institutionalFeeds.ts": {
       "operation": "M",
@@ -866,12 +856,10 @@
       "size_bytes": 10853
     },
     "frontend/types/insight.ts": {
-      "operation": "M",
-      "originating_pr_number": 361,
-      "originating_commit": "7d115539",
-      "governing_requirement": "PR #361: Show Filings available / Not scored on held Smart Money Flow tile",
-      "sha256": "87e92e9d7a6fd31a7e5ec0b0575b716ee86c665b21b969caaf70f6b07a693c2e",
-      "size_bytes": 7597
+      "sha256": "61e060b80db9094b52346a4b474727391e5b5575015d3e5fbf2a642e2a3c6099",
+      "status": "modified",
+      "pr": 376,
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
     },
     "requirements.txt": {
       "operation": "M",
@@ -1130,12 +1118,10 @@
       "size_bytes": 22036
     },
     "frontend/components/__tests__/StandardVerdictPillarStrip.test.tsx": {
-      "operation": "A",
-      "originating_pr_number": 361,
-      "originating_commit": "7d115539",
-      "governing_requirement": "PR #361: Show Filings available / Not scored on held Smart Money Flow tile",
-      "sha256": "9d91266c1a1709c437487ff0bf703ce82da83acffedf1f4f13247ac518f1cc59",
-      "size_bytes": 5100
+      "sha256": "f782ce620bce03bf741e76adb7c69d136884332a570454cab9ab44feaaa76390",
+      "status": "modified",
+      "pr": 376,
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
     },
     "frontend/lib/seoCatalogs.ts": {
       "operation": "M",
@@ -1194,10 +1180,10 @@
       "size_bytes": 14237
     },
     "tests/test_nvda_form4_shadow_scoring.py": {
-      "sha256": "f0d7ed98bc9be1fe04dcc46e0731120e59979ef9c483165e9021b54f64d72355",
+      "sha256": "a152c56fec04351170d6a0519fb7cd793f2535be150c5a79061f4e8749faa025",
       "status": "modified",
-      "pr": 371,
-      "note": "PR #371 shadow accession inventory unit tests"
+      "pr": 376,
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
     },
     ".github/workflows/sm-backup-pg16-compat.yml": {
       "sha256": "7644d7c0eb6a6284f0ba081e5002e6ee7c8a5a1128594179a12f5c4412173105",
@@ -1227,11 +1213,10 @@
       "governing_requirement": "PR #372: tests for 90d cutoff, unresolved 4/A links, and per-CIK prior caps (#165)"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "operation": "M",
-      "sha256": "b26d36be40b6e68500d707ef34bba1e53383b6497d459b442bc00e1addf98488",
-      "size_bytes": 58406,
-      "originating_pr_number": 374,
-      "governing_requirement": "PR #371 + PR #372 + PR #373 + PR #374 APPROVED_PRS (#165)"
+      "sha256": "2bb9a559d625cf8597cf394729dbd48e051c83cddddb9d6ee5aafbc6ef2e8a1c",
+      "status": "modified",
+      "pr": 376,
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
     },
     "tests/test_nvda_retained_window_pg16.py": {
       "sha256": "9c048959636f4d37030d8169f856a471b7b8a7a939dbc8b7e480ddac430ccba3",
@@ -1283,7 +1268,7 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "description": "Hardened diff integrity validation with approved PR registry through PR #374 (incl. #364, #369, #370, #371, #372, #373)",
-      "sha256": "b26d36be40b6e68500d707ef34bba1e53383b6497d459b442bc00e1addf98488",
+      "sha256": "2bb9a559d625cf8597cf394729dbd48e051c83cddddb9d6ee5aafbc6ef2e8a1c",
       "size_bytes": 58406
     },
     "scripts/release/rq03_backend_regression.py": {
