@@ -417,16 +417,37 @@ def _validate_issuer_reconciliation_receipt(
                             (contract_cik, int_start, int_end, *acc_inv),
                         )
                     else:
-                        cur.execute(
-                            """
-                            SELECT count(*) AS cnt FROM form4_raw_filings
-                            WHERE cik = %s
-                              AND accepted_datetime >= %s::timestamptz
-                              AND accepted_datetime <= %s::timestamptz
-                              AND accession_number != ALL(%s);
-                            """,
-                            (contract_cik, int_start, int_end, acc_inv),
-                        )
+                        excl_accs: List[str] = []
+                        try:
+                            from analyst_dashboard.smart_money.storage.postgres_repository import (
+                                load_scope_excluded_accessions,
+                            )
+                            excl_accs = sorted(load_scope_excluded_accessions(cur, issuer_cik=contract_cik))
+                        except Exception:
+                            excl_accs = []
+                        if excl_accs:
+                            cur.execute(
+                                """
+                                SELECT count(*) AS cnt FROM form4_raw_filings
+                                WHERE cik = %s
+                                  AND accepted_datetime >= %s::timestamptz
+                                  AND accepted_datetime <= %s::timestamptz
+                                  AND accession_number != ALL(%s)
+                                  AND accession_number != ALL(%s);
+                                """,
+                                (contract_cik, int_start, int_end, acc_inv, excl_accs),
+                            )
+                        else:
+                            cur.execute(
+                                """
+                                SELECT count(*) AS cnt FROM form4_raw_filings
+                                WHERE cik = %s
+                                  AND accepted_datetime >= %s::timestamptz
+                                  AND accepted_datetime <= %s::timestamptz
+                                  AND accession_number != ALL(%s);
+                                """,
+                                (contract_cik, int_start, int_end, acc_inv),
+                            )
                     cnt_row = cur.fetchone()
                     if cnt_row and cnt_row["cnt"] > 0:
                         return False, None, f"UNINVENTORIED_FILINGS_PRESENT: {cnt_row['cnt']} uninventoried filings in interval for COMPLETE coverage"
