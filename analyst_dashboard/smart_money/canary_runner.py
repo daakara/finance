@@ -1194,7 +1194,6 @@ class NvdaCanaryRunner:
                         coverage_status="PARTIAL",
                         release_sha=exec_release,
                         conn=conn,
-                        enforce_issuer_cik_guard=True,
                     )
 
                     # Re-verify authorization not expired before commit
