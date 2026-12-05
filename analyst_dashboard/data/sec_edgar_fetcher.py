@@ -735,6 +735,13 @@ def is_nvda_form4_shadow_scoring_enabled(symbol: str) -> bool:
     return os.environ.get("ARX_NVDA_FORM4_SHADOW_SCORING", "false").strip().lower() == "true"
 
 
+def is_nvda_form4_public_scoring_enabled(symbol: str) -> bool:
+    """Default-off feature flag enabling receipt-gated public Form 4 scoring strictly for NVDA."""
+    if not symbol or symbol.upper().strip() != "NVDA":
+        return False
+    return os.environ.get("ARX_NVDA_FORM4_PUBLIC_SCORING", "false").strip().lower() == "true"
+
+
 class SecRateLimiter:
     """
     Thread-safe rate limiter enforcing max SEC requests per second process-globally.

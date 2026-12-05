@@ -181,3 +181,93 @@ def test_inventory_scoping_ignores_pre_window_holding_only_and_fails_closed_on_m
         )
         assert res_missing["shadow_scored"] is False
         assert res_missing["reason"] == "MISSING_REQUIRED_INVENTORY_ACCESSIONS:0001045810-26-000902"
+
+
+def test_public_form4_flag_default_off_and_non_nvda():
+    from analyst_dashboard.data.sec_edgar_fetcher import is_nvda_form4_public_scoring_enabled
+
+    with patch.dict(os.environ, {}, clear=False):
+        os.environ.pop("ARX_NVDA_FORM4_PUBLIC_SCORING", None)
+        assert is_nvda_form4_public_scoring_enabled("NVDA") is False
+
+    with patch.dict(os.environ, {"ARX_NVDA_FORM4_PUBLIC_SCORING": "true"}):
+        assert is_nvda_form4_public_scoring_enabled("NVDA") is True
+        assert is_nvda_form4_public_scoring_enabled("AAPL") is False
+
+
+def test_public_form4_scores_nvda_and_preserves_invalidation_and_certified_vs_cached():
+    env = _complete_buy_envelope()
+    env["filings_count"] = 2
+    env["receipt_accession_inventory"] = ["0001045810-26-000901"]
+    env["items"].append({
+        "form": "4",
+        "filing_date": "2026-08-24",
+        "accession_number": "0001347842-26-000015",
+        "has_ledger_public_availability": True,
+        "has_parsed_transaction": False,
+        "transactions": [],
+    })
+
+    with patch.object(analytics_mod.sec_fetcher, "get_shadow_form4_envelope", return_value=env):
+        prepared, err = analytics_mod._validate_and_prepare_nvda_form4_envelope("NVDA", env)
+        assert err is None and prepared is not None
+        assert len(prepared["items"]) == 1
+        assert env["filings_count"] == 2
+
+        pub_smart = analytics_mod.smart_money_engine.assess_symbol(
+            symbol="NVDA",
+            asset_class="EQUITY",
+            security_type="COMMON_STOCK",
+            include_curated=False,
+            live_sec=prepared,
+        )
+        pub_conf_inputs = analytics_mod._build_smart_money_confluence_inputs(
+            "NVDA",
+            asset_class="EQUITY",
+            security_type="COMMON_STOCK",
+            include_curated=False,
+            live_sec=prepared,
+        )
+        conf_on = analytics_mod.confluence_engine.calculate_confluence(
+            symbol="NVDA",
+            technical_data=MOCK_TECH,
+            smart_money_data=pub_conf_inputs,
+            fundamental_data=None,
+            catalyst_data=None,
+            macro_data=MOCK_MACRO,
+            fundamental_provenance={"isVerified": False, "evidenceStatus": "UNVERIFIED"},
+            asset_class="EQUITY",
+        )
+        conf_off = analytics_mod.confluence_engine.calculate_confluence(
+            symbol="NVDA",
+            technical_data=MOCK_TECH,
+            smart_money_data=None,
+            fundamental_data=None,
+            catalyst_data=None,
+            macro_data=MOCK_MACRO,
+            fundamental_provenance={"isVerified": False, "evidenceStatus": "UNVERIFIED"},
+            asset_class="EQUITY",
+        )
+        assert conf_on["confluenceScore"] != conf_off["confluenceScore"]
+        sm_pillar = next(p for p in conf_on["pillars"] if p["pillar"] == "SMART_MONEY_FLOW")
+        assert sm_pillar["score"] == 90.0
+
+        trace = analytics_mod.DecisionTraceEngine.build_decision_trace(
+            symbol="NVDA",
+            current_price=150.0,
+            candles=[{"time": "2026-11-30", "close": 150.0}] * 20,
+            freshness={"status": "FRESH", "stalenessDays": 0, "candleCount": 20},
+            technicals=MOCK_TECH,
+            confluence=conf_on,
+            factor_scores={},
+            optimal_execution={},
+            smart_money=pub_smart,
+            macro_difficulty=None,
+            catalyst_report=None,
+            user_role="retail",
+            security_type="COMMON_STOCK",
+            asset_class="EQUITY",
+        )
+        assert trace["isActionable"] is False
+        assert trace["canSizeTrade"] is False
+        assert trace["decisionState"] in ("EVIDENCE_INCOMPLETE", "INSUFFICIENT_DATA")

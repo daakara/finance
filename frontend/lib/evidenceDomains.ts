@@ -495,9 +495,14 @@ export function resolveNineEvidenceDomains(context: EvidenceResolutionContext): 
         status = "VERIFIED";
         statusLabel = "Verified";
         const txCount = (feed as any)?.parsed_transactions_count ?? (feed as any)?.transaction_count ?? (sub as any)?.parsed_transactions_count;
-        explanation = feed.explanation || (txCount !== undefined
-          ? `${txCount} Form 4 insider transactions evaluated.`
-          : `${feed.observation_count || trades.length} Form 4 insider transactions evaluated.`);
+        const certifiedCount = (sub as any)?.certified_in_window_filings_count ?? (feed as any)?.certified_in_window_filings_count ?? (smartMoney as any)?.certifiedInWindowFilingsCount;
+        if (certifiedCount != null && filingsCount > 0) {
+          explanation = `${txCount ?? (feed.observation_count || trades.length)} Form 4 insider transactions evaluated across ${certifiedCount} certified in-window filings (${filingsCount} cached).`;
+        } else {
+          explanation = feed.explanation || (txCount !== undefined
+            ? `${txCount} Form 4 insider transactions evaluated.`
+            : `${feed.observation_count || trades.length} Form 4 insider transactions evaluated.`);
+        }
       }
     } else if (hasTrades) {
       status = "VERIFIED";
