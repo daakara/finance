@@ -25,6 +25,7 @@ SCOPE_TRIAL_10 = "RECURRING_10_ISSUER_FORM4_PILOT"
 SCOPE_HISTORICAL_BACKFILL = "HISTORICAL_BACKFILL"
 SCOPE_BRKB_DOC_VERIFY = "BRKB_DOC_VERIFICATION_READ_ONLY"
 SCOPE_EXPANSION_CATALOG_DISCOVERY = "EXPANSION_2_CIK_CATALOG_DISCOVERY"
+SCOPE_EXPANSION_FILING_RETRIEVAL = "EXPANSION_2_CIK_FILING_RETRIEVAL"
 HISTORICAL_BACKFILL_MAX_WINDOW_SECONDS = 15 * 60
 HISTORICAL_BACKFILL_MAX_ATTEMPTS = 12
 BRKB_DOC_VERIFY_MAX_WINDOW_SECONDS = 15 * 60
@@ -33,6 +34,10 @@ EXPANSION_DISCOVERY_UNIVERSE_ID = "UB-ARX-EXPANSION-500-20261108"
 EXPANSION_DISCOVERY_MAX_WINDOW_SECONDS = 15 * 60
 EXPANSION_DISCOVERY_MAX_PER_CIK_ATTEMPTS = 4
 EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS = 8
+EXPANSION_RETRIEVAL_MAX_WINDOW_SECONDS = 15 * 60
+EXPANSION_RETRIEVAL_PER_CIK_CAPS: dict[str, int] = {"FOX": 36, "NWS": 24}
+EXPANSION_RETRIEVAL_MAX_TOTAL_ATTEMPTS = 60
+EXPANSION_RETRIEVAL_MANIFEST_SHA256 = "139a8105f0efa96bfd8ac995e90647808ce9e463c62cce436b65196b4cf3d4d8"
 EXPANSION_DISCOVERY_CIKS: dict[str, str] = {
     "FOX": "0001754301",
     "NWS": "0001564708",
@@ -239,12 +244,13 @@ def require_continuous_authorization(
         SCOPE_HISTORICAL_BACKFILL,
         SCOPE_BRKB_DOC_VERIFY,
         SCOPE_EXPANSION_CATALOG_DISCOVERY,
+        SCOPE_EXPANSION_FILING_RETRIEVAL,
     ):
         raise RuntimeError("CONTINUOUS_AUTH_SCOPE_MISMATCH")
 
     expected_universe = (
         EXPANSION_DISCOVERY_UNIVERSE_ID
-        if scope == SCOPE_EXPANSION_CATALOG_DISCOVERY
+        if scope in (SCOPE_EXPANSION_CATALOG_DISCOVERY, SCOPE_EXPANSION_FILING_RETRIEVAL)
         else _UNIVERSE
     )
     if values.get("ARX_CONTINUOUS_AUTH_UNIVERSE_ID") != expected_universe:
@@ -331,6 +337,23 @@ def require_continuous_authorization(
         parse_discovery_caps(values)
         issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
         expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
+    elif scope == SCOPE_EXPANSION_FILING_RETRIEVAL:
+        if not issuers or len(issuers) != len(EXPANSION_DISCOVERY_CIKS):
+            raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+        seen_ret_ciks: dict[str, str] = {}
+        for item in issuers:
+            t = (item.get("ticker") or "").strip().upper()
+            c = str(item.get("cik", "")).strip().zfill(10)
+            if t not in EXPANSION_DISCOVERY_CIKS or EXPANSION_DISCOVERY_CIKS[t] != c:
+                raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+            seen_ret_ciks[t] = c
+        if seen_ret_ciks != EXPANSION_DISCOVERY_CIKS:
+            raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+        manifest_sha = (values.get("ARX_RETRIEVAL_MANIFEST_SHA256") or "").strip().lower()
+        if manifest_sha != EXPANSION_RETRIEVAL_MANIFEST_SHA256:
+            raise RuntimeError("RETRIEVAL_MANIFEST_MISMATCH")
+        issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
+        expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
     else:
         issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
         expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
@@ -346,7 +369,7 @@ def require_continuous_authorization(
             if scope == SCOPE_BRKB_DOC_VERIFY
             else (
                 EXPANSION_DISCOVERY_MAX_WINDOW_SECONDS
-                if scope == SCOPE_EXPANSION_CATALOG_DISCOVERY
+                if scope in (SCOPE_EXPANSION_CATALOG_DISCOVERY, SCOPE_EXPANSION_FILING_RETRIEVAL)
                 else _MAX_SECONDS
             )
         )
