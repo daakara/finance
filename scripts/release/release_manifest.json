@@ -1217,10 +1217,10 @@
       "governing_requirement": "PR #377: mocked SEC tests for 24h holdback, ledger preservation, and cutoff stability (#165)"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "sha256": "47e808a0e32575bf87e97ad9575e6a936e0085c40b06cd4d3494cc3acb0a6b29",
+      "sha256": "75235596f2351b68ed73dced09fedf679b7c3826e30d0d8d0c75d8c66db72bf5",
       "status": "modified",
-      "pr": 380,
-      "note": "PR #380 ingestion issuer-CIK guard and per-ticker allowlist (#165)"
+      "pr": 381,
+      "note": "PR #381 BRK-B single-CIK catalog discovery manifest (#165)"
     },
     "tests/test_nvda_retained_window_pg16.py": {
       "sha256": "9c048959636f4d37030d8169f856a471b7b8a7a939dbc8b7e480ddac430ccba3",
@@ -1391,8 +1391,8 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "description": "Hardened diff integrity validation with approved PR registry through PR #380 (incl. #364, #369..#379)",
-      "sha256": "47e808a0e32575bf87e97ad9575e6a936e0085c40b06cd4d3494cc3acb0a6b29",
-      "size_bytes": 58436
+      "sha256": "75235596f2351b68ed73dced09fedf679b7c3826e30d0d8d0c75d8c66db72bf5",
+      "size_bytes": 58441
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
