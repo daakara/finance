@@ -1,7 +1,7 @@
 {
   "release_candidate_commit": "693ea46d53c151cda20fd526253ef64d5fcee09b",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 163,
+  "total_files": 166,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -63,11 +63,11 @@
     },
     "analyst_dashboard/analyzers/smart_money.py": {
       "operation": "M",
-      "originating_pr_number": 369,
+      "originating_pr_number": 379,
       "originating_commit": "8f20b946",
-      "governing_requirement": "PR #369: flatten effective nested Form 4 transactions and fail closed on non-COMPLETE zero-result envelopes (#165)",
-      "sha256": "1290a6c14cb6f07b90adc1b538ebeb4337800e8f90273b51c90ae72cfb489c6b",
-      "size_bytes": 203315
+      "governing_requirement": "PR #379: bind load_scope_excluded_accessions to sec_cik in evaluate_smart_money_feeds (#165)",
+      "sha256": "9e23d952cce30696ead0eec5eee191c3eeb94d2e4a0eb4cb8e149a25f1232233",
+      "size_bytes": 203699
     },
     "analyst_dashboard/corporate_events.py": {
       "operation": "M",
@@ -86,10 +86,14 @@
       "size_bytes": 5041
     },
     "analyst_dashboard/data/sec_edgar_fetcher.py": {
-      "sha256": "1039452f2fd0ca260da1a196b8f1d850adc9bb6c05dcd2fff06d326fd653ca40",
+      "sha256": "07fa5c6a18a550a78d4d1b9bb1f3405d89b708b5c6c5e0cf31bcef192551a1b5",
       "status": "modified",
       "pr": 376,
-      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary",
+      "operation": "M",
+      "originating_pr_number": 379,
+      "governing_requirement": "PR #379: exclude scope-corrected accessions bound to contract_cik in UNINVENTORIED_FILINGS_PRESENT (#165)",
+      "size_bytes": 122635
     },
     "analyst_dashboard/provenance/evidence_contract.py": {
       "operation": "M",
@@ -213,11 +217,11 @@
     },
     "analyst_dashboard/smart_money/storage/postgres_repository.py": {
       "operation": "M",
-      "originating_pr_number": 378,
+      "originating_pr_number": 379,
       "originating_commit": "f1508fcf",
-      "governing_requirement": "PR #378: enforce 40-attempt total ceiling for EXPANSION_MANIFEST_CATALOG_DISCOVERY (#165)",
-      "sha256": "1800ed49c5d87a8947f37a89dd008aec96fb6b3d58fe6aaa06f641f970c140ac",
-      "size_bytes": 178625
+      "governing_requirement": "PR #379: bind load_scope_excluded_accessions to issuer_cik in get_bulk_transactions_as_of (#165)",
+      "sha256": "0e24f9c2cf9519110561a364f8b5ca215fb250a34f09575f0332442a6566a867",
+      "size_bytes": 179336
     },
     "analyst_dashboard/smart_money/worker.py": {
       "operation": "M",
@@ -1213,10 +1217,10 @@
       "governing_requirement": "PR #377: mocked SEC tests for 24h holdback, ledger preservation, and cutoff stability (#165)"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "sha256": "a7f2c5a7623636dce640cfe75a5bc97109c7d9427b3e6ee5d6b64f2615c41ce9",
+      "sha256": "c3aa4c6628ea942d3363ad551f218ebca8b739cef25f023c42e74685b263fe84",
       "status": "modified",
-      "pr": 378,
-      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
+      "pr": 379,
+      "note": "PR #379 bind scope-excluded accessions across readers and validator (#165)"
     },
     "tests/test_nvda_retained_window_pg16.py": {
       "sha256": "9c048959636f4d37030d8169f856a471b7b8a7a939dbc8b7e480ddac430ccba3",
@@ -1286,6 +1290,13 @@
       "size_bytes": 8399,
       "originating_pr_number": 378,
       "governing_requirement": "PR #378: offline tests for Batch 2 manifest SHA, CIK membership, 15m/4/40 bounds, and restart caps (#165)"
+    },
+    "tests/test_brkb_scoped_reader_exclusion.py": {
+      "operation": "A",
+      "originating_pr_number": 379,
+      "governing_requirement": "PR #379: unit and PG16 tests for 17-to-13 BRK-B scoped exclusion and isolation (#165)",
+      "sha256": "36f2e2551e9cdee4a988147de43817b79aac6d3771c43eeb85e4f8eecb059a3d",
+      "size_bytes": 19686
     }
   },
   "qualification_framework_files": {
@@ -1295,9 +1306,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #378 (incl. #364, #369..#377)",
-      "sha256": "a7f2c5a7623636dce640cfe75a5bc97109c7d9427b3e6ee5d6b64f2615c41ce9",
-      "size_bytes": 58426
+      "description": "Hardened diff integrity validation with approved PR registry through PR #379 (incl. #364, #369..#378)",
+      "sha256": "c3aa4c6628ea942d3363ad551f218ebca8b739cef25f023c42e74685b263fe84",
+      "size_bytes": 58431
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",

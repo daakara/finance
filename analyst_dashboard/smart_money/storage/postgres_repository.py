@@ -2619,11 +2619,22 @@ class PostgresSmartMoneyRepository:
             )
             cur.execute(effective_query, params)
             rows = cur.fetchall()
+            cik_to_excluded: Dict[str, Set[str]] = {}
+            candidate_ciks = set(resolved_ciks)
+            for r in rows:
+                rc = r.get("issuer_cik")
+                if rc:
+                    candidate_ciks.add(str(rc).strip().zfill(10))
+            for cand_cik in sorted(candidate_ciks):
+                if cand_cik:
+                    cik_to_excluded[cand_cik] = load_scope_excluded_accessions(cur, issuer_cik=cand_cik)
+
             out: Dict[str, List[Dict[str, Any]]] = {s: [] for s in clean_symbols}
             for r in rows:
                 row_dict = dict(r)
                 row_sym = str(row_dict.get("symbol") or "").upper().strip()
                 row_cik = str(row_dict.get("issuer_cik") or "").strip().zfill(10) if row_dict.get("issuer_cik") else None
+                row_acc = str(row_dict.get("accession_number") or "").strip()
                 matched_syms = [
                     s for s in clean_symbols
                     if s == row_sym or (row_cik is not None and sym_to_cik.get(s) == row_cik)
@@ -2631,6 +2642,9 @@ class PostgresSmartMoneyRepository:
                 if not matched_syms and row_sym:
                     matched_syms = [row_sym]
                 for target_sym in matched_syms:
+                    bound_cik = sym_to_cik.get(target_sym) or row_cik
+                    if bound_cik and row_acc in cik_to_excluded.get(bound_cik, ()):
+                        continue
                     out.setdefault(target_sym, []).append(row_dict)
             return out
 

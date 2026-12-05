@@ -2421,6 +2421,12 @@ class SmartMoneyEngine:
                                     from analyst_dashboard.smart_money.storage.postgres_repository import load_scope_excluded_accessions
 
                                     scope_excluded = load_scope_excluded_accessions(pg_cur, issuer_cik=sec_cik)
+                                    if scope_excluded:
+                                        sec_rows = [
+                                            r
+                                            for r in sec_rows
+                                            if (r["accession_number"] if isinstance(r, dict) else r[1]) not in scope_excluded
+                                        ]
                                     pg_cur.execute(
                                         """
                                         SELECT g.accession_number
