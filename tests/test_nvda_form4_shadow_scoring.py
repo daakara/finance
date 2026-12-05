@@ -148,3 +148,36 @@ def test_distinguishes_certified_zero_activity_vs_empty_eligible_trade_set():
         assert r_tax["sec_form4_status"] == "EMPTY_ELIGIBLE_TRADE_SET"
         assert r_tax["smart_money_pillar"]["pointContribution"] == 0.0
         assert r_zero["confluenceScore"] == r_tax["confluenceScore"]
+
+
+def test_inventory_scoping_ignores_pre_window_holding_only_and_fails_closed_on_missing():
+    with patch.dict(os.environ, {"ARX_NVDA_FORM4_SHADOW_SCORING": "true"}):
+        env = _complete_buy_envelope()
+        env["receipt_accession_inventory"] = ["0001045810-26-000901"]
+        # Pre-window holding-only filing (like 2026-08-24) with no parsed transactions must be ignored
+        env["items"].append({
+            "form": "4",
+            "filing_date": "2026-08-24",
+            "accession_number": "0001347842-26-000015",
+            "has_ledger_public_availability": True,
+            "has_parsed_transaction": False,
+            "transactions": [],
+        })
+        res = analytics_mod.evaluate_nvda_form4_shadow_score(
+            "NVDA", env, MOCK_TECH, MOCK_FUND, None, MOCK_MACRO, MOCK_FUND_PROV
+        )
+        assert res["shadow_scored"] is True
+        assert res["smart_money_pillar"]["score"] == 90.0
+
+        # Missing required in-window accession (e.g. truncated by preview limit) must fail closed
+        env_missing = _complete_buy_envelope()
+        env_missing["receipt_accession_inventory"] = [
+            "0001045810-26-000901",
+            "0001045810-26-000902",
+        ]
+        env_missing["receipt_inventory_count"] = 2
+        res_missing = analytics_mod.evaluate_nvda_form4_shadow_score(
+            "NVDA", env_missing, MOCK_TECH, MOCK_FUND, None, MOCK_MACRO, MOCK_FUND_PROV
+        )
+        assert res_missing["shadow_scored"] is False
+        assert res_missing["reason"] == "MISSING_REQUIRED_INVENTORY_ACCESSIONS:0001045810-26-000902"

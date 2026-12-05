@@ -847,18 +847,74 @@ class PostgresSmartMoneyRepository:
             )
         return event_id
 
-    def count_doc_verify_attempts(self, budget_key: str) -> int:
-        """Count cumulative persisted HTTP attempts for a read-only doc verification budget key."""
+    def _count_budget_attempts(self, *, event_type: str, key_field: str, budget_key: str) -> int:
+        """Count cumulative persisted HTTP attempts for a read-only budget key."""
         with transaction(dsn=self.dsn) as cur:
             cur.execute(
-                """SELECT COUNT(*) AS n
+                f"""SELECT COUNT(*) AS n
                    FROM sm_audit_events
-                   WHERE event_type = 'SEC_DOC_VERIFICATION_ATTEMPT'
-                     AND payload->>'doc_verify_budget_key' = %s""",
-                (str(budget_key),),
+                   WHERE event_type = %s
+                     AND payload->>'{key_field}' = %s""",
+                (event_type, str(budget_key)),
             )
             row = cur.fetchone()
             return int(row["n"]) if row else 0
+
+    def _reserve_budget_attempt(
+        self,
+        *,
+        event_type: str,
+        lock_prefix: str,
+        key_field: str,
+        budget_key: str,
+        grant_id: str,
+        effective_max: int,
+        error_code: str,
+        payload: Dict[str, Any],
+    ) -> int:
+        """Atomically check remaining budget and commit a pre-send attempt reservation."""
+        from analyst_dashboard.smart_money.cohort_catalog import evidence_sha256
+        from analyst_dashboard.smart_money.continuous_pipeline import ContinuousBudgetExceededError
+
+        lock_key = f"{lock_prefix}:{budget_key}"
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (lock_key,))
+            cur.execute(
+                f"""SELECT COUNT(*) AS n
+                   FROM sm_audit_events
+                   WHERE event_type = %s
+                     AND payload->>'{key_field}' = %s""",
+                (event_type, str(budget_key)),
+            )
+            row = cur.fetchone()
+            used = int(row["n"]) if row else 0
+            if used >= effective_max:
+                raise ContinuousBudgetExceededError(
+                    f"PILOT_BUDGET_EXCEEDED: {error_code}: Cumulative HTTP attempts "
+                    f"({used}) reached ceiling ({effective_max}) for {budget_key}."
+                )
+            new_total = used + 1
+            event_id = str(uuid.uuid4())
+            enriched_payload = {
+                **payload,
+                key_field: str(budget_key),
+                "cumulative_attempt_seq": new_total,
+                "phase": "RESERVED_PRE_SEND",
+            }
+            cur.execute(
+                """INSERT INTO sm_audit_events (event_id, event_type, subject_id, payload, event_hash)
+                   VALUES (%s, %s, %s, %s, %s)""",
+                (event_id, event_type, str(grant_id), Json(enriched_payload), evidence_sha256(enriched_payload)),
+            )
+            return new_total
+
+    def count_doc_verify_attempts(self, budget_key: str) -> int:
+        """Count cumulative persisted HTTP attempts for a read-only doc verification budget key."""
+        return self._count_budget_attempts(
+            event_type="SEC_DOC_VERIFICATION_ATTEMPT",
+            key_field="doc_verify_budget_key",
+            budget_key=budget_key,
+        )
 
     def reserve_doc_verify_attempt(
         self,
@@ -869,42 +925,65 @@ class PostgresSmartMoneyRepository:
         payload: Dict[str, Any],
     ) -> int:
         """Atomically check remaining read-only verification budget and commit a pre-send charge."""
-        from analyst_dashboard.smart_money.cohort_catalog import evidence_sha256
         from analyst_dashboard.smart_money.continuous_authorization import BRKB_DOC_VERIFY_MAX_ATTEMPTS
-        from analyst_dashboard.smart_money.continuous_pipeline import ContinuousBudgetExceededError
 
-        effective_max = min(int(max_attempts), BRKB_DOC_VERIFY_MAX_ATTEMPTS)
-        lock_key = f"DOC_VERIFY:{budget_key}"
+        return self._reserve_budget_attempt(
+            event_type="SEC_DOC_VERIFICATION_ATTEMPT",
+            lock_prefix="DOC_VERIFY",
+            key_field="doc_verify_budget_key",
+            budget_key=budget_key,
+            grant_id=grant_id,
+            effective_max=min(int(max_attempts), BRKB_DOC_VERIFY_MAX_ATTEMPTS),
+            error_code="DOC_VERIFY_BUDGET_EXHAUSTED",
+            payload=payload,
+        )
+
+    def count_catalog_discovery_attempts(self, budget_key: str) -> int:
+        """Count cumulative persisted HTTP attempts for a catalog discovery budget key."""
+        return self._count_budget_attempts(
+            event_type="SEC_CATALOG_DISCOVERY_ATTEMPT",
+            key_field="discovery_budget_key",
+            budget_key=budget_key,
+        )
+
+    def count_catalog_discovery_attempts_by_issuer(self, budget_key: str) -> Dict[str, int]:
+        """Count cumulative persisted catalog discovery HTTP attempts grouped by issuer ticker."""
         with transaction(dsn=self.dsn) as cur:
-            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (lock_key,))
             cur.execute(
-                """SELECT COUNT(*) AS n
+                """SELECT UPPER(COALESCE(payload->>'issuer', '')) AS issuer, COUNT(*) AS n
                    FROM sm_audit_events
-                   WHERE event_type = 'SEC_DOC_VERIFICATION_ATTEMPT'
-                     AND payload->>'doc_verify_budget_key' = %s""",
+                   WHERE event_type = 'SEC_CATALOG_DISCOVERY_ATTEMPT'
+                     AND payload->>'discovery_budget_key' = %s
+                   GROUP BY 1""",
                 (str(budget_key),),
             )
-            row = cur.fetchone()
-            used = int(row["n"]) if row else 0
-            if used >= effective_max:
-                raise ContinuousBudgetExceededError(
-                    f"PILOT_BUDGET_EXCEEDED: DOC_VERIFY_BUDGET_EXHAUSTED: Cumulative HTTP attempts "
-                    f"({used}) reached ceiling ({effective_max}) for {budget_key}."
-                )
-            new_total = used + 1
-            event_id = str(uuid.uuid4())
-            enriched_payload = {
-                **payload,
-                "doc_verify_budget_key": str(budget_key),
-                "cumulative_attempt_seq": new_total,
-                "phase": "RESERVED_PRE_SEND",
+            return {
+                str(row["issuer"]): int(row["n"])
+                for row in cur.fetchall()
+                if row and str(row["issuer"]).strip()
             }
-            cur.execute(
-                """INSERT INTO sm_audit_events (event_id, event_type, subject_id, payload, event_hash)
-                   VALUES (%s, 'SEC_DOC_VERIFICATION_ATTEMPT', %s, %s, %s)""",
-                (event_id, str(grant_id), Json(enriched_payload), evidence_sha256(enriched_payload)),
-            )
-            return new_total
+
+    def reserve_catalog_discovery_attempt(
+        self,
+        *,
+        budget_key: str,
+        grant_id: str,
+        max_attempts: int,
+        payload: Dict[str, Any],
+    ) -> int:
+        """Atomically check remaining catalog discovery budget and commit a pre-send charge."""
+        from analyst_dashboard.smart_money.continuous_authorization import EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS
+
+        return self._reserve_budget_attempt(
+            event_type="SEC_CATALOG_DISCOVERY_ATTEMPT",
+            lock_prefix="CATALOG_DISCOVERY",
+            key_field="discovery_budget_key",
+            budget_key=budget_key,
+            grant_id=grant_id,
+            effective_max=min(int(max_attempts), EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS),
+            error_code="CATALOG_DISCOVERY_BUDGET_EXHAUSTED",
+            payload=payload,
+        )
 
     def get_backfill_completed_accessions(
         self,

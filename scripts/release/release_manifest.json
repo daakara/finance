@@ -1,7 +1,7 @@
 {
   "release_candidate_commit": "693ea46d53c151cda20fd526253ef64d5fcee09b",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 150,
+  "total_files": 156,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -86,12 +86,10 @@
       "size_bytes": 5041
     },
     "analyst_dashboard/data/sec_edgar_fetcher.py": {
-      "operation": "M",
-      "originating_pr_number": 369,
-      "originating_commit": "752cc56806c1f253ac5fbe8f7a1ed7d35ccf9a42",
-      "governing_requirement": "PR #369: add default-off ARX_NVDA_FORM4_SHADOW_SCORING flag, receipt inventory count, and strict ledger availability check (#165)",
-      "sha256": "24c77f2c9ffccdaef74557040b1c337db5673c4009a433ec2d7412c0996c0b86",
-      "size_bytes": 113282
+      "sha256": "72954c334afbc81d80eaf7783dad35efa086809e46d9bed95a7aa9c17c68a1cc",
+      "status": "modified",
+      "pr": 371,
+      "note": "PR #371 scope NVDA shadow reader to receipt accession inventory"
     },
     "analyst_dashboard/provenance/evidence_contract.py": {
       "operation": "M",
@@ -169,17 +167,17 @@
       "operation": "M",
       "originating_pr_number": 353,
       "originating_commit": "823536ebe5e4b3e92b3382f3f3ec2d7a71e3642d",
-      "governing_requirement": "PR #353: isolated one-shot read-only BRK-B document verification path (#165)",
-      "sha256": "4b9f2493e5fa9198e8b5bd489a40780e11b010a7b59c10d42b971ba56aa7d1f2",
-      "size_bytes": 13124
+      "governing_requirement": "PR #370: 2-CIK expansion catalog discovery authorization scope (#165)",
+      "sha256": "a5ceda3a28867a719a826a1a2725833b4969d5f309870ae46a303fb9da59f648",
+      "size_bytes": 16438
     },
     "analyst_dashboard/smart_money/continuous_pipeline.py": {
       "operation": "M",
       "originating_pr_number": 353,
       "originating_commit": "823536ebe5e4b3e92b3382f3f3ec2d7a71e3642d",
-      "governing_requirement": "PR #353: isolated one-shot read-only BRK-B document verification path (#165)",
-      "sha256": "995c590b676737b6648695882b1eea3a8ed4bd6667b6b8d30a17cce1bcdc1f28",
-      "size_bytes": 130660
+      "governing_requirement": "PR #370: wire-level cap support for 2-CIK expansion catalog discovery (#165)",
+      "sha256": "5b5ff4aecd7bbe7658c798819799473842a1cb33a83964f4dcdc29c4d3fd2fad",
+      "size_bytes": 131240
     },
     "analyst_dashboard/smart_money/historical_backfill.py": {
       "operation": "A",
@@ -215,11 +213,11 @@
     },
     "analyst_dashboard/smart_money/storage/postgres_repository.py": {
       "operation": "M",
-      "originating_pr_number": 364,
+      "originating_pr_number": 372,
       "originating_commit": "065101fa",
-      "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
-      "sha256": "9ab9a02fb71c3e0c3c67a0bf7e7c0f61aa1c39e39a99c764f961fb965978b6de",
-      "size_bytes": 171952
+      "governing_requirement": "PR #372: count catalog discovery attempts by issuer (#165)",
+      "sha256": "f012bcbc42647b7e80a0ab091036dc974ed40163bf20e00a100c7e7b86c66b05",
+      "size_bytes": 174951
     },
     "analyst_dashboard/smart_money/worker.py": {
       "operation": "M",
@@ -238,12 +236,10 @@
       "size_bytes": 15605
     },
     "api/routes/analytics.py": {
-      "operation": "M",
-      "originating_pr_number": 369,
-      "originating_commit": "66940fd315fd4be8b0d2c29cd4aa56a6c9854cf8",
-      "governing_requirement": "PR #369: add isolated evaluate_nvda_form4_shadow_score observer without mutating public analytics response (#165)",
-      "sha256": "a5cc120bf8c2b27e83a22eafc5b8d3c6d3d8515018fa74c5a654421816912d53",
-      "size_bytes": 106536
+      "sha256": "37224723d865c1fb10ec0b694563e380f1cb4c79882d40eb6a46e8cef8e6518f",
+      "status": "modified",
+      "pr": 371,
+      "note": "PR #371 shadow provenance error propagation"
     },
     "api/routes/market.py": {
       "operation": "M",
@@ -1198,18 +1194,16 @@
       "size_bytes": 14237
     },
     "tests/test_nvda_form4_shadow_scoring.py": {
-      "operation": "A",
-      "sha256": "0e4b676e0d44f745a8942e2438dbc15bd826e817cb27aa7ed08842d2ea9e748d",
-      "size_bytes": 6259,
-      "originating_pr_number": 369,
-      "governing_requirement": "PR #369: unit tests for default-off NVDA-only Form 4 shadow scoring and fail-closed guards (#165)"
+      "sha256": "f0d7ed98bc9be1fe04dcc46e0731120e59979ef9c483165e9021b54f64d72355",
+      "status": "modified",
+      "pr": 371,
+      "note": "PR #371 shadow accession inventory unit tests"
     },
     ".github/workflows/sm-backup-pg16-compat.yml": {
-      "operation": "M",
-      "sha256": "c70afada036d1662cc90a71eade99288a4aac7d9a45283f420ef629dac042e10",
-      "size_bytes": 2847,
-      "originating_pr_number": 369,
-      "governing_requirement": "PR #369: run PG16 real-route parity and zero-row certified-zero tests in CI (#165)"
+      "sha256": "7644d7c0eb6a6284f0ba081e5002e6ee7c8a5a1128594179a12f5c4412173105",
+      "status": "modified",
+      "pr": 371,
+      "note": "PR #371 PG16 NVDA retained window replay"
     },
     "tests/test_nvda_form4_shadow_pg16_route.py": {
       "operation": "A",
@@ -1217,6 +1211,32 @@
       "size_bytes": 15582,
       "originating_pr_number": 369,
       "governing_requirement": "PR #369: PG16 real-route parity and zero-row certified-zero integration tests (#165)"
+    },
+    "analyst_dashboard/smart_money/expansion_catalog_discovery.py": {
+      "operation": "A",
+      "sha256": "7e78a2ad5f02964b7d5d35701c6e9d29c45e81203cd25c1a0a60dd2497ed8f6e",
+      "size_bytes": 19499,
+      "originating_pr_number": 372,
+      "governing_requirement": "PR #372: retain 90d Form 4/4-A entries, unresolved amendment links, and per-CIK prior caps (#165)"
+    },
+    "tests/test_expansion_catalog_discovery.py": {
+      "operation": "A",
+      "sha256": "0950d9b342f36dce468c0d322a18787023bf9b07182e30526828f4712cf06b08",
+      "size_bytes": 23345,
+      "originating_pr_number": 372,
+      "governing_requirement": "PR #372: tests for 90d cutoff, unresolved 4/A links, and per-CIK prior caps (#165)"
+    },
+    "scripts/release/rq02_diff_integrity.py": {
+      "sha256": "3520244a7af6b420b10396a4e9330067d62a9012a74002f81224f54ac43c094f",
+      "status": "modified",
+      "pr": 374,
+      "note": "PR #371 + PR #372 + PR #374 APPROVED_PRS"
+    },
+    "tests/test_nvda_retained_window_pg16.py": {
+      "sha256": "9c048959636f4d37030d8169f856a471b7b8a7a939dbc8b7e480ddac430ccba3",
+      "status": "added",
+      "pr": 371,
+      "note": "PR #371 synthetic PG16 retained window replay test"
     },
     "analyst_dashboard/data/market_db.py": {
       "operation": "M",
@@ -1247,9 +1267,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #374 (incl. #364, #369)",
-      "sha256": "745ecc4759551489341b5a5274cdcbff052cffab51bd0b61f95283279d31fc93",
-      "size_bytes": 58386
+      "description": "Hardened diff integrity validation with approved PR registry through PR #374 (incl. #364, #369, #370, #371, #372)",
+      "sha256": "3520244a7af6b420b10396a4e9330067d62a9012a74002f81224f54ac43c094f",
+      "size_bytes": 58401
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",

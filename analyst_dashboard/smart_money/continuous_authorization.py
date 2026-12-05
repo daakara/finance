@@ -24,10 +24,30 @@ SCOPE_TRIAL_2 = "RECURRING_2_ISSUER_FORM4_TRIAL"
 SCOPE_TRIAL_10 = "RECURRING_10_ISSUER_FORM4_PILOT"
 SCOPE_HISTORICAL_BACKFILL = "HISTORICAL_BACKFILL"
 SCOPE_BRKB_DOC_VERIFY = "BRKB_DOC_VERIFICATION_READ_ONLY"
+SCOPE_EXPANSION_CATALOG_DISCOVERY = "EXPANSION_2_CIK_CATALOG_DISCOVERY"
 HISTORICAL_BACKFILL_MAX_WINDOW_SECONDS = 15 * 60
 HISTORICAL_BACKFILL_MAX_ATTEMPTS = 12
 BRKB_DOC_VERIFY_MAX_WINDOW_SECONDS = 15 * 60
 BRKB_DOC_VERIFY_MAX_ATTEMPTS = 4
+EXPANSION_DISCOVERY_UNIVERSE_ID = "UB-ARX-EXPANSION-500-20261108"
+EXPANSION_DISCOVERY_MAX_WINDOW_SECONDS = 15 * 60
+EXPANSION_DISCOVERY_MAX_PER_CIK_ATTEMPTS = 4
+EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS = 8
+EXPANSION_DISCOVERY_CIKS: dict[str, str] = {
+    "FOX": "0001754301",
+    "NWS": "0001564708",
+}
+EXPANSION_DISCOVERY_ALIAS_PAIRS: dict[str, tuple[str, ...]] = {
+    "0001754301": ("FOX", "FOXA"),
+    "0001564708": ("NWS", "NWSA"),
+}
+EXPANSION_DISCOVERY_ALLOWLIST_SHA256 = hashlib.sha256(
+    json.dumps(
+        [{"cik": "0001564708", "ticker": "NWS"}, {"cik": "0001754301", "ticker": "FOX"}],
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+).hexdigest()
 BRKB_DOC_VERIFY_TICKER = "BRK-B"
 BRKB_DOC_VERIFY_CIK = "0001067983"
 BRKB_DOC_VERIFY_TARGETS: dict[str, str] = {
@@ -116,6 +136,23 @@ def parse_backfill_allowlist(env: Mapping[str, str] | None = None) -> tuple[str,
     return tuple(accessions)
 
 
+def parse_discovery_caps(env: Mapping[str, str] | None = None) -> tuple[int, int]:
+    """Validate optional per-CIK and total wire-request caps for expansion catalog discovery."""
+    values = os.environ if env is None else env
+    raw_per_cik = (values.get("ARX_DISCOVERY_MAX_PER_CIK") or str(EXPANSION_DISCOVERY_MAX_PER_CIK_ATTEMPTS)).strip()
+    raw_total = (values.get("ARX_DISCOVERY_MAX_TOTAL") or str(EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS)).strip()
+    try:
+        per_cik = int(raw_per_cik)
+        total = int(raw_total)
+    except ValueError as exc:
+        raise RuntimeError("DISCOVERY_CAP_INVALID") from exc
+    if per_cik <= 0 or per_cik > EXPANSION_DISCOVERY_MAX_PER_CIK_ATTEMPTS:
+        raise RuntimeError("DISCOVERY_PER_CIK_CAP_EXCEEDED")
+    if total <= 0 or total > EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS or per_cik > total:
+        raise RuntimeError("DISCOVERY_TOTAL_CAP_EXCEEDED")
+    return per_cik, total
+
+
 def cohort_pilot_grant_window(values: Mapping[str, str]) -> tuple[datetime, datetime]:
     issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
     expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
@@ -201,10 +238,16 @@ def require_continuous_authorization(
         SCOPE_TRIAL_10,
         SCOPE_HISTORICAL_BACKFILL,
         SCOPE_BRKB_DOC_VERIFY,
+        SCOPE_EXPANSION_CATALOG_DISCOVERY,
     ):
         raise RuntimeError("CONTINUOUS_AUTH_SCOPE_MISMATCH")
 
-    if values.get("ARX_CONTINUOUS_AUTH_UNIVERSE_ID") != _UNIVERSE:
+    expected_universe = (
+        EXPANSION_DISCOVERY_UNIVERSE_ID
+        if scope == SCOPE_EXPANSION_CATALOG_DISCOVERY
+        else _UNIVERSE
+    )
+    if values.get("ARX_CONTINUOUS_AUTH_UNIVERSE_ID") != expected_universe:
         raise RuntimeError("CONTINUOUS_AUTH_UNIVERSE_MISMATCH")
 
     grant_id = values.get("ARX_CONTINUOUS_AUTH_ID", "")
@@ -270,6 +313,24 @@ def require_continuous_authorization(
             raise RuntimeError("DOC_VERIFY_ALLOWLIST_MISMATCH")
         issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
         expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
+    elif scope == SCOPE_EXPANSION_CATALOG_DISCOVERY:
+        if not issuers or len(issuers) != len(EXPANSION_DISCOVERY_CIKS):
+            raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+        seen_ciks: dict[str, str] = {}
+        for item in issuers:
+            t = (item.get("ticker") or "").strip().upper()
+            c = str(item.get("cik", "")).strip().zfill(10)
+            if t not in EXPANSION_DISCOVERY_CIKS or EXPANSION_DISCOVERY_CIKS[t] != c:
+                raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+            seen_ciks[t] = c
+        if seen_ciks != EXPANSION_DISCOVERY_CIKS:
+            raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+        allowlist_sha = (values.get("ARX_DISCOVERY_ALLOWLIST_SHA256") or "").strip().lower()
+        if allowlist_sha != EXPANSION_DISCOVERY_ALLOWLIST_SHA256:
+            raise RuntimeError("DISCOVERY_ALLOWLIST_MISMATCH")
+        parse_discovery_caps(values)
+        issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
+        expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
     else:
         issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
         expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
@@ -283,7 +344,11 @@ def require_continuous_authorization(
         else (
             BRKB_DOC_VERIFY_MAX_WINDOW_SECONDS
             if scope == SCOPE_BRKB_DOC_VERIFY
-            else _MAX_SECONDS
+            else (
+                EXPANSION_DISCOVERY_MAX_WINDOW_SECONDS
+                if scope == SCOPE_EXPANSION_CATALOG_DISCOVERY
+                else _MAX_SECONDS
+            )
         )
     )
     if window <= 0 or window > max_window:
@@ -293,7 +358,11 @@ def require_continuous_authorization(
             else (
                 "DOC_VERIFY_WINDOW_EXCEEDED"
                 if scope == SCOPE_BRKB_DOC_VERIFY and window > max_window
-                else "CONTINUOUS_AUTH_WINDOW_INVALID"
+                else (
+                    "DISCOVERY_WINDOW_EXCEEDED"
+                    if scope == SCOPE_EXPANSION_CATALOG_DISCOVERY and window > max_window
+                    else "CONTINUOUS_AUTH_WINDOW_INVALID"
+                )
             )
         )
     if current < issued:
