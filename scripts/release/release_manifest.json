@@ -1204,10 +1204,10 @@
     },
     "analyst_dashboard/smart_money/expansion_catalog_discovery.py": {
       "operation": "A",
-      "sha256": "b09d4b943db9564b4793163a495af6b9c96fbd9a044bb758692326835455b26e",
-      "size_bytes": 29552,
-      "originating_pr_number": 381,
-      "governing_requirement": "PR #381: BRK-B (0001067983) single-CIK catalog-only manifest discovery with 4-wire cap (#165)"
+      "sha256": "9c6f872ae6620c5c5c83efe99d59da9e44dcd806009eb4be7a1ae1bb976d1ba5",
+      "size_bytes": 34699,
+      "originating_pr_number": 382,
+      "governing_requirement": "PR #382: manifest-bound BRK-B holdback re-enumeration helper (#165)"
     },
     "tests/test_expansion_catalog_discovery.py": {
       "operation": "A",
@@ -1217,10 +1217,10 @@
       "governing_requirement": "PR #377: mocked SEC tests for 24h holdback, ledger preservation, and cutoff stability (#165)"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "sha256": "75235596f2351b68ed73dced09fedf679b7c3826e30d0d8d0c75d8c66db72bf5",
+      "sha256": "224995145e5d56198e0125633628cbd764955e67193fc9100e8b4cf8941c715a",
       "status": "modified",
-      "pr": 381,
-      "note": "PR #381 BRK-B single-CIK catalog discovery manifest (#165)"
+      "pr": 382,
+      "note": "PR #382 manifest-bound BRK-B holdback helper (#165)"
     },
     "tests/test_nvda_retained_window_pg16.py": {
       "sha256": "9c048959636f4d37030d8169f856a471b7b8a7a939dbc8b7e480ddac430ccba3",
@@ -1286,10 +1286,10 @@
     },
     "tests/test_expansion_manifest_discovery.py": {
       "operation": "A",
-      "sha256": "0916d56177eeb0f610d142db2730483fcd21f074bdb96ce6d8abb24abc13b385",
-      "size_bytes": 14508,
-      "originating_pr_number": 381,
-      "governing_requirement": "PR #381: BRK-B (0001067983) single-CIK catalog-only manifest discovery with 4-wire cap (#165)"
+      "sha256": "e24f870ecce067be7a53b1b881f1e1fd96b8250d557d8e905884de0bb86b08c2",
+      "size_bytes": 21748,
+      "originating_pr_number": 382,
+      "governing_requirement": "PR #382: manifest-bound BRK-B holdback re-enumeration helper (#165)"
     },
     "tests/test_brkb_scoped_reader_exclusion.py": {
       "operation": "A",
@@ -1377,10 +1377,10 @@
     },
     "docs/research/UB-ARX-BRKB-90D-REFRESH-MANIFEST.json": {
       "operation": "A",
-      "originating_pr_number": 381,
-      "governing_requirement": "PR #381: BRK-B (0001067983) single-CIK catalog-only manifest discovery with 4-wire cap (#165)",
-      "sha256": "aed91cc16eeb8e46ae804a731227a94203076177b0807720f724aa2ba7b91c8d",
-      "size_bytes": 781
+      "originating_pr_number": 382,
+      "governing_requirement": "PR #382: manifest-bound BRK-B holdback re-enumeration helper (#165)",
+      "sha256": "57394eef713868fab0bdbefd57fbba6472e183b46fe23845cd0d1e60d432e7a0",
+      "size_bytes": 1233
     }
   },
   "qualification_framework_files": {
@@ -1391,8 +1391,8 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "description": "Hardened diff integrity validation with approved PR registry through PR #380 (incl. #364, #369..#379)",
-      "sha256": "75235596f2351b68ed73dced09fedf679b7c3826e30d0d8d0c75d8c66db72bf5",
-      "size_bytes": 58441
+      "sha256": "224995145e5d56198e0125633628cbd764955e67193fc9100e8b4cf8941c715a",
+      "size_bytes": 58446
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",

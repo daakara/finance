@@ -669,3 +669,115 @@ def run_expansion_holdback_reenumeration(
         "discovery": discovery,
         "inventory_90d": inventory_90d,
     }
+
+
+def run_manifest_holdback_reenumeration(
+    *,
+    manifest_path: str | Path,
+    repository: Optional[Any] = None,
+    dsn: Optional[str] = None,
+    rate_limiter: Optional[Any] = None,
+    allow_test_mode: bool = False,
+    session_factory: Optional[Any] = None,
+    max_retries_per_url: int = 1,
+    now: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    """Run manifest-bound post-holdback catalog re-enumeration and compare exact cutoff accessions.
+
+    Reuses ``run_expansion_manifest_discovery`` and the existing manifest budget key.
+    Requires elapsed holdback, exhausted pagination, and exact accession-set equality;
+    leaves certification ``PENDING`` if pagination is incomplete or any accession differs.
+    """
+    if os.environ.get("ARX_EMERGENCY_STOP_ACTIVE", "").strip().upper() in ("TRUE", "1", "YES"):
+        raise RuntimeError("EMERGENCY_STOP_ACTIVE")
+
+    loaded = load_and_verify_discovery_manifest(manifest_path)
+    manifest = loaded["manifest"]
+    allowlist_sha = loaded["allowlist_sha256"]
+    review_window = manifest.get("review_window") or {}
+    baseline = manifest.get("retained_baseline") or {}
+    window_start_iso = str(review_window.get("start_utc") or "").strip()
+    window_end_iso = str(review_window.get("end_utc") or "").strip()
+    window_days = int(review_window.get("window_days") or 90)
+    holdback_start_iso = str(baseline.get("holdback_start_utc") or window_end_iso).strip()
+    expected_accessions = [str(a).strip() for a in (baseline.get("expected_accessions") or []) if str(a).strip()]
+
+    if not window_start_iso or not window_end_iso or not expected_accessions:
+        raise RuntimeError("MANIFEST_HOLDBACK_ANCHOR_MISSING")
+    expected_set = set(expected_accessions)
+
+    current_utc = now or datetime.now(timezone.utc)
+    if current_utc.tzinfo is None:
+        raise RuntimeError("HOLDBACK_CLOCK_INVALID")
+    holdback_dt = _parse_utc_ts(holdback_start_iso)
+    cutoff_dt = _parse_utc_ts(window_end_iso)
+    if holdback_dt is None or cutoff_dt is None:
+        raise RuntimeError("MANIFEST_HOLDBACK_ANCHOR_INVALID")
+    earliest_eligible = max(holdback_dt, cutoff_dt) + timedelta(seconds=EXPANSION_HOLDBACK_SECONDS)
+    if current_utc < earliest_eligible:
+        raise RuntimeError(f"HOLDBACK_WINDOW_NOT_ELAPSED: {','.join(loaded['issuer_ciks'].values())}")
+
+    discovery = run_expansion_manifest_discovery(
+        manifest_path=manifest_path,
+        repository=repository,
+        dsn=dsn,
+        rate_limiter=rate_limiter,
+        allow_test_mode=allow_test_mode,
+        session_factory=session_factory,
+        max_retries_per_url=max_retries_per_url,
+        now=current_utc,
+    )
+    cutoff_overrides = {cik: window_end_iso for cik in loaded["issuer_ciks"].values()}
+    inventory_90d = build_90d_form4_inventory(
+        discovery,
+        window_days=window_days,
+        cutoff_overrides=cutoff_overrides,
+    )
+    inv_by_cik = {item["cik"]: item for item in inventory_90d["per_cik"]}
+
+    issuer_comparisons: Dict[str, Dict[str, Any]] = {}
+    for ticker, cik in loaded["issuer_ciks"].items():
+        inv_item = inv_by_cik.get(cik) or {}
+        observed_set = {str(e["accession_number"]).strip() for e in (inv_item.get("entries") or [])}
+        added = sorted(observed_set - expected_set)
+        missing = sorted(expected_set - observed_set)
+        pagination_ok = bool(inv_item.get("pagination_exhausted")) and inv_item.get("inventory_status") == "COMPLETE"
+        reasons: List[str] = []
+        if not pagination_ok:
+            reasons.append("PAGINATION_INCOMPLETE")
+        if added or missing:
+            reasons.append("INVENTORY_CHANGED")
+        eligible = pagination_ok and not added and not missing
+        issuer_comparisons[ticker] = {
+            "cik": cik,
+            "ticker": ticker,
+            "window_start_utc": window_start_iso,
+            "cutoff_utc": window_end_iso,
+            "expected_count": len(expected_set),
+            "observed_count": len(observed_set),
+            "pagination_exhausted": pagination_ok,
+            "added_accessions": added,
+            "missing_accessions": missing,
+            "stable": eligible,
+            "certification_status": "ELIGIBLE" if eligible else "PENDING",
+            "pending_reasons": reasons,
+        }
+
+    all_eligible = bool(issuer_comparisons) and all(
+        v["certification_status"] == "ELIGIBLE" for v in issuer_comparisons.values()
+    )
+    budget_key = f"{SCOPE_EXPANSION_MANIFEST_DISCOVERY}:{EXPANSION_DISCOVERY_UNIVERSE_ID}:{allowlist_sha}"
+    return {
+        "scope": SCOPE_EXPANSION_MANIFEST_DISCOVERY,
+        "budget_key": budget_key,
+        "allowlist_sha256": allowlist_sha,
+        "holdback_seconds": EXPANSION_HOLDBACK_SECONDS,
+        "holdback_start_utc": holdback_start_iso,
+        "earliest_eligible_utc": earliest_eligible.isoformat(),
+        "evaluated_at_utc": current_utc.isoformat(),
+        "certification_status": "ELIGIBLE" if all_eligible else "PENDING",
+        "eligible_for_certification": all_eligible,
+        "issuer_comparisons": issuer_comparisons,
+        "discovery": discovery,
+        "inventory_90d": inventory_90d,
+    }

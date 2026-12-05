@@ -19,6 +19,7 @@ from analyst_dashboard.smart_money.continuous_authorization import (
 from analyst_dashboard.smart_money.expansion_catalog_discovery import (
     load_and_verify_discovery_manifest,
     run_expansion_manifest_discovery,
+    run_manifest_holdback_reenumeration,
 )
 
 BATCH2_MANIFEST_PATH = Path("docs/research/UB-ARX-EXPANSION-BATCH2-10-ISSUER-MANIFEST.json")
@@ -340,3 +341,174 @@ def test_brkb_4_wire_cap_counts_pagination_redirects_retries_and_restarts(
     assert res2["total_wire_requests_this_run"] == 0
     assert res2["cumulative_wire_requests"] == 4
     assert repo.count_catalog_discovery_attempts(budget_key) == 4
+
+
+def _brkb_holdback_env(now_utc: datetime) -> Dict[str, str]:
+    env = _brkb_manifest_env()
+    env["ARX_CONTINUOUS_AUTH_ISSUED_AT"] = (now_utc - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    env["ARX_CONTINUOUS_AUTH_EXPIRES_AT"] = (now_utc + timedelta(minutes=14)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return env
+
+
+def _brkb_12_recent_payload(accessions: List[str], *, overflow_files: List[Dict[str, str]] | None = None) -> Dict[str, Any]:
+    return {
+        "filings": {
+            "recent": _brkb_page_block(accessions),
+            "files": overflow_files or [],
+        }
+    }
+
+
+def _brkb_page_block(accessions: List[str]) -> Dict[str, Any]:
+    return {
+        "form": ["4"] * len(accessions),
+        "accessionNumber": accessions,
+        "acceptanceDateTime": ["2026-11-19T23:15:11.000Z"] * len(accessions),
+        "filingDate": ["2026-11-19"] * len(accessions),
+        "primaryDocument": ["xslF345X06/ownership.xml"] * len(accessions),
+    }
+
+
+def _elapsed_brkb_manifest(tmp_path: Path, now_utc: datetime) -> Path:
+    raw = json.loads(BRKB_MANIFEST_PATH.read_text())
+    elapsed_end = now_utc - timedelta(hours=25)
+    raw["review_window"]["end_utc"] = elapsed_end.strftime("%Y-%m-%dT%H:%M:%SZ")
+    raw["review_window"]["start_utc"] = (elapsed_end - timedelta(days=90)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    raw["retained_baseline"]["holdback_start_utc"] = elapsed_end.strftime("%Y-%m-%dT%H:%M:%SZ")
+    p = tmp_path / "brkb_elapsed.json"
+    p.write_text(json.dumps(raw))
+    return p
+
+
+def test_brkb_holdback_rejects_before_24h_elapsed(monkeypatch: pytest.MonkeyPatch) -> None:
+    early = datetime(2026, 12, 6, 21, 34, 0, tzinfo=timezone.utc)
+    for k, v in _brkb_holdback_env(early).items():
+        monkeypatch.setenv(k, v)
+
+    called = False
+
+    def fail_send(self: requests.Session, request: requests.PreparedRequest, **kwargs: Any) -> requests.Response:
+        nonlocal called
+        called = True
+        raise AssertionError("SEC request must not fire before holdback elapses")
+
+    monkeypatch.setattr(requests.Session, "send", fail_send)
+    with pytest.raises(RuntimeError, match="HOLDBACK_WINDOW_NOT_ELAPSED"):
+        run_manifest_holdback_reenumeration(
+            manifest_path=BRKB_MANIFEST_PATH,
+            repository=_RestartableManifestRepo(),
+            now=early,
+        )
+    assert called is False
+
+
+def test_brkb_holdback_passes_with_2_remaining_budget_and_exact_12_accessions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    eligible_now = datetime.now(timezone.utc)
+    for k, v in _brkb_holdback_env(eligible_now).items():
+        monkeypatch.setenv(k, v)
+
+    manifest = _elapsed_brkb_manifest(tmp_path, eligible_now)
+    expected_12 = json.loads(manifest.read_text())["retained_baseline"]["expected_accessions"]
+    repo = _RestartableManifestRepo()
+    budget_key = f"{SCOPE_EXPANSION_MANIFEST_DISCOVERY}:{EXPANSION_DISCOVERY_UNIVERSE_ID}:{BRKB_CATALOG_REFRESH_ALLOWLIST_SHA256}"
+    repo.counts[budget_key] = {"BRK-B": 2}
+
+    def fake_send(self: requests.Session, request: requests.PreparedRequest, **kwargs: Any) -> requests.Response:
+        url = str(request.url)
+        if "CIK0001067983.json" in url:
+            return _make_response(
+                200,
+                _brkb_12_recent_payload(
+                    expected_12[:8],
+                    overflow_files=[{"name": "CIK0001067983-submissions-001.json"}],
+                ),
+            )
+        return _make_response(200, _brkb_page_block(expected_12[8:]))
+
+    monkeypatch.setattr(requests.Session, "send", fake_send)
+    res = run_manifest_holdback_reenumeration(
+        manifest_path=manifest,
+        repository=repo,
+        max_retries_per_url=0,
+        now=eligible_now,
+    )
+    assert res["eligible_for_certification"] is True
+    assert res["certification_status"] == "ELIGIBLE"
+    assert res["discovery"]["total_wire_requests_this_run"] == 2
+    assert res["discovery"]["cumulative_wire_requests"] == 4
+    comp = res["issuer_comparisons"]["BRK-B"]
+    assert comp["expected_count"] == 12
+    assert comp["observed_count"] == 12
+    assert comp["pagination_exhausted"] is True
+    assert comp["added_accessions"] == []
+    assert comp["missing_accessions"] == []
+
+
+def test_brkb_holdback_incomplete_pagination_leaves_certification_pending(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    eligible_now = datetime.now(timezone.utc)
+    for k, v in _brkb_holdback_env(eligible_now).items():
+        monkeypatch.setenv(k, v)
+
+    manifest = _elapsed_brkb_manifest(tmp_path, eligible_now)
+    expected_12 = json.loads(manifest.read_text())["retained_baseline"]["expected_accessions"]
+    repo = _RestartableManifestRepo()
+    budget_key = f"{SCOPE_EXPANSION_MANIFEST_DISCOVERY}:{EXPANSION_DISCOVERY_UNIVERSE_ID}:{BRKB_CATALOG_REFRESH_ALLOWLIST_SHA256}"
+    repo.counts[budget_key] = {"BRK-B": 3}  # Only 1 remaining -> overflow page blocked
+
+    def fake_send(self: requests.Session, request: requests.PreparedRequest, **kwargs: Any) -> requests.Response:
+        return _make_response(
+            200,
+            _brkb_12_recent_payload(
+                expected_12,
+                overflow_files=[{"name": "CIK0001067983-submissions-001.json"}],
+            ),
+        )
+
+    monkeypatch.setattr(requests.Session, "send", fake_send)
+    res = run_manifest_holdback_reenumeration(
+        manifest_path=manifest,
+        repository=repo,
+        max_retries_per_url=0,
+        now=eligible_now,
+    )
+    assert res["eligible_for_certification"] is False
+    assert res["certification_status"] == "PENDING"
+    comp = res["issuer_comparisons"]["BRK-B"]
+    assert comp["pagination_exhausted"] is False
+    assert "PAGINATION_INCOMPLETE" in comp["pending_reasons"]
+
+
+def test_brkb_holdback_changed_set_leaves_certification_pending(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    eligible_now = datetime.now(timezone.utc)
+    for k, v in _brkb_holdback_env(eligible_now).items():
+        monkeypatch.setenv(k, v)
+
+    manifest = _elapsed_brkb_manifest(tmp_path, eligible_now)
+    expected_12 = json.loads(manifest.read_text())["retained_baseline"]["expected_accessions"]
+    changed = expected_12[:11] + ["0001193125-26-999999"]
+    repo = _RestartableManifestRepo()
+    budget_key = f"{SCOPE_EXPANSION_MANIFEST_DISCOVERY}:{EXPANSION_DISCOVERY_UNIVERSE_ID}:{BRKB_CATALOG_REFRESH_ALLOWLIST_SHA256}"
+    repo.counts[budget_key] = {"BRK-B": 2}
+
+    def fake_send(self: requests.Session, request: requests.PreparedRequest, **kwargs: Any) -> requests.Response:
+        return _make_response(200, _brkb_12_recent_payload(changed))
+
+    monkeypatch.setattr(requests.Session, "send", fake_send)
+    res = run_manifest_holdback_reenumeration(
+        manifest_path=manifest,
+        repository=repo,
+        max_retries_per_url=0,
+        now=eligible_now,
+    )
+    assert res["eligible_for_certification"] is False
+    assert res["certification_status"] == "PENDING"
+    comp = res["issuer_comparisons"]["BRK-B"]
+    assert comp["added_accessions"] == ["0001193125-26-999999"]
+    assert comp["missing_accessions"] == [expected_12[11]]
+    assert "INVENTORY_CHANGED" in comp["pending_reasons"]
