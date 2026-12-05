@@ -76,7 +76,7 @@ class TestPostgresSchemaAndImmutabilityTriggers:
             "company_name": "Amazon.com Inc",
             "filing_date": "2026-10-10",
             "accepted_datetime": "2026-10-10T18:00:00Z",
-            "xml_content": "<xml>test</xml>",
+            "xml_content": "<ownershipDocument><issuer><issuerCik>0001018724</issuerCik></issuer></ownershipDocument>",
             "content_hash": "hash_123",
             "source_url": "https://sec.gov/test",
         }
@@ -341,7 +341,7 @@ class TestDistributedAdvisoryLocksAndConcurrency:
             "company_name": "Amazon.com Inc",
             "filing_date": "2026-10-10",
             "accepted_datetime": "2026-10-10T18:00:00Z",
-            "xml_content": "<xml>content A</xml>",
+            "xml_content": "<ownershipDocument><issuer><issuerCik>0001018724</issuerCik></issuer></ownershipDocument>",
             "content_hash": "hash_AAA",
             "source_url": "https://sec.gov/test",
         }
@@ -364,7 +364,7 @@ class TestPointInTimeAndAmendmentsInPostgres:
         repo.save_raw_filing({
             "accession_number": acc1, "cik": "0009999", "ticker": sym,
             "company_name": "Test PIT Inc", "filing_date": "2026-10-01",
-            "accepted_datetime": "2026-10-01T12:00:00Z", "xml_content": "<xml/>",
+            "accepted_datetime": "2026-10-01T12:00:00Z", "xml_content": "<ownershipDocument><issuer><issuerCik>0009999</issuerCik></issuer></ownershipDocument>",
             "content_hash": "h1", "source_url": "https://sec.gov/1",
         })
         repo.save_availability(acc1, "2026-10-01T14:00:00Z")
@@ -378,7 +378,7 @@ class TestPointInTimeAndAmendmentsInPostgres:
         repo.save_raw_filing({
             "accession_number": acc2, "cik": "0009999", "ticker": sym,
             "company_name": "Test PIT Inc", "filing_date": "2026-10-05",
-            "accepted_datetime": "2026-10-05T12:00:00Z", "xml_content": "<xml/>",
+            "accepted_datetime": "2026-10-05T12:00:00Z", "xml_content": "<ownershipDocument><issuer><issuerCik>0009999</issuerCik></issuer></ownershipDocument>",
             "content_hash": "h2", "source_url": "https://sec.gov/2",
         })
         repo.save_availability(acc2, "2026-10-05T14:00:00Z")

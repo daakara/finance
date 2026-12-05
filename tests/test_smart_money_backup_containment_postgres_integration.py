@@ -187,7 +187,7 @@ def test_real_postgres_17_step_containment_integration(isolated_pg, tmp_path):
         "company_name": "Amazon Com Inc",
         "filing_date": "2026-10-14",
         "accepted_datetime": "2026-10-14 00:30:00",
-        "xml_content": "<xml>amzn_filing_content</xml>",
+        "xml_content": "<ownershipDocument><issuer><issuerCik>0001018724</issuerCik></issuer></ownershipDocument>",
         "content_hash": "hash_amzn_001",
         "source_url": "https://sec.gov/edgar/0001.txt",
     }
@@ -217,7 +217,7 @@ def test_real_postgres_17_step_containment_integration(isolated_pg, tmp_path):
         "company_name": "Apple Inc",
         "filing_date": "2026-10-14",
         "accepted_datetime": "2026-10-14 14:00:00",
-        "xml_content": "<xml>aapl_filing_content</xml>",
+        "xml_content": "<ownershipDocument><issuer><issuerCik>0000320193</issuerCik></issuer></ownershipDocument>",
         "content_hash": "hash_aapl_002",
         "source_url": "https://sec.gov/edgar/0002.txt",
     }

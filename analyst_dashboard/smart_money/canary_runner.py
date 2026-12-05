@@ -959,9 +959,20 @@ class NvdaCanaryRunner:
                     f"SEC_FORM4_PARSE_FAILED: Failed to parse essential issuer metadata from Form 4 XML for {acc_num}."
                 )
 
-            # Strict issuer verification
+            # Strict issuer verification using shared XML issuer-CIK guard
+            from analyst_dashboard.smart_money.form4_parser import verify_form4_xml_issuer_cik
+            try:
+                parsed_cik = verify_form4_xml_issuer_cik(raw_xml, self.cik, accession_number=acc_num)
+            except ValueError as guard_err:
+                err_msg = str(guard_err)
+                if "ISSUER_CIK_MISMATCH" in err_msg:
+                    raise CanarySecurityError(
+                        f"SEC_FORM4_ISSUER_MISMATCH: {err_msg} (canary scope {self.ticker}, CIK {self.cik})"
+                    ) from guard_err
+                raise CanaryDataIntegrityError(
+                    f"SEC_FORM4_PARSE_FAILED: {err_msg}"
+                ) from guard_err
             parsed_ticker = raw_ticker.upper().strip()
-            parsed_cik = str(raw_cik).strip().zfill(10)
             if parsed_ticker != self.ticker or parsed_cik != self.cik:
                 raise CanarySecurityError(
                     f"SEC_FORM4_ISSUER_MISMATCH: Parsed filing issuer ({parsed_ticker}, CIK {parsed_cik}) "
@@ -1071,6 +1082,7 @@ class NvdaCanaryRunner:
                             "source_url": source_url,
                         },
                         conn=conn,
+                        enforce_issuer_cik_guard=True,
                     )
 
                     with conn.cursor() as cur:
@@ -1182,6 +1194,7 @@ class NvdaCanaryRunner:
                         coverage_status="PARTIAL",
                         release_sha=exec_release,
                         conn=conn,
+                        enforce_issuer_cik_guard=True,
                     )
 
                     # Re-verify authorization not expired before commit

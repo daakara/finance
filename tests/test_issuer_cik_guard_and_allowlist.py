@@ -94,8 +94,122 @@ def test_save_raw_filing_guarded_blocks_third_party_before_db_write() -> None:
         "source_url": "https://sec.gov/dva",
     }
     with pytest.raises(ValueError, match="ISSUER_CIK_MISMATCH"):
-        repo.save_raw_filing(dva_filing, conn=mock_conn, enforce_issuer_cik_guard=True)
+        repo.save_raw_filing(dva_filing, conn=mock_conn)
     mock_conn.cursor.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "bad_xml_cik,symbol,acc",
+    [
+        ("0000927066", "DVA", "0001193125-26-438090"),
+        ("0000908937", "SIRI", "0001193125-26-445930"),
+    ],
+)
+def test_expansion_recovery_rejects_stored_dva_and_siri_under_brkb(
+    bad_xml_cik: str, symbol: str, acc: str
+) -> None:
+    """DVA/SIRI XML already stored under BRK-B cannot create recovered transactions."""
+    from analyst_dashboard.smart_money.expansion_manifest_retrieval import (
+        run_expansion_manifest_retrieval,
+    )
+
+    import hashlib
+    stored_xml = _form4_xml(bad_xml_cik, reporting_cik="0001067983", symbol=symbol)
+    stored_hash = hashlib.sha256(stored_xml.encode("utf-8")).hexdigest()
+    url = f"https://www.sec.gov/Archives/edgar/data/1067983/{acc.replace('-', '')}/ownership.xml"
+    target = {
+        "cik": "0001067983",
+        "primary_ticker": "BRK-B",
+        "accession_number": acc,
+        "filing_date": "2026-10-29",
+        "acceptance_datetime": "2026-10-29T21:21:38Z",
+        "form": "4",
+        "url": url,
+    }
+    mock_repo = MagicMock()
+    mock_conn = MagicMock()
+    mock_repo.ingestion_transaction.return_value.__enter__.return_value = mock_conn
+    mock_repo.count_expansion_retrieval_attempts_by_issuer.return_value = {}
+    mock_repo.count_expansion_retrieval_attempts.return_value = 0
+    mock_repo.get_expansion_filing_states.return_value = {
+        acc: {
+            "has_raw": True,
+            "has_ledger": True,
+            "tx_count": 0,
+            "xml_content": stored_xml,
+            "content_hash": stored_hash,
+            "source_url": url,
+        }
+    }
+    loaded = {"manifest": {}, "targets": [target], "expected_urls": {acc: url}}
+
+    with patch("analyst_dashboard.smart_money.expansion_manifest_retrieval.require_continuous_authorization"), \
+         patch("analyst_dashboard.smart_money.expansion_manifest_retrieval.get_sec_user_agent", return_value="ARX Test (ops@arxterminal.com)"), \
+         patch("analyst_dashboard.smart_money.expansion_manifest_retrieval.resolve_release_identity", return_value="a" * 40), \
+         patch("analyst_dashboard.smart_money.expansion_manifest_retrieval.EXPANSION_DISCOVERY_CIKS", {"BRK-B": "0001067983"}), \
+         patch("analyst_dashboard.smart_money.expansion_manifest_retrieval.load_and_verify_retrieval_manifest", return_value=loaded):
+        with pytest.raises(ValueError, match="ISSUER_CIK_MISMATCH"):
+            run_expansion_manifest_retrieval(
+                manifest_path="unused.json",
+                repository=mock_repo,
+                allow_test_mode=True,
+            )
+
+    mock_repo.save_parsed_transactions.assert_not_called()
+
+
+def test_expansion_recovery_succeeds_for_valid_berkshire_xml() -> None:
+    """Valid Berkshire XML already stored under BRK-B succeeds in transaction recovery."""
+    from analyst_dashboard.smart_money.expansion_manifest_retrieval import (
+        run_expansion_manifest_retrieval,
+    )
+
+    import hashlib
+    acc = "0001728451-26-000005"
+    valid_xml = _form4_xml("0001067983", reporting_cik="0001067983", symbol="BRK.A")
+    valid_hash = hashlib.sha256(valid_xml.encode("utf-8")).hexdigest()
+    url = f"https://www.sec.gov/Archives/edgar/data/1067983/{acc.replace('-', '')}/primary_doc.xml"
+    target = {
+        "cik": "0001067983",
+        "primary_ticker": "BRK-B",
+        "accession_number": acc,
+        "filing_date": "2026-10-23",
+        "acceptance_datetime": "2026-10-23T20:38:16Z",
+        "form": "4",
+        "url": url,
+    }
+    mock_repo = MagicMock()
+    mock_conn = MagicMock()
+    mock_repo.ingestion_transaction.return_value.__enter__.return_value = mock_conn
+    mock_repo.count_expansion_retrieval_attempts_by_issuer.return_value = {}
+    mock_repo.count_expansion_retrieval_attempts.return_value = 0
+    mock_repo.get_expansion_filing_states.return_value = {
+        acc: {
+            "has_raw": True,
+            "has_ledger": True,
+            "tx_count": 0,
+            "xml_content": valid_xml,
+            "content_hash": valid_hash,
+            "source_url": url,
+        }
+    }
+    loaded = {"manifest": {}, "targets": [target], "expected_urls": {acc: url}}
+
+    with patch("analyst_dashboard.smart_money.expansion_manifest_retrieval.require_continuous_authorization"), \
+         patch("analyst_dashboard.smart_money.expansion_manifest_retrieval.get_sec_user_agent", return_value="ARX Test (ops@arxterminal.com)"), \
+         patch("analyst_dashboard.smart_money.expansion_manifest_retrieval.resolve_release_identity", return_value="a" * 40), \
+         patch("analyst_dashboard.smart_money.expansion_manifest_retrieval.EXPANSION_DISCOVERY_CIKS", {"BRK-B": "0001067983"}), \
+         patch("analyst_dashboard.smart_money.expansion_manifest_retrieval.load_and_verify_retrieval_manifest", return_value=loaded):
+        result = run_expansion_manifest_retrieval(
+            manifest_path="unused.json",
+            repository=mock_repo,
+            allow_test_mode=True,
+        )
+
+    assert len(result["ingested"]) == 1
+    assert result["ingested"][0]["disposition"] == "RECOVERED_MISSING_TRANSACTIONS"
+    assert result["ingested"][0]["transactions_count"] == 1
+    mock_repo.save_parsed_transactions.assert_called_once()
 
 
 def test_continuous_pipeline_rejects_third_party_before_any_writes() -> None:

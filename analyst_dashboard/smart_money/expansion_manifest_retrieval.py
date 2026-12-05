@@ -231,6 +231,8 @@ def run_expansion_manifest_retrieval(
             and hashlib.sha256(str(stored_st["xml_content"]).encode("utf-8")).hexdigest() == stored_st.get("content_hash")
         ):
             # Recover missing expected transactions from verified stored raw XML without extra wire fetch
+            from analyst_dashboard.smart_money.form4_parser import verify_form4_xml_issuer_cik
+            verify_form4_xml_issuer_cik(str(stored_st["xml_content"]), cik, accession_number=accession)
             parsed_stored = Form4XmlParser.parse_filing(
                 str(stored_st["xml_content"]),
                 accession_number=accession,

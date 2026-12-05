@@ -1116,7 +1116,7 @@ class PostgresSmartMoneyRepository:
         filing: Dict[str, Any],
         conn: Optional[PgConnection] = None,
         containment_gate: Optional[Any] = None,
-        enforce_issuer_cik_guard: bool = False,
+        enforce_issuer_cik_guard: bool = True,
     ) -> bool:
         """
         Persists a raw filing idempotently.

@@ -174,7 +174,7 @@ def test_t0_to_t10_simulated_fault_injection_lifecycle(tmp_path):
         "company_name": "Amazon Com Inc",
         "filing_date": "2026-10-14",
         "accepted_datetime": "2026-10-14 02:00:00",
-        "xml_content": "<xml>content_001</xml>",
+        "xml_content": "<ownershipDocument><issuer><issuerCik>0001018724</issuerCik></issuer></ownershipDocument>",
         "content_hash": "hash_acc_001",
         "source_url": "https://sec.gov/Archives/edgar/data/0001/0001.txt",
     }
@@ -338,7 +338,7 @@ def test_t0_to_t10_simulated_fault_injection_lifecycle(tmp_path):
         "company_name": "Apple Inc",
         "filing_date": "2026-10-14",
         "accepted_datetime": "2026-10-14 11:30:00",
-        "xml_content": "<xml>content_002</xml>",
+        "xml_content": "<ownershipDocument><issuer><issuerCik>0000320193</issuerCik></issuer></ownershipDocument>",
         "content_hash": "hash_acc_002",
         "source_url": "https://sec.gov/Archives/edgar/data/0002/0002.txt",
     }

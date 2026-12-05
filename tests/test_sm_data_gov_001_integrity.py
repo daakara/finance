@@ -155,7 +155,7 @@ class TestSmDataGov001EvidenceLifecycle:
             "company_name": "NVIDIA CORP",
             "filing_date": "2026-10-02",
             "accepted_datetime": now_iso,
-            "xml_content": "<ownershipDocument><test/></ownershipDocument>",
+            "xml_content": "<ownershipDocument><issuer><issuerCik>0001045810</issuerCik></issuer><test/></ownershipDocument>",
             "content_hash": "hash_idem_002",
             "source_url": "https://sec.gov/idem2",
         }
