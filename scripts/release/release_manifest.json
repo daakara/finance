@@ -1228,10 +1228,10 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "operation": "M",
-      "sha256": "b26d36be40b6e68500d707ef34bba1e53383b6497d459b442bc00e1addf98488",
-      "size_bytes": 58406,
-      "originating_pr_number": 374,
-      "governing_requirement": "PR #371 + PR #372 + PR #373 + PR #374 APPROVED_PRS (#165)"
+      "sha256": "1bc04faa83b22fa6dba8be18123c641bd13f18f6ea29f2bb84a27bf4326b5b44",
+      "size_bytes": 58411,
+      "originating_pr_number": 375,
+      "governing_requirement": "PR #371..#375 APPROVED_PRS (#165)"
     },
     "tests/test_nvda_retained_window_pg16.py": {
       "sha256": "9c048959636f4d37030d8169f856a471b7b8a7a939dbc8b7e480ddac430ccba3",
@@ -1273,6 +1273,20 @@
       "size_bytes": 12635,
       "originating_pr_number": 374,
       "governing_requirement": "PR #374: real-route disposable DB, selector, historical, and stale-evidence regressions (#165)"
+    },
+    "analyst_dashboard/analyzers/decision_trace.py": {
+      "operation": "M",
+      "sha256": "784ec1980b5e9030f4571f8c6134e5330bf49657537eaf69c0f0b7c2a0e43b1b",
+      "size_bytes": 18314,
+      "originating_pr_number": 375,
+      "governing_requirement": "PR #375: expose setupValid/setupValidity/stopOutScope and prevent delayed/hypothetical stop-out labels in decisionTrace (#165)"
+    },
+    "tests/test_setup_validity_and_stop_out_context.py": {
+      "operation": "A",
+      "sha256": "a9ce6c09f04a6de56562727c056cd60ffa2831ff94ba6bed9aca8da663c4b4b2",
+      "size_bytes": 7658,
+      "originating_pr_number": 375,
+      "governing_requirement": "PR #375: live NVDA delayed-quote, confirmed setup breach, and tracked position stop-out tests (#165)"
     }
   },
   "qualification_framework_files": {
@@ -1282,9 +1296,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #374 (incl. #364, #369, #370, #371, #372, #373)",
-      "sha256": "b26d36be40b6e68500d707ef34bba1e53383b6497d459b442bc00e1addf98488",
-      "size_bytes": 58406
+      "description": "Hardened diff integrity validation with approved PR registry through PR #375 (incl. #364, #369..#374)",
+      "sha256": "1bc04faa83b22fa6dba8be18123c641bd13f18f6ea29f2bb84a27bf4326b5b44",
+      "size_bytes": 58411
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
