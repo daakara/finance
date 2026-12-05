@@ -2057,15 +2057,7 @@ class SmartMoneyContinuousPipeline:
         now_iso = datetime.now(timezone.utc).isoformat()
         watermark = as_of or now_iso
 
-        for f in raw_filings:
-            if self.repository:
-                if not f.get("accepted_datetime"):
-                    raise RuntimeError("SEC_PUBLIC_AVAILABILITY_MISSING")
-                self.repository.save_raw_filing(f, conn=conn)
-                self.repository.save_availability(
-                    f["accession_number"], f["accepted_datetime"], source="SEC_INDEX",
-                    source_reference=f.get("source_url"), conn=conn,
-                )
+        from analyst_dashboard.smart_money.form4_parser import verify_form4_xml_issuer_cik
 
         parsed_filings_info = []
         for f in raw_filings:
@@ -2082,11 +2074,24 @@ class SmartMoneyContinuousPipeline:
                 "FETCHED_AND_PARSED", "FETCHED_NO_RELEVANT_TRANSACTIONS"
             ):
                 raise RuntimeError("SEC_FORM4_PARSE_FAILED")
+            verify_form4_xml_issuer_cik(xml, f.get("cik"), accession_number=accession)
             if self.is_cohort_pilot and parsed_filing.document_type.replace("4A", "4/A") != f["document_type"]:
                 raise RuntimeError("SEC_FORM4_DOCUMENT_TYPE_MISMATCH")
             if parsed_filing.issuer_cik != str(f.get("cik", "")).zfill(10):
                 raise RuntimeError("SEC_FORM4_ISSUER_MISMATCH")
             parsed_filings_info.append((f, xml, accession, parsed_filing))
+
+        for f in raw_filings:
+            if self.repository:
+                if not f.get("accepted_datetime"):
+                    raise RuntimeError("SEC_PUBLIC_AVAILABILITY_MISSING")
+                self.repository.save_raw_filing(f, conn=conn, enforce_issuer_cik_guard=True)
+                self.repository.save_availability(
+                    f["accession_number"], f["accepted_datetime"], source="SEC_INDEX",
+                    source_reference=f.get("source_url"), conn=conn,
+                )
+
+        for f, xml, accession, parsed_filing in parsed_filings_info:
             if parsed_filing.transactions:
                 for tx in parsed_filing.transactions:
                     if not tx.issuer_symbol:
