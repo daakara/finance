@@ -91,6 +91,9 @@ class DecisionTraceEngine:
             verified_pillar_count=v_pillars,
             fundamental_provenance=fund_prov,
             fundamental_evidence_status=fund_status,
+            live_freshness=optimal_execution.get("live_freshness") if optimal_execution else None,
+            market_session=optimal_execution.get("market_session") if optimal_execution else None,
+            has_active_position=bool(optimal_execution.get("has_active_position", False)) if optimal_execution else False,
         )
 
         # 2. Extract Pillar Statuses
@@ -133,6 +136,9 @@ class DecisionTraceEngine:
             "decisionStateLabel": decision_state["label"],
             "isActionable": decision_state["isActionable"],
             "canSizeTrade": decision_state["canSizeTrade"],
+            "setupValid": decision_state.get("setupValid", False),
+            "setupValidity": decision_state.get("setupValidity", "EVIDENCE_BLOCKED"),
+            "stopOutScope": decision_state.get("stopOutScope", "NONE"),
             "allowedActions": decision_state["allowedActions"],
             "disqualificationReason": decision_state["disqualificationReason"],
             "confluenceScore": confluence_score,

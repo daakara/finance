@@ -92,6 +92,9 @@ class DecisionHierarchyEngine:
         verified_pillar_count: Optional[int] = None,
         fundamental_provenance: Optional[Dict[str, Any]] = None,
         fundamental_evidence_status: Optional[str] = None,
+        live_freshness: Optional[str] = None,
+        market_session: Optional[str] = None,
+        has_active_position: Optional[bool] = None,
     ) -> Dict[str, Any]:
         """Resolve the active decision state and execution eligibility following strict precedence."""
         clean_sym = symbol.upper().strip()
@@ -280,23 +283,69 @@ class DecisionHierarchyEngine:
                 "label": "Actionable Setup — Buy Zone Confirmed",
                 "isActionable": True,
                 "canSizeTrade": True,
+                "setupValid": True,
+                "setupValidity": "VALID",
+                "stopOutScope": "NONE",
                 "allowedActions": ["SIZE_TRADE", "SET_ALERT", "REVIEW_THESIS", "ADD_WATCHLIST"],
                 "disqualificationReason": None,
             }
 
         # ── Precedence 5: VALID_SETUP (Default when verified data is sound) ───
         # Sound verified data, but currently awaiting breakout, in Stage 4, outside buy zone, stopped out, or liquidity restricted
+        clean_live_freshness = live_freshness.upper().strip() if isinstance(live_freshness, str) else None
+        clean_market_session = market_session.upper().strip() if isinstance(market_session, str) else None
+        is_delayed_or_closed_quote = (
+            clean_live_freshness == "DELAYED"
+            or (clean_market_session == "CLOSED" and clean_live_freshness != "REALTIME")
+        )
+
         reason = "Awaiting volume breakout confirmation."
+        label = "Valid Setup — Awaiting Trigger"
+        setup_valid = not (is_severe_hazard or is_liq_unknown)
+        setup_validity = "RESTRICTED" if (is_severe_hazard or is_liq_unknown) else "VALID"
+        stop_out_scope = "NONE"
+
         if clean_exec == "STOPPED_OUT":
-            if is_severe_hazard:
-                reason = "Setup invalidated: Price breached stop-loss threshold. Notice: Authoritative liquidity assessment confirms severe execution hazard."
+            setup_valid = False
+            if has_active_position is None and clean_live_freshness is None and clean_market_session is None:
+                # Backward-compatible default for direct legacy callers without quote/position context
+                stop_out_scope = "TRACKED_POSITION"
+                setup_validity = "POSITION_STOPPED_OUT"
+                label = "Setup Invalidated — Stopped Out"
+                if is_severe_hazard:
+                    reason = "Setup invalidated: Price breached stop-loss threshold. Notice: Authoritative liquidity assessment confirms severe execution hazard."
+                else:
+                    reason = "Setup invalidated: Price breached stop-loss threshold."
+            elif is_delayed_or_closed_quote and not has_active_position:
+                stop_out_scope = "DELAYED_QUOTE"
+                setup_validity = "DEFERRED_DELAYED_QUOTE"
+                label = "Valid Setup — Below Invalidation (Delayed Quote)"
+                reason = "Delayed or closed-session quote is below structural invalidation threshold; position stop-out not confirmed."
+            elif has_active_position:
+                stop_out_scope = "TRACKED_POSITION"
+                setup_validity = "POSITION_STOPPED_OUT"
+                label = "Setup Invalidated — Stopped Out"
+                if is_severe_hazard:
+                    reason = "Setup invalidated: Price breached stop-loss threshold. Notice: Authoritative liquidity assessment confirms severe execution hazard."
+                else:
+                    reason = "Setup invalidated: Price breached stop-loss threshold."
+            elif norm_stage == 4 or (is_day_trader and not is_stage_eligible):
+                stop_out_scope = "HYPOTHETICAL_SETUP"
+                setup_validity = "HYPOTHETICAL_BELOW_INVALIDATION"
+                label = "Valid Setup — Below Invalidation (No Position)"
+                reason = "Hypothetical setup is below structural invalidation threshold; no tracked position stopped out."
             else:
-                reason = "Setup invalidated: Price breached stop-loss threshold."
+                stop_out_scope = "CONFIRMED_SETUP_BREACH"
+                setup_validity = "SETUP_BREACHED"
+                label = "Setup Invalidated — Below Invalidation"
+                reason = "Confirmed setup breach: Price breached structural invalidation threshold."
         elif is_severe_hazard:
             adv_str = f" (${adv_20d:,.0f}/day)" if adv_20d is not None and adv_20d > 0 else ""
             reason = f"Execution hazard: Severe liquidity risk detected{adv_str}. Capital allocation prohibited."
+            label = "Valid Setup — Liquidity Restricted"
         elif is_liq_unknown:
             reason = "Liquidity unverified: Insufficient historical volume or price impact telemetry to clear execution."
+            label = "Valid Setup — Liquidity Unverified"
         elif not has_sufficient_evidence:
             reason = f"Insufficient verified evidence: Minimum 3 verified pillars required for actionability (verified {verified_pillar_count}/4)."
         elif norm_stage == 4:
@@ -318,14 +367,6 @@ class DecisionHierarchyEngine:
         elif confluence_score < 75.0:
             reason = f"Confluence conviction ({confluence_score:.1f}/100) is below the actionable 75.0 floor."
 
-        label = "Valid Setup — Awaiting Trigger"
-        if clean_exec == "STOPPED_OUT":
-            label = "Setup Invalidated — Stopped Out"
-        elif is_severe_hazard:
-            label = "Valid Setup — Liquidity Restricted"
-        elif is_liq_unknown:
-            label = "Valid Setup — Liquidity Unverified"
-
         is_restricted = (clean_exec == "STOPPED_OUT") or is_severe_hazard or is_liq_unknown
         allowed_actions = ["ADD_WATCHLIST", "RESEARCH_PROFILE"] if is_restricted else ["SET_ALERT", "ADD_WATCHLIST", "RESEARCH_PROFILE"]
 
@@ -335,6 +376,9 @@ class DecisionHierarchyEngine:
             "label": label,
             "isActionable": False,
             "canSizeTrade": False,
+            "setupValid": setup_valid,
+            "setupValidity": setup_validity,
+            "stopOutScope": stop_out_scope,
             "allowedActions": allowed_actions,
             "disqualificationReason": reason,
         }
