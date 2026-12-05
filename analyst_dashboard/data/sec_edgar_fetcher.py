@@ -749,18 +749,40 @@ def is_sec_egress_authorized() -> bool:
     return get_sec_egress_role() == "OWNER"
 
 
+def _parse_ticker_allowlist(env_var: str) -> set[str]:
+    """Parse a comma-separated uppercase ticker allowlist from an environment variable."""
+    raw = os.environ.get(env_var, "")
+    return {tok.strip().upper() for tok in raw.split(",") if tok and tok.strip()}
+
+
+def get_form4_shadow_scoring_allowlist() -> set[str]:
+    """Return tickers enabled for shadow Form 4 scoring (preserving NVDA legacy flag)."""
+    allowlist = _parse_ticker_allowlist("ARX_FORM4_SHADOW_SCORING_ALLOWLIST")
+    if os.environ.get("ARX_NVDA_FORM4_SHADOW_SCORING", "false").strip().lower() == "true":
+        allowlist.add("NVDA")
+    return allowlist
+
+
+def get_form4_public_scoring_allowlist() -> set[str]:
+    """Return tickers enabled for receipt-gated public Form 4 scoring (preserving NVDA legacy flag)."""
+    allowlist = _parse_ticker_allowlist("ARX_FORM4_PUBLIC_SCORING_ALLOWLIST")
+    if os.environ.get("ARX_NVDA_FORM4_PUBLIC_SCORING", "false").strip().lower() == "true":
+        allowlist.add("NVDA")
+    return allowlist
+
+
 def is_nvda_form4_shadow_scoring_enabled(symbol: str) -> bool:
-    """Default-off feature flag enabling offline/shadow Form 4 scoring strictly for NVDA."""
-    if not symbol or symbol.upper().strip() != "NVDA":
+    """Feature gate enabling offline/shadow Form 4 scoring for allowlisted tickers (NVDA legacy flag preserved)."""
+    if not symbol:
         return False
-    return os.environ.get("ARX_NVDA_FORM4_SHADOW_SCORING", "false").strip().lower() == "true"
+    return symbol.upper().strip() in get_form4_shadow_scoring_allowlist()
 
 
 def is_nvda_form4_public_scoring_enabled(symbol: str) -> bool:
-    """Default-off feature flag enabling receipt-gated public Form 4 scoring strictly for NVDA."""
-    if not symbol or symbol.upper().strip() != "NVDA":
+    """Feature gate enabling receipt-gated public Form 4 scoring for allowlisted tickers (NVDA legacy flag preserved)."""
+    if not symbol:
         return False
-    return os.environ.get("ARX_NVDA_FORM4_PUBLIC_SCORING", "false").strip().lower() == "true"
+    return symbol.upper().strip() in get_form4_public_scoring_allowlist()
 
 
 class SecRateLimiter:

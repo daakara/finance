@@ -231,6 +231,8 @@ def run_expansion_manifest_retrieval(
             and hashlib.sha256(str(stored_st["xml_content"]).encode("utf-8")).hexdigest() == stored_st.get("content_hash")
         ):
             # Recover missing expected transactions from verified stored raw XML without extra wire fetch
+            from analyst_dashboard.smart_money.form4_parser import verify_form4_xml_issuer_cik
+            verify_form4_xml_issuer_cik(str(stored_st["xml_content"]), cik, accession_number=accession)
             parsed_stored = Form4XmlParser.parse_filing(
                 str(stored_st["xml_content"]),
                 accession_number=accession,
@@ -346,8 +348,8 @@ def run_expansion_manifest_retrieval(
                 "reason": "SEC_FORM4_PARSE_FAILED",
             })
             continue
-        if str(parsed.issuer_cik or "").zfill(10) != cik:
-            raise RuntimeError(f"SEC_FORM4_ISSUER_MISMATCH: expected {cik}, got {parsed.issuer_cik}")
+        from analyst_dashboard.smart_money.form4_parser import verify_form4_xml_issuer_cik
+        verify_form4_xml_issuer_cik(xml, cik, accession_number=accession)
 
         content_hash = hashlib.sha256(xml.encode("utf-8")).hexdigest()
         filing_record = {
@@ -389,7 +391,7 @@ def run_expansion_manifest_retrieval(
 
         persisted_at_utc = datetime.now(timezone.utc).isoformat()
         with repo.ingestion_transaction() as tx_conn:
-            repo.save_raw_filing(filing_record, conn=tx_conn)
+            repo.save_raw_filing(filing_record, conn=tx_conn, enforce_issuer_cik_guard=True)
             repo.save_availability(
                 accession,
                 target["acceptance_datetime"],

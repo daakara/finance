@@ -20,6 +20,45 @@ from analyst_dashboard.smart_money.form4_models import (
 logger = logging.getLogger(__name__)
 
 
+def normalize_cik(cik: Any, *, field_name: str = "cik") -> str:
+    """Normalize a numeric CIK to 10 zero-padded digits; fail closed on missing or invalid input."""
+    raw = "" if cik is None else str(cik).strip()
+    if not raw or not raw.isdigit() or len(raw) > 10:
+        raise ValueError(f"ISSUER_CIK_GUARD_FAILED:INVALID_{field_name.upper()}:{raw!r}")
+    return raw.zfill(10)
+
+
+def verify_form4_xml_issuer_cik(
+    xml_content: Optional[str],
+    target_cik: Any,
+    accession_number: Optional[str] = None,
+) -> str:
+    """Fail closed if Form 4 XML issuerCik is missing, invalid, or mismatches target_cik."""
+    norm_target = normalize_cik(target_cik, field_name="target_cik")
+    if not isinstance(xml_content, str) or not xml_content.strip():
+        raise ValueError(f"ISSUER_CIK_GUARD_FAILED:XML_MISSING:accession={accession_number}")
+    try:
+        root = ET.fromstring(xml_content)
+    except ET.ParseError as exc:
+        raise ValueError(f"ISSUER_CIK_GUARD_FAILED:XML_PARSE_ERROR:accession={accession_number}:{exc}") from exc
+
+    issuer_el = root.find(".//issuer/issuerCik")
+    if issuer_el is None:
+        issuer_el = root.find(".//issuerCik")
+    raw_xml_cik = (issuer_el.text or "").strip() if issuer_el is not None and issuer_el.text is not None else ""
+    if not raw_xml_cik:
+        raise ValueError(f"ISSUER_CIK_GUARD_FAILED:MISSING_XML_ISSUER_CIK:accession={accession_number}")
+    if not raw_xml_cik.isdigit() or len(raw_xml_cik) > 10:
+        raise ValueError(f"ISSUER_CIK_GUARD_FAILED:INVALID_XML_ISSUER_CIK:{raw_xml_cik!r}:accession={accession_number}")
+
+    norm_xml = raw_xml_cik.zfill(10)
+    if norm_xml != norm_target:
+        raise ValueError(
+            f"ISSUER_CIK_GUARD_FAILED:ISSUER_CIK_MISMATCH:target={norm_target}:xml={norm_xml}:accession={accession_number}"
+        )
+    return norm_xml
+
+
 class Form4XmlParser:
     """
     Parses official SEC Form 4 XML and extracts normalized, rule-governed transaction objects.

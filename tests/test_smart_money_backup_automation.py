@@ -48,7 +48,7 @@ def pg_source_uri():
         "company_name": "NVIDIA CORP",
         "filing_date": "2026-10-14",
         "accepted_datetime": "2026-10-14T01:00:00Z",
-        "xml_content": "<xml>test filing content</xml>",
+        "xml_content": "<ownershipDocument><issuer><issuerCik>0001045810</issuerCik></issuer></ownershipDocument>",
         "content_hash": "hash_sample_nvda_filing_123",
         "source_url": "https://sec.gov/sample",
     })

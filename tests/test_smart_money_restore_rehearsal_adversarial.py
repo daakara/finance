@@ -47,7 +47,7 @@ def pg_source():
         "company_name": "NVIDIA CORP",
         "filing_date": "2026-10-26",
         "accepted_datetime": "2026-10-26T08:00:00Z",
-        "xml_content": "<xml>synthetic form 4 filing payload</xml>",
+        "xml_content": "<ownershipDocument><issuer><issuerCik>0001045810</issuerCik></issuer></ownershipDocument>",
         "content_hash": "hash_synthetic_rehearsal_001",
         "source_url": "https://sec.gov/synthetic_form4",
     })

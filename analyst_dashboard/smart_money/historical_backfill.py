@@ -468,8 +468,8 @@ def execute_historical_backfill(
                 "FETCHED_NO_RELEVANT_TRANSACTIONS",
             ):
                 raise RuntimeError("SEC_FORM4_PARSE_FAILED")
-            if parsed_filing.issuer_cik != target_cik:
-                raise RuntimeError("SEC_FORM4_ISSUER_MISMATCH")
+            from analyst_dashboard.smart_money.form4_parser import verify_form4_xml_issuer_cik
+            verify_form4_xml_issuer_cik(xml, target_cik, accession_number=accession)
         except Exception as parse_exc:
             gap_desc = f"Historical backfill parse failed for {target_ticker} {accession}: {parse_exc}"
             gap_id = repo.save_source_gap(
@@ -537,7 +537,7 @@ def execute_historical_backfill(
             })
 
         with repo.ingestion_transaction() as tx_conn:
-            repo.save_raw_filing(filing_record, conn=tx_conn)
+            repo.save_raw_filing(filing_record, conn=tx_conn, enforce_issuer_cik_guard=True)
             repo.save_availability(
                 accession,
                 target["acceptance_datetime"],

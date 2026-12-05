@@ -1116,16 +1116,24 @@ class PostgresSmartMoneyRepository:
         filing: Dict[str, Any],
         conn: Optional[PgConnection] = None,
         containment_gate: Optional[Any] = None,
+        enforce_issuer_cik_guard: bool = True,
     ) -> bool:
         """
         Persists a raw filing idempotently.
         If filing already exists with identical content hash, returns False (no-op).
         If filing already exists with conflicting content hash, raises SOURCE_INTEGRITY_CONFLICT.
-        Fails closed if backup age containment is breached.
+        Fails closed if backup age containment is breached or (when guarded) XML issuerCik mismatches target cik.
         """
         gate = containment_gate or self.containment_gate
         if gate is not None:
             gate.enforce_ingestion_gate()
+        if enforce_issuer_cik_guard:
+            from analyst_dashboard.smart_money.form4_parser import verify_form4_xml_issuer_cik
+            verify_form4_xml_issuer_cik(
+                filing.get("xml_content"),
+                filing.get("cik"),
+                accession_number=filing.get("accession_number"),
+            )
         def _exec(cur):
             # Check existing
             cur.execute(

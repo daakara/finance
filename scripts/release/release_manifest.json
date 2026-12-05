@@ -1,7 +1,7 @@
 {
   "release_candidate_commit": "693ea46d53c151cda20fd526253ef64d5fcee09b",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 166,
+  "total_files": 177,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -86,14 +86,14 @@
       "size_bytes": 5041
     },
     "analyst_dashboard/data/sec_edgar_fetcher.py": {
-      "sha256": "07fa5c6a18a550a78d4d1b9bb1f3405d89b708b5c6c5e0cf31bcef192551a1b5",
+      "sha256": "61198762c128d42e96fc25205e4bad3eb16de4730d1dc483b93596456af5b8ba",
       "status": "modified",
       "pr": 376,
       "note": "PR #376 default-off NVDA public Form 4 scoring canary",
       "operation": "M",
-      "originating_pr_number": 379,
-      "governing_requirement": "PR #379: exclude scope-corrected accessions bound to contract_cik in UNINVENTORIED_FILINGS_PRESENT (#165)",
-      "size_bytes": 122635
+      "originating_pr_number": 380,
+      "governing_requirement": "PR #380: add explicit per-ticker Form 4 shadow/public scoring allowlists preserving NVDA (#165)",
+      "size_bytes": 123583
     },
     "analyst_dashboard/provenance/evidence_contract.py": {
       "operation": "M",
@@ -153,11 +153,11 @@
     },
     "analyst_dashboard/smart_money/cohort_canonical_transfer.py": {
       "operation": "A",
-      "originating_pr_number": 346,
+      "originating_pr_number": 380,
       "originating_commit": "2a2c7375bc7844984ea8d92caec1c29214655424",
       "governing_requirement": "PR #346: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
-      "sha256": "0b7ae7e527857862a8f659e14fa4f50da4f264219d2c7ac4cb87035c30816fbf",
-      "size_bytes": 10361
+      "sha256": "fa032a1e09e46b1b9347af5ddfb9afa6afdd0fc1e34760dfb0fe7d49d7a74a44",
+      "size_bytes": 10542
     },
     "analyst_dashboard/smart_money/cohort_catalog.py": {
       "operation": "A",
@@ -177,19 +177,19 @@
     },
     "analyst_dashboard/smart_money/continuous_pipeline.py": {
       "operation": "M",
-      "originating_pr_number": 373,
+      "originating_pr_number": 380,
       "originating_commit": "823536ebe5e4b3e92b3382f3f3ec2d7a71e3642d",
-      "governing_requirement": "PR #373: wire-level cap ceilings for EXPANSION_2_CIK_FILING_RETRIEVAL (#165)",
-      "sha256": "70691f375264fdc2331a38c9ddec13b856efa38598d5e274165f0d2c00e2896b",
-      "size_bytes": 131788
+      "governing_requirement": "PR #380: verify XML issuerCik before DB writes in continuous pipeline (#165)",
+      "sha256": "531d2f276b7f6dfffe1057dfbf490f82b3905a80c6abedcb49f37c7f7040b27f",
+      "size_bytes": 132068
     },
     "analyst_dashboard/smart_money/historical_backfill.py": {
-      "operation": "A",
-      "originating_pr_number": 342,
+      "operation": "M",
+      "originating_pr_number": 380,
       "originating_commit": "1131827d636a6da9ed8b43785b99669cc262917d",
-      "governing_requirement": "PR #342: SEC worker cohort lineage and canonical transfer qualification (Issue #165)",
-      "sha256": "1ffc5a161f6b47d5c6a96231431b0ed38e0889efd7ebeac2c5c987406b07ca11",
-      "size_bytes": 26542
+      "governing_requirement": "PR #380: enforce verify_form4_xml_issuer_cik before persistence (#165)",
+      "sha256": "27bc6cdfc06bfee1941e9e519a5e6de7f2c9ebb4c4e23b9192cc45ef90722dd3",
+      "size_bytes": 26634
     },
     "analyst_dashboard/smart_money/smart_money_scheduler.py": {
       "operation": "M",
@@ -217,11 +217,11 @@
     },
     "analyst_dashboard/smart_money/storage/postgres_repository.py": {
       "operation": "M",
-      "originating_pr_number": 379,
+      "originating_pr_number": 380,
       "originating_commit": "f1508fcf",
-      "governing_requirement": "PR #379: bind load_scope_excluded_accessions to issuer_cik in get_bulk_transactions_as_of (#165)",
-      "sha256": "0e24f9c2cf9519110561a364f8b5ca215fb250a34f09575f0332442a6566a867",
-      "size_bytes": 179336
+      "governing_requirement": "PR #380: enforce optional issuer-CIK XML guard in save_raw_filing (#165)",
+      "sha256": "8493058b0f96892708d3fc767b37f9cf436234ed35a30ed07c53dcb27dabe453",
+      "size_bytes": 179767
     },
     "analyst_dashboard/smart_money/worker.py": {
       "operation": "M",
@@ -1027,11 +1027,11 @@
     },
     "tests/test_sm_data_gov_001_integrity.py": {
       "operation": "M",
-      "originating_pr_number": 345,
+      "originating_pr_number": 380,
       "originating_commit": "ebeddd68ebd8a79665718c1b434b17bb5f0f4480",
       "governing_requirement": "PR #345: Hold dated Smart Money Form 4 reads on web (Issue #165)",
-      "sha256": "d5cfb3b54edabfca082956e592d8acc448a1a9d085896a25222181affc82e512",
-      "size_bytes": 65812
+      "sha256": "3644d966f373c788d57e7cc108a1b30f513cc90cc432cdb615994b639f5b503e",
+      "size_bytes": 65862
     },
     "tests/test_smart_money_backup_retention_bounded_adversarial.py": {
       "operation": "M",
@@ -1217,10 +1217,10 @@
       "governing_requirement": "PR #377: mocked SEC tests for 24h holdback, ledger preservation, and cutoff stability (#165)"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "sha256": "c3aa4c6628ea942d3363ad551f218ebca8b739cef25f023c42e74685b263fe84",
+      "sha256": "47e808a0e32575bf87e97ad9575e6a936e0085c40b06cd4d3494cc3acb0a6b29",
       "status": "modified",
-      "pr": 379,
-      "note": "PR #379 bind scope-excluded accessions across readers and validator (#165)"
+      "pr": 380,
+      "note": "PR #380 ingestion issuer-CIK guard and per-ticker allowlist (#165)"
     },
     "tests/test_nvda_retained_window_pg16.py": {
       "sha256": "9c048959636f4d37030d8169f856a471b7b8a7a939dbc8b7e480ddac430ccba3",
@@ -1229,11 +1229,11 @@
       "note": "PR #371 synthetic PG16 retained window replay test"
     },
     "analyst_dashboard/smart_money/expansion_manifest_retrieval.py": {
-      "operation": "A",
-      "sha256": "df1685400f923267bccc39ac1955c5fced2e8947c5a783d1dc14b6b52380e7f7",
-      "size_bytes": 19963,
-      "originating_pr_number": 373,
-      "governing_requirement": "PR #373: bounded 42-doc FOX/NWS manifest retrieval runner (#165)"
+      "operation": "M",
+      "sha256": "1fc52105911ff3a35629d15dbd8db46480d61203c012af06fa50436a1a16fcd9",
+      "size_bytes": 20198,
+      "originating_pr_number": 380,
+      "governing_requirement": "PR #380: enforce verify_form4_xml_issuer_cik before persistence (#165)"
     },
     "tests/test_expansion_manifest_retrieval.py": {
       "operation": "A",
@@ -1297,6 +1297,83 @@
       "governing_requirement": "PR #379: unit and PG16 tests for 17-to-13 BRK-B scoped exclusion and isolation (#165)",
       "sha256": "36f2e2551e9cdee4a988147de43817b79aac6d3771c43eeb85e4f8eecb059a3d",
       "size_bytes": 19686
+    },
+    "analyst_dashboard/smart_money/form4_parser.py": {
+      "operation": "M",
+      "originating_pr_number": 380,
+      "governing_requirement": "PR #380: add normalize_cik and verify_form4_xml_issuer_cik fail-closed guard (#165)",
+      "sha256": "39b280c61f8e7490167a1e2e6b980c25a89cded3033ff72cb858eea5f9908bab",
+      "size_bytes": 18654
+    },
+    "tests/test_issuer_cik_guard_and_allowlist.py": {
+      "operation": "A",
+      "originating_pr_number": 380,
+      "governing_requirement": "PR #380: unit tests for issuer-CIK guard and per-ticker allowlist (#165)",
+      "sha256": "33cad7af754023713d78517d1538adf6436e82a19f33ed103c0116ddcbbccbd8",
+      "size_bytes": 12727
+    },
+    "analyst_dashboard/smart_money/canary_runner.py": {
+      "operation": "A",
+      "originating_pr_number": 380,
+      "governing_requirement": "PR #380: issuer-CIK guard, direct-insert protection, and stub XML alignment (#165)",
+      "sha256": "36020588bb0b9fbd32241d58003fef7f619c1e10efb8d5584f39e913a0ecb9cb",
+      "size_bytes": 86820
+    },
+    "analyst_dashboard/smart_money/pilot_runner.py": {
+      "operation": "A",
+      "originating_pr_number": 380,
+      "governing_requirement": "PR #380: issuer-CIK guard, direct-insert protection, and stub XML alignment (#165)",
+      "sha256": "b829859ea3867dd7331de90141ec85f4687fda6896282b0c6e0e70e45fc649b2",
+      "size_bytes": 43315
+    },
+    "tests/test_smart_money_backup_automation.py": {
+      "operation": "A",
+      "originating_pr_number": 380,
+      "governing_requirement": "PR #380: issuer-CIK guard, direct-insert protection, and stub XML alignment (#165)",
+      "sha256": "8a518ff8845da934dff5f1a1f6a67e967886f68be0e06350ea28bbb3164f2973",
+      "size_bytes": 9144
+    },
+    "tests/test_smart_money_backup_containment_fault_injection.py": {
+      "operation": "A",
+      "originating_pr_number": 380,
+      "governing_requirement": "PR #380: issuer-CIK guard, direct-insert protection, and stub XML alignment (#165)",
+      "sha256": "3e5b0a0c48a436124ae3a4df7db831b3d15e74a96ab663b51ca99f23d4e0a954",
+      "size_bytes": 15964
+    },
+    "tests/test_smart_money_backup_containment_postgres_integration.py": {
+      "operation": "A",
+      "originating_pr_number": 380,
+      "governing_requirement": "PR #380: issuer-CIK guard, direct-insert protection, and stub XML alignment (#165)",
+      "sha256": "99999c278781ea8de2f35612ae64f03876e1e71215b5cea9b5cf98cbbc3eb116",
+      "size_bytes": 13044
+    },
+    "tests/test_smart_money_nvda_canary_runner.py": {
+      "operation": "A",
+      "originating_pr_number": 380,
+      "governing_requirement": "PR #380: issuer-CIK guard, direct-insert protection, and stub XML alignment (#165)",
+      "sha256": "a41a8a6b562d642dc38691a2e16f33d38bfdbe39dc52a68c383bfd683995b527",
+      "size_bytes": 174460
+    },
+    "tests/test_smart_money_phase1_integrated_scenarios.py": {
+      "operation": "A",
+      "originating_pr_number": 380,
+      "governing_requirement": "PR #380: issuer-CIK guard, direct-insert protection, and stub XML alignment (#165)",
+      "sha256": "ca19fc83516ad8f2f421654160089eca2f5cfadc47d405a2b82ad09a56fda89a",
+      "size_bytes": 14551
+    },
+    "tests/test_smart_money_postgres_integration.py": {
+      "operation": "A",
+      "originating_pr_number": 380,
+      "governing_requirement": "PR #380: issuer-CIK guard, direct-insert protection, and stub XML alignment (#165)",
+      "sha256": "83ee083647284db817d676f7f9792751ea27c29ab423c0e1cae28da0d5305520",
+      "size_bytes": 25525
+    },
+    "tests/test_smart_money_restore_rehearsal_adversarial.py": {
+      "operation": "A",
+      "originating_pr_number": 380,
+      "governing_requirement": "PR #380: issuer-CIK guard, direct-insert protection, and stub XML alignment (#165)",
+      "sha256": "a648a7b77d46fb6ec176e6808e582c7069e67200ff0b4687ee14ff086a9e7141",
+      "size_bytes": 22212
     }
   },
   "qualification_framework_files": {
@@ -1306,9 +1383,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #379 (incl. #364, #369..#378)",
-      "sha256": "c3aa4c6628ea942d3363ad551f218ebca8b739cef25f023c42e74685b263fe84",
-      "size_bytes": 58431
+      "description": "Hardened diff integrity validation with approved PR registry through PR #380 (incl. #364, #369..#379)",
+      "sha256": "47e808a0e32575bf87e97ad9575e6a936e0085c40b06cd4d3494cc3acb0a6b29",
+      "size_bytes": 58436
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
