@@ -1,7 +1,7 @@
 {
   "release_candidate_commit": "693ea46d53c151cda20fd526253ef64d5fcee09b",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 177,
+  "total_files": 178,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -169,11 +169,11 @@
     },
     "analyst_dashboard/smart_money/continuous_authorization.py": {
       "operation": "M",
-      "originating_pr_number": 378,
+      "originating_pr_number": 381,
       "originating_commit": "f1508fcf",
-      "governing_requirement": "PR #378: add reusable EXPANSION_MANIFEST_CATALOG_DISCOVERY scope for UB-ARX-EXPANSION-500-20261108 (#165)",
-      "sha256": "53e8b810474ae3ea9c76a97d3d48b63f45dd69847a6214fea7496ecdc79fd996",
-      "size_bytes": 24090
+      "governing_requirement": "PR #381: BRK-B (0001067983) single-CIK catalog-only manifest discovery with 4-wire cap (#165)",
+      "sha256": "2981cb9971b98650fcef711abcef4962be1cadc8787ab95cff1439377b2e658b",
+      "size_bytes": 24855
     },
     "analyst_dashboard/smart_money/continuous_pipeline.py": {
       "operation": "M",
@@ -1204,10 +1204,10 @@
     },
     "analyst_dashboard/smart_money/expansion_catalog_discovery.py": {
       "operation": "A",
-      "sha256": "92059784cf44d844b427f0904164e7de610ddedec123372b11a6cfe845b7466e",
-      "size_bytes": 29425,
-      "originating_pr_number": 378,
-      "governing_requirement": "PR #378: add manifest-bound run_expansion_manifest_discovery reusing catalog runner (#165)"
+      "sha256": "b09d4b943db9564b4793163a495af6b9c96fbd9a044bb758692326835455b26e",
+      "size_bytes": 29552,
+      "originating_pr_number": 381,
+      "governing_requirement": "PR #381: BRK-B (0001067983) single-CIK catalog-only manifest discovery with 4-wire cap (#165)"
     },
     "tests/test_expansion_catalog_discovery.py": {
       "operation": "A",
@@ -1286,10 +1286,10 @@
     },
     "tests/test_expansion_manifest_discovery.py": {
       "operation": "A",
-      "sha256": "bd708c3f5f2ebbdb2085171c945b50483d86b08265d127c7807f3d91081a6672",
-      "size_bytes": 8399,
-      "originating_pr_number": 378,
-      "governing_requirement": "PR #378: offline tests for Batch 2 manifest SHA, CIK membership, 15m/4/40 bounds, and restart caps (#165)"
+      "sha256": "0916d56177eeb0f610d142db2730483fcd21f074bdb96ce6d8abb24abc13b385",
+      "size_bytes": 14508,
+      "originating_pr_number": 381,
+      "governing_requirement": "PR #381: BRK-B (0001067983) single-CIK catalog-only manifest discovery with 4-wire cap (#165)"
     },
     "tests/test_brkb_scoped_reader_exclusion.py": {
       "operation": "A",
@@ -1374,6 +1374,13 @@
       "governing_requirement": "PR #380: issuer-CIK guard, direct-insert protection, and stub XML alignment (#165)",
       "sha256": "a648a7b77d46fb6ec176e6808e582c7069e67200ff0b4687ee14ff086a9e7141",
       "size_bytes": 22212
+    },
+    "docs/research/UB-ARX-BRKB-90D-REFRESH-MANIFEST.json": {
+      "operation": "A",
+      "originating_pr_number": 381,
+      "governing_requirement": "PR #381: BRK-B (0001067983) single-CIK catalog-only manifest discovery with 4-wire cap (#165)",
+      "sha256": "aed91cc16eeb8e46ae804a731227a94203076177b0807720f724aa2ba7b91c8d",
+      "size_bytes": 781
     }
   },
   "qualification_framework_files": {

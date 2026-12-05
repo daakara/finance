@@ -31,10 +31,10 @@ from analyst_dashboard.smart_money.continuous_authorization import (
     EXPANSION_HOLDBACK_REENUMERATION_BINDING_SHA256,
     EXPANSION_HOLDBACK_SECONDS,
     EXPANSION_MANIFEST_DISCOVERY_MAX_PER_CIK_ATTEMPTS,
-    EXPANSION_MANIFEST_DISCOVERY_MAX_TOTAL_ATTEMPTS,
     SCOPE_EXPANSION_CATALOG_DISCOVERY,
     SCOPE_EXPANSION_HOLDBACK_REENUMERATION,
     SCOPE_EXPANSION_MANIFEST_DISCOVERY,
+    manifest_discovery_max_total,
     parse_discovery_caps,
     require_continuous_authorization,
     resolve_release_identity,
@@ -553,10 +553,10 @@ def run_expansion_manifest_discovery(
     allowlist_sha = loaded["allowlist_sha256"]
     per_cik_cap, total_cap = parse_discovery_caps(
         max_per_cik=EXPANSION_MANIFEST_DISCOVERY_MAX_PER_CIK_ATTEMPTS,
-        max_total=EXPANSION_MANIFEST_DISCOVERY_MAX_TOTAL_ATTEMPTS,
+        max_total=manifest_discovery_max_total(allowlist_sha),
     )
     budget_key = f"{SCOPE_EXPANSION_MANIFEST_DISCOVERY}:{EXPANSION_DISCOVERY_UNIVERSE_ID}:{allowlist_sha}"
-    return _execute_catalog_discovery_loop(
+    result = _execute_catalog_discovery_loop(
         active_scope=SCOPE_EXPANSION_MANIFEST_DISCOVERY,
         budget_key=budget_key,
         allowlist_sha256=allowlist_sha,
@@ -571,6 +571,9 @@ def run_expansion_manifest_discovery(
         max_retries_per_url=max_retries_per_url,
         now=now,
     )
+    if loaded["manifest"].get("review_window") is not None:
+        result["review_window"] = loaded["manifest"]["review_window"]
+    return result
 
 
 def run_expansion_holdback_reenumeration(

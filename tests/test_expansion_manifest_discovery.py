@@ -10,6 +10,7 @@ import pytest
 import requests
 
 from analyst_dashboard.smart_money.continuous_authorization import (
+    BRKB_CATALOG_REFRESH_ALLOWLIST_SHA256,
     EXPANSION_BATCH_2_ALLOWLIST_SHA256,
     EXPANSION_DISCOVERY_UNIVERSE_ID,
     SCOPE_EXPANSION_MANIFEST_DISCOVERY,
@@ -21,6 +22,7 @@ from analyst_dashboard.smart_money.expansion_catalog_discovery import (
 )
 
 BATCH2_MANIFEST_PATH = Path("docs/research/UB-ARX-EXPANSION-BATCH2-10-ISSUER-MANIFEST.json")
+BRKB_MANIFEST_PATH = Path("docs/research/UB-ARX-BRKB-90D-REFRESH-MANIFEST.json")
 
 
 def _valid_manifest_env(
@@ -199,3 +201,142 @@ def test_manifest_discovery_persists_counts_across_restarts(monkeypatch: pytest.
     )
     assert res2["total_wire_requests_this_run"] == 0
     assert res2["cumulative_wire_requests"] == 40
+
+
+def _brkb_manifest_env(
+    sha: str = "a" * 40,
+    per_cik: str = "4",
+    total: str = "4",
+    window_mins: int = 15,
+) -> Dict[str, str]:
+    env = _valid_manifest_env(sha=sha, per_cik=per_cik, total=total, window_mins=window_mins)
+    env["ARX_DISCOVERY_ALLOWLIST_SHA256"] = BRKB_CATALOG_REFRESH_ALLOWLIST_SHA256
+    return env
+
+
+def test_brkb_manifest_sha_and_single_cik_membership() -> None:
+    loaded = load_and_verify_discovery_manifest(BRKB_MANIFEST_PATH)
+    assert loaded["allowlist_sha256"] == "b6d3d99a45449af37f3371543f6481769be3b788b45e75c76f6eac91e74d621a"
+    assert loaded["allowlist_sha256"] == BRKB_CATALOG_REFRESH_ALLOWLIST_SHA256
+    assert loaded["issuers"] == [{"cik": "0001067983", "ticker": "BRK-B"}]
+    assert loaded["issuer_ciks"] == {"BRK-B": "0001067983"}
+    assert loaded["manifest"]["review_window"] == {
+        "start_utc": "2026-09-06T19:41:36Z",
+        "end_utc": "2026-12-05T19:41:36Z",
+        "window_days": 90,
+    }
+
+
+def test_brkb_tampered_second_issuer_and_gt4_cap_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for k, v in _brkb_manifest_env().items():
+        monkeypatch.setenv(k, v)
+
+    called = False
+
+    def fail_send(self: requests.Session, request: requests.PreparedRequest, **kwargs: Any) -> requests.Response:
+        nonlocal called
+        called = True
+        raise AssertionError("SEC request must not fire on invalid BRK-B manifest or cap")
+
+    monkeypatch.setattr(requests.Session, "send", fail_send)
+
+    # 1. Tampered manifest fails closed
+    raw = json.loads(BRKB_MANIFEST_PATH.read_text())
+    raw["issuers"][0]["cik"] = "0009999999"
+    tampered = tmp_path / "brkb_tampered.json"
+    tampered.write_text(json.dumps(raw))
+    with pytest.raises(RuntimeError, match="DISCOVERY_MANIFEST_TAMPERED"):
+        run_expansion_manifest_discovery(manifest_path=tampered, repository=_RestartableManifestRepo())
+
+    # 2. Second issuer in manifest fails closed
+    raw2 = json.loads(BRKB_MANIFEST_PATH.read_text())
+    raw2["issuers"].append({"cik": "0001045810", "ticker": "NVDA"})
+    second_issuer = tmp_path / "brkb_two_issuers.json"
+    second_issuer.write_text(json.dumps(raw2))
+    with pytest.raises(RuntimeError, match="DISCOVERY_MANIFEST_TAMPERED"):
+        run_expansion_manifest_discovery(manifest_path=second_issuer, repository=_RestartableManifestRepo())
+
+    # 3. Second issuer in authorization call fails closed
+    with pytest.raises(RuntimeError, match="CONTINUOUS_AUTH_ISSUER_MISMATCH"):
+        require_continuous_authorization(
+            issuers=[{"cik": "0001067983", "ticker": "BRK-B"}, {"cik": "0001045810", "ticker": "NVDA"}]
+        )
+
+    # 4. Grant requesting >4 total attempts or >4 per-CIK attempts fails closed
+    for k, v in _brkb_manifest_env(total="5").items():
+        monkeypatch.setenv(k, v)
+    with pytest.raises(RuntimeError, match="DISCOVERY_TOTAL_CAP_EXCEEDED"):
+        require_continuous_authorization(issuers=[{"cik": "0001067983", "ticker": "BRK-B"}])
+
+    for k, v in _brkb_manifest_env(per_cik="5", total="5").items():
+        monkeypatch.setenv(k, v)
+    with pytest.raises(RuntimeError, match="DISCOVERY_PER_CIK_CAP_EXCEEDED"):
+        require_continuous_authorization(issuers=[{"cik": "0001067983", "ticker": "BRK-B"}])
+
+    assert called is False
+
+
+def test_brkb_4_wire_cap_counts_pagination_redirects_retries_and_restarts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for k, v in _brkb_manifest_env().items():
+        monkeypatch.setenv(k, v)
+
+    repo = _RestartableManifestRepo()
+    budget_key = f"{SCOPE_EXPANSION_MANIFEST_DISCOVERY}:{EXPANSION_DISCOVERY_UNIVERSE_ID}:{BRKB_CATALOG_REFRESH_ALLOWLIST_SHA256}"
+    calls: List[str] = []
+
+    def fake_send(self: requests.Session, request: requests.PreparedRequest, **kwargs: Any) -> requests.Response:
+        url = str(request.url)
+        calls.append(url)
+        # Attempt 1: 302 redirect -> Attempt 2: 200 primary with 3 overflow pages
+        if len(calls) == 1:
+            resp = requests.Response()
+            resp.status_code = 302
+            resp.headers["Location"] = "https://data.sec.gov/submissions/CIK0001067983.json"
+            return resp
+        if len(calls) == 2:
+            return _make_response(200, {
+                "filings": {
+                    "recent": {"form": [], "accessionNumber": []},
+                    "files": [
+                        {"name": "CIK0001067983-submissions-001.json"},
+                        {"name": "CIK0001067983-submissions-002.json"},
+                    ],
+                }
+            })
+        # Attempt 3: transient 503 on page 001 -> Attempt 4: 200 on page 001 (cap 4/4 reached; page 002 blocked)
+        if len(calls) == 3:
+            return _make_response(503, {})
+        return _make_response(200, {"filings": {"recent": {"form": [], "accessionNumber": []}, "files": []}})
+
+    monkeypatch.setattr(requests.Session, "send", fake_send)
+    res = run_expansion_manifest_discovery(
+        manifest_path=BRKB_MANIFEST_PATH,
+        repository=repo,
+        max_retries_per_url=1,
+    )
+    assert len(calls) == 4
+    assert res["total_wire_requests_this_run"] == 4
+    assert res["cumulative_wire_requests"] == 4
+    assert res["review_window"] == {
+        "start_utc": "2026-09-06T19:41:36Z",
+        "end_utc": "2026-12-05T19:41:36Z",
+        "window_days": 90,
+    }
+    by_cik = {r["cik"]: r for r in res["cik_results"]}
+    assert by_cik["0001067983"]["cumulative_wire_requests_cik"] == 4
+    assert by_cik["0001067983"]["discovery_status"] == "INCOMPLETE_BUDGET_EXHAUSTED"
+
+    # Restarting after 4/4 persisted sends 0 wire requests
+    res2 = run_expansion_manifest_discovery(
+        manifest_path=BRKB_MANIFEST_PATH,
+        repository=repo,
+        max_retries_per_url=1,
+    )
+    assert res2["prior_attempts_used"] == 4
+    assert res2["total_wire_requests_this_run"] == 0
+    assert res2["cumulative_wire_requests"] == 4
+    assert repo.count_catalog_discovery_attempts(budget_key) == 4
