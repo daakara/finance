@@ -39,9 +39,23 @@ EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS = 8
 EXPANSION_MANIFEST_DISCOVERY_MAX_PER_CIK_ATTEMPTS = 4
 EXPANSION_MANIFEST_DISCOVERY_MAX_TOTAL_ATTEMPTS = 40
 EXPANSION_BATCH_2_ALLOWLIST_SHA256 = "620356279ea839d4d34cddc007b1eaa43d67927d1ae18855796f4d22ca5d8134"
-EXPANSION_APPROVED_MANIFEST_ALLOWLIST_SHA256S: frozenset[str] = frozenset({
-    EXPANSION_BATCH_2_ALLOWLIST_SHA256,
-})
+BRKB_CATALOG_REFRESH_ALLOWLIST_SHA256 = "b6d3d99a45449af37f3371543f6481769be3b788b45e75c76f6eac91e74d621a"
+BRKB_CATALOG_REFRESH_MAX_TOTAL_ATTEMPTS = 4
+EXPANSION_MANIFEST_MAX_TOTAL_BY_SHA256: dict[str, int] = {
+    EXPANSION_BATCH_2_ALLOWLIST_SHA256: EXPANSION_MANIFEST_DISCOVERY_MAX_TOTAL_ATTEMPTS,
+    BRKB_CATALOG_REFRESH_ALLOWLIST_SHA256: BRKB_CATALOG_REFRESH_MAX_TOTAL_ATTEMPTS,
+}
+EXPANSION_APPROVED_MANIFEST_ALLOWLIST_SHA256S: frozenset[str] = frozenset(
+    EXPANSION_MANIFEST_MAX_TOTAL_BY_SHA256
+)
+
+
+def manifest_discovery_max_total(allowlist_sha256: str) -> int:
+    """Return the fail-closed total wire-request cap for an approved discovery manifest."""
+    norm = str(allowlist_sha256 or "").strip().lower()
+    if norm not in EXPANSION_MANIFEST_MAX_TOTAL_BY_SHA256:
+        raise RuntimeError("DISCOVERY_ALLOWLIST_MISMATCH")
+    return EXPANSION_MANIFEST_MAX_TOTAL_BY_SHA256[norm]
 EXPANSION_RETRIEVAL_MAX_WINDOW_SECONDS = 15 * 60
 EXPANSION_RETRIEVAL_PER_CIK_CAPS: dict[str, int] = {"FOX": 36, "NWS": 24}
 EXPANSION_RETRIEVAL_MAX_TOTAL_ATTEMPTS = 60
@@ -400,7 +414,7 @@ def require_continuous_authorization(
         parse_discovery_caps(
             values,
             max_per_cik=EXPANSION_MANIFEST_DISCOVERY_MAX_PER_CIK_ATTEMPTS,
-            max_total=EXPANSION_MANIFEST_DISCOVERY_MAX_TOTAL_ATTEMPTS,
+            max_total=manifest_discovery_max_total(allowlist_sha),
         )
         issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
         expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
@@ -468,7 +482,7 @@ def require_continuous_authorization(
         parse_discovery_caps(
             values,
             max_per_cik=EXPANSION_MANIFEST_DISCOVERY_MAX_PER_CIK_ATTEMPTS,
-            max_total=EXPANSION_MANIFEST_DISCOVERY_MAX_TOTAL_ATTEMPTS,
+            max_total=manifest_discovery_max_total(allowlist_sha),
         )
         issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
         expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
