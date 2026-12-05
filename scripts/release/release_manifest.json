@@ -1316,8 +1316,8 @@
       "operation": "A",
       "originating_pr_number": 380,
       "governing_requirement": "PR #380: issuer-CIK guard, direct-insert protection, and stub XML alignment (#165)",
-      "sha256": "d99ed1c5d3c8c958cf18620a1d0925914b9459e0449bfe2f0742d70a0c4f159e",
-      "size_bytes": 86875
+      "sha256": "36020588bb0b9fbd32241d58003fef7f619c1e10efb8d5584f39e913a0ecb9cb",
+      "size_bytes": 86820
     },
     "analyst_dashboard/smart_money/pilot_runner.py": {
       "operation": "A",
