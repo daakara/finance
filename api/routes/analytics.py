@@ -266,36 +266,24 @@ def _build_smart_money_confluence_inputs(
     }
 
 
-def evaluate_nvda_form4_shadow_score(
+def _validate_and_prepare_nvda_form4_envelope(
     symbol: str,
     sec_envelope: Optional[Dict[str, Any]],
-    technical_data: Dict[str, Any],
-    fundamental_data: Optional[Dict[str, Any]],
-    catalyst_data: Optional[Dict[str, Any]],
-    macro_data: Optional[Dict[str, Any]],
-    fundamental_provenance: Optional[Dict[str, Any]],
-    asset_class: str = "EQUITY",
-    security_type: str = "COMMON_STOCK",
-) -> Optional[Dict[str, Any]]:
+) -> Tuple[Optional[Dict[str, Any]], Optional[Dict[str, Any]]]:
     """
-    Isolated NVDA-only Form 4 shadow scoring evaluator (default-off).
-    Scoring cutoff: certified_watermark from validated COMPLETE issuer receipt; only transactions
-    with explicit sm_source_availability_ledger.public_availability_at <= certified_watermark
-    are eligible (acceptance-proxy fallbacks are rejected fail-closed).
-    Operates strictly on a deep copy of sec_envelope; never mutates public analytics inputs or response.
+    Shared fail-closed receipt and inventory validator for NVDA Form 4 scoring.
+    Selects filings strictly by the validated COMPLETE receipt's exact accession
+    inventory and enforces explicit ledger public_availability_at and parsed
+    transaction completeness. Returns (prepared_envelope, error_result).
     """
     import copy
-    from analyst_dashboard.data.sec_edgar_fetcher import is_nvda_form4_shadow_scoring_enabled
-
-    if not is_nvda_form4_shadow_scoring_enabled(symbol):
-        return None
 
     shadow_env_override = sec_fetcher.get_shadow_form4_envelope(symbol)
     if shadow_env_override is not None:
         sec_envelope = shadow_env_override
 
     if not sec_envelope or sec_envelope.get("status") not in ("AVAILABLE_WITH_RESULTS", "AVAILABLE_NO_RESULTS"):
-        return {
+        return None, {
             "symbol": symbol.upper().strip(),
             "shadow_scored": False,
             "reason": sec_envelope.get("reason") if (sec_envelope and sec_envelope.get("status") == "MISSING_REQUIRED_INVENTORY_ACCESSIONS") else f"UNAVAILABLE_ENVELOPE:{sec_envelope.get('status') if sec_envelope else 'NONE'}",
@@ -306,7 +294,7 @@ def evaluate_nvda_form4_shadow_score(
     cov_status = sec_envelope.get("coverage_status")
     cert_watermark = sec_envelope.get("certified_watermark")
     if cov_status != "COMPLETE" or not cert_watermark:
-        return {
+        return None, {
             "symbol": symbol.upper().strip(),
             "shadow_scored": False,
             "reason": f"COVERAGE_NOT_COMPLETE:{cov_status}",
@@ -326,7 +314,7 @@ def evaluate_nvda_form4_shadow_score(
         found_set = {it.get("accession_number") for it in items if it.get("accession_number")}
         missing_accs = sorted(req_set - found_set)
         if missing_accs:
-            return {
+            return None, {
                 "symbol": symbol.upper().strip(),
                 "shadow_scored": False,
                 "reason": f"MISSING_REQUIRED_INVENTORY_ACCESSIONS:{','.join(missing_accs)}",
@@ -337,7 +325,7 @@ def evaluate_nvda_form4_shadow_score(
 
     # Reject truncated public preview when receipt inventory exceeds preview limit (LIMIT 25)
     if sec_status == "AVAILABLE_WITH_RESULTS" and inv_count is not None and int(inv_count) > len(items):
-        return {
+        return None, {
             "symbol": symbol.upper().strip(),
             "shadow_scored": False,
             "reason": f"INVENTORY_EXCEEDS_PREVIEW_LIMIT:{inv_count}>{len(items)}",
@@ -348,7 +336,7 @@ def evaluate_nvda_form4_shadow_score(
 
     # Reject acceptance-proxy evidence (must have explicit ledger public_availability_at)
     if sec_status == "AVAILABLE_WITH_RESULTS" and any(it.get("has_ledger_public_availability") is False for it in items):
-        return {
+        return None, {
             "symbol": symbol.upper().strip(),
             "shadow_scored": False,
             "reason": "ACCEPTANCE_PROXY_REJECTED:MISSING_LEDGER_PUBLIC_AVAILABILITY",
@@ -362,7 +350,7 @@ def evaluate_nvda_form4_shadow_score(
         (it.get("has_parsed_transaction") is False) or (len(it.get("transactions") or []) == 0 and it.get("transaction_code") is None)
         for it in items
     ):
-        return {
+        return None, {
             "symbol": symbol.upper().strip(),
             "shadow_scored": False,
             "reason": "MISSING_TRANSACTION_DATA",
@@ -371,10 +359,43 @@ def evaluate_nvda_form4_shadow_score(
             "smart_money_pillar": {"score": 0.0, "status": "unavailable"},
         }
 
-    shadow_env = copy.deepcopy(sec_envelope)
-    shadow_env["items"] = items
-    shadow_env["is_pipeline_held"] = False
-    shadow_env["shadow_scoring_active"] = True
+    prepared_env = copy.deepcopy(sec_envelope)
+    prepared_env["items"] = items
+    prepared_env["is_pipeline_held"] = False
+    prepared_env["shadow_scoring_active"] = True
+    return prepared_env, None
+
+
+def evaluate_nvda_form4_shadow_score(
+    symbol: str,
+    sec_envelope: Optional[Dict[str, Any]],
+    technical_data: Dict[str, Any],
+    fundamental_data: Optional[Dict[str, Any]],
+    catalyst_data: Optional[Dict[str, Any]],
+    macro_data: Optional[Dict[str, Any]],
+    fundamental_provenance: Optional[Dict[str, Any]],
+    asset_class: str = "EQUITY",
+    security_type: str = "COMMON_STOCK",
+) -> Optional[Dict[str, Any]]:
+    """
+    Isolated NVDA-only Form 4 shadow scoring evaluator (default-off).
+    Scoring cutoff: certified_watermark from validated COMPLETE issuer receipt; only transactions
+    with explicit sm_source_availability_ledger.public_availability_at <= certified_watermark
+    are eligible (acceptance-proxy fallbacks are rejected fail-closed).
+    Operates strictly on a deep copy of sec_envelope; never mutates public analytics inputs or response.
+    """
+    from analyst_dashboard.data.sec_edgar_fetcher import is_nvda_form4_shadow_scoring_enabled
+
+    if not is_nvda_form4_shadow_scoring_enabled(symbol):
+        return None
+
+    shadow_env, err_res = _validate_and_prepare_nvda_form4_envelope(symbol, sec_envelope)
+    if err_res is not None or shadow_env is None:
+        return err_res
+
+    cov_status = shadow_env.get("coverage_status")
+    cert_watermark = shadow_env.get("certified_watermark")
+    sec_status = shadow_env.get("status")
 
     shadow_smart_data = smart_money_engine.assess_symbol(
         symbol=symbol.upper().strip(),
@@ -1860,21 +1881,89 @@ def get_asset_analytics(
                 "is_pipeline_held": True,
             }
 
-        # Smart Money Feeds (Enforce Epistemic Honesty: Stale curated data does not trigger live buy signals)
-        smart_data = smart_money_engine.assess_symbol(
-            symbol=upper_sym,
-            asset_class=asset_class_val,
-            security_type=sec_type_val,
-            include_curated=False,
-            live_sec=sec_envelope,
+        # Default-off NVDA-only public Form 4 scoring canary (reuses validated receipt & exact accession inventory)
+        from analyst_dashboard.data.sec_edgar_fetcher import is_nvda_form4_public_scoring_enabled
+
+        effective_sec_envelope = sec_envelope
+        public_form4_active = False
+        cached_filings_count = int(
+            (sec_envelope.get("filings_count") if isinstance(sec_envelope, dict) else 0)
+            or (len(sec_envelope.get("items") or []) if isinstance(sec_envelope, dict) else 0)
         )
-        conf_smart_inputs = _build_smart_money_confluence_inputs(
-            upper_sym,
-            asset_class=asset_class_val,
-            security_type=sec_type_val,
-            include_curated=False,
-            live_sec=sec_envelope,
-        )
+        certified_in_window_count: Optional[int] = None
+        if is_nvda_form4_public_scoring_enabled(upper_sym):
+            pub_env, pub_err = _validate_and_prepare_nvda_form4_envelope(upper_sym, sec_envelope)
+            if pub_err is None and pub_env is not None and pub_env.get("status") == "AVAILABLE_WITH_RESULTS":
+                pub_smart_candidate = smart_money_engine.assess_symbol(
+                    symbol=upper_sym,
+                    asset_class=asset_class_val,
+                    security_type=sec_type_val,
+                    include_curated=False,
+                    live_sec=pub_env,
+                )
+                eff_txs = pub_smart_candidate.get("subdomains", {}).get("sec_form_4", {}).get("effective_transactions", [])
+                dir_txs = [
+                    tx for tx in eff_txs
+                    if str(tx.get("transaction_code") or "").strip().upper() in ("P", "S")
+                    or "PURCHASE" in str(tx.get("transaction_type") or "").upper()
+                    or "SALE" in str(tx.get("transaction_type") or "").upper()
+                ]
+                if len(eff_txs) > 0 and len(dir_txs) > 0:
+                    effective_sec_envelope = pub_env
+                    smart_data = pub_smart_candidate
+                    conf_smart_inputs = _build_smart_money_confluence_inputs(
+                        upper_sym,
+                        asset_class=asset_class_val,
+                        security_type=sec_type_val,
+                        include_curated=False,
+                        live_sec=pub_env,
+                    )
+                    public_form4_active = True
+                    certified_in_window_count = len(pub_env.get("items") or [])
+                    smart_data["filings_count"] = cached_filings_count
+                    smart_data["certified_in_window_filings_count"] = certified_in_window_count
+                    smart_data["certified_watermark"] = pub_env.get("certified_watermark")
+                    sec_sub = smart_data.get("subdomains", {}).get("sec_form_4")
+                    if isinstance(sec_sub, dict):
+                        sec_sub["filings_count"] = cached_filings_count
+                        sec_sub["certified_in_window_filings_count"] = certified_in_window_count
+                        sec_sub["certified_watermark"] = pub_env.get("certified_watermark")
+                    sec_feed = smart_data.get("feeds", {}).get("sec_form4")
+                    if isinstance(sec_feed, dict):
+                        sec_feed["filings_count"] = cached_filings_count
+                        sec_feed["certified_in_window_filings_count"] = certified_in_window_count
+                        sec_feed["certified_watermark"] = pub_env.get("certified_watermark")
+            if not public_form4_active:
+                smart_data = smart_money_engine.assess_symbol(
+                    symbol=upper_sym,
+                    asset_class=asset_class_val,
+                    security_type=sec_type_val,
+                    include_curated=False,
+                    live_sec=sec_envelope,
+                )
+                conf_smart_inputs = _build_smart_money_confluence_inputs(
+                    upper_sym,
+                    asset_class=asset_class_val,
+                    security_type=sec_type_val,
+                    include_curated=False,
+                    live_sec=sec_envelope,
+                )
+        else:
+            # Smart Money Feeds (Enforce Epistemic Honesty: Stale curated data does not trigger live buy signals)
+            smart_data = smart_money_engine.assess_symbol(
+                symbol=upper_sym,
+                asset_class=asset_class_val,
+                security_type=sec_type_val,
+                include_curated=False,
+                live_sec=sec_envelope,
+            )
+            conf_smart_inputs = _build_smart_money_confluence_inputs(
+                upper_sym,
+                asset_class=asset_class_val,
+                security_type=sec_type_val,
+                include_curated=False,
+                live_sec=sec_envelope,
+            )
 
         # Macro inputs: Strictly authentic FRED observations; never fabricated fallbacks
         macro_inputs = normalize_macro_payload(macro_difficulty) if macro_difficulty else None
@@ -1912,8 +2001,19 @@ def get_asset_analytics(
         confluence_output = format_sec_confluence_pillar(
             confluence_output=confluence_output,
             smart_data=smart_data,
-            live_sec=sec_envelope,
+            live_sec=effective_sec_envelope,
         )
+        if public_form4_active and isinstance(confluence_output, dict):
+            for _p in confluence_output.get("pillars", []):
+                if _p.get("pillar") == "SMART_MONEY_FLOW":
+                    _p["pointContribution"] = round(float(_p.get("score", 0.0)) * 0.25, 2)
+                    _p["filingsAvailable"] = True
+                    _p["filingsCount"] = cached_filings_count
+                    _p["certifiedFilingsCount"] = certified_in_window_count
+                    _p["cachedFilingsCount"] = cached_filings_count
+                    _p["coverageStatus"] = "COMPLETE"
+                    _p["certifiedWatermark"] = effective_sec_envelope.get("certified_watermark")
+                    break
 
         # Isolated NVDA-only Form 4 shadow evaluation (default-off; never mutates public response)
         try:
@@ -2194,6 +2294,7 @@ def get_asset_analytics(
                     "congressional_disclosures": (smart_data.get("subdomains", {}).get("congressional_stock_act") if smart_data else None) or {"status": "PIPELINE_PENDING"},
                 },
                 "filingsCount": smart_data.get("filings_count", 0) if smart_data else 0,
+                **({"certifiedInWindowFilingsCount": smart_data["certified_in_window_filings_count"]} if smart_data and smart_data.get("certified_in_window_filings_count") is not None else {}),
                 "parsedTransactionsCount": smart_data.get("parsed_transactions_count", 0) if smart_data else 0,
                 "congressTrades": smart_data.get("congress_trades", []) if smart_data else [],
                 "optionsFlow": smart_data.get("options_flow", []) if smart_data else [],

@@ -812,6 +812,9 @@ export function generateQuantitativeInsight(
             pillar: p.pillar,
             scoringEligibility: p.scoringEligibility,
             filingsAvailable: p.filingsAvailable,
+            pointContribution: p.pointContribution,
+            certifiedFilingsCount: p.certifiedFilingsCount,
+            cachedFilingsCount: p.cachedFilingsCount,
           }))
         : [
             { dimension: "Chart Structure", score: 0, status: "unavailable" },

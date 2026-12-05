@@ -189,6 +189,9 @@ export interface QuantitativeInsight {
       pillar?: string;
       scoringEligibility?: string;
       filingsAvailable?: boolean;
+      pointContribution?: number;
+      certifiedFilingsCount?: number;
+      cachedFilingsCount?: number;
     }[];
     keyLevels: {
       currentPrice: number;
