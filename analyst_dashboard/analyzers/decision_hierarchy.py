@@ -319,7 +319,7 @@ class DecisionHierarchyEngine:
             elif is_delayed_or_closed_quote and not has_active_position:
                 stop_out_scope = "DELAYED_QUOTE"
                 setup_validity = "DEFERRED_DELAYED_QUOTE"
-                label = "Valid Setup — Below Invalidation (Delayed Quote)"
+                label = "Below Invalidation — Delayed Quote"
                 reason = "Delayed or closed-session quote is below structural invalidation threshold; position stop-out not confirmed."
             elif has_active_position:
                 stop_out_scope = "TRACKED_POSITION"

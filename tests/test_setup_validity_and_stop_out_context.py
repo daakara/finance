@@ -107,7 +107,8 @@ def test_live_nvda_delayed_quote_breach_not_shown_as_position_stop_out(tmp_path)
     assert dt["setupValidity"] == "DEFERRED_DELAYED_QUOTE"
     assert dt["stopOutScope"] == "DELAYED_QUOTE"
     assert "Stopped Out" not in dt["decisionStateLabel"]
-    assert dt["decisionStateLabel"] == "Valid Setup — Below Invalidation (Delayed Quote)"
+    assert "Valid Setup" not in dt["decisionStateLabel"]
+    assert dt["decisionStateLabel"] == "Below Invalidation — Delayed Quote"
 
 
 def test_confirmed_setup_breach_and_tracked_position_stop_out():
