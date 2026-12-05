@@ -1274,24 +1274,17 @@
       "originating_pr_number": 374,
       "governing_requirement": "PR #374: real-route disposable DB, selector, historical, and stale-evidence regressions (#165)"
     },
-    "analyst_dashboard/analyzers/decision_hierarchy.py": {
-      "operation": "M",
-      "sha256": "7f0259b948ce8968934ddb798e2296fd39a631e8f3bfb26bf069b54e5066f88f",
-      "size_bytes": 20286,
-      "originating_pr_number": 375,
-      "governing_requirement": "PR #375: expose setupValid/setupValidity/stopOutScope and prevent delayed/hypothetical stop-out labels (#165)"
-    },
     "analyst_dashboard/analyzers/decision_trace.py": {
       "operation": "M",
-      "sha256": "edf10bc058918b2925adc937db8a617fafa994ac262231ec3552145c2e9953c3",
-      "size_bytes": 15247,
+      "sha256": "784ec1980b5e9030f4571f8c6134e5330bf49657537eaf69c0f0b7c2a0e43b1b",
+      "size_bytes": 18314,
       "originating_pr_number": 375,
-      "governing_requirement": "PR #375: forward quote/position context and expose setupValid/setupValidity/stopOutScope in decisionTrace (#165)"
+      "governing_requirement": "PR #375: expose setupValid/setupValidity/stopOutScope and prevent delayed/hypothetical stop-out labels in decisionTrace (#165)"
     },
     "tests/test_setup_validity_and_stop_out_context.py": {
       "operation": "A",
-      "sha256": "6b7eb72c60a7f30022da1e20d53f94f490419845368a8adf4dd0e91e8adca3fe",
-      "size_bytes": 7334,
+      "sha256": "a9ce6c09f04a6de56562727c056cd60ffa2831ff94ba6bed9aca8da663c4b4b2",
+      "size_bytes": 7658,
       "originating_pr_number": 375,
       "governing_requirement": "PR #375: live NVDA delayed-quote, confirmed setup breach, and tracked position stop-out tests (#165)"
     }

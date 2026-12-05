@@ -112,60 +112,53 @@ def test_live_nvda_delayed_quote_breach_not_shown_as_position_stop_out(tmp_path)
 
 
 def test_confirmed_setup_breach_and_tracked_position_stop_out():
-    common_kwargs = dict(
-        symbol="NVDA",
-        current_price=145.0,
-        candle_count=252,
-        freshness_status="FRESH",
-        has_fundamentals=True,
-        confluence_score=80.0,
-        stage_phase="Stage 2",
-        is_in_buy_zone=False,
-        risk_reward_ratio=2.5,
-        execution_status="STOPPED_OUT",
-        execution_hazard=False,
-        liquidity_status="AUTHORITATIVE",
-        verified_pillar_count=3,
-        live_freshness="REALTIME",
-        market_session="REGULAR",
-    )
+    def _run_trace(*, stage_phase: str, has_active_position: bool):
+        return DecisionTraceEngine.build_decision_trace(
+            symbol="NVDA",
+            current_price=145.0,
+            candles=[{"time": "2026-12-03", "close": 145.0}] * 252,
+            freshness={"status": "FRESH", "providerSource": "alpaca"},
+            technicals={"stage_phase": stage_phase, "rsi_14": 48.0},
+            confluence={"confluenceScore": 80.0, "verifiedPillarCount": 3, "pillars": []},
+            factor_scores={"qualityScore": 95},
+            optimal_execution={
+                "execution_status": "STOPPED_OUT",
+                "stage_phase": stage_phase,
+                "risk_reward_ratio": 2.5,
+                "live_freshness": "REALTIME",
+                "market_session": "REGULAR",
+                "has_active_position": has_active_position,
+            },
+            fundamental_provenance={"isVerified": True, "evidenceStatus": "VERIFIED"},
+        )
 
     # 1. Confirmed setup breach (REALTIME quote on Stage 2 candidate, no active position)
-    setup_breach = DecisionHierarchyEngine.resolve_decision_state(
-        **common_kwargs,
-        has_active_position=False,
-    )
-    assert setup_breach["state"] == "VALID_SETUP"
+    setup_breach = _run_trace(stage_phase="Stage 2", has_active_position=False)
+    assert setup_breach["decisionState"] == "VALID_SETUP"
     assert setup_breach["isActionable"] is False
     assert setup_breach["canSizeTrade"] is False
     assert setup_breach["setupValid"] is False
     assert setup_breach["setupValidity"] == "SETUP_BREACHED"
     assert setup_breach["stopOutScope"] == "CONFIRMED_SETUP_BREACH"
-    assert setup_breach["label"] == "Setup Invalidated — Below Invalidation"
+    assert setup_breach["decisionStateLabel"] == "Setup Invalidated — Below Invalidation"
 
     # 2. Tracked position stop-out (explicit active position + REALTIME quote)
-    pos_stop = DecisionHierarchyEngine.resolve_decision_state(
-        **common_kwargs,
-        has_active_position=True,
-    )
-    assert pos_stop["state"] == "VALID_SETUP"
+    pos_stop = _run_trace(stage_phase="Stage 2", has_active_position=True)
+    assert pos_stop["decisionState"] == "VALID_SETUP"
     assert pos_stop["isActionable"] is False
     assert pos_stop["canSizeTrade"] is False
     assert pos_stop["setupValid"] is False
     assert pos_stop["setupValidity"] == "POSITION_STOPPED_OUT"
     assert pos_stop["stopOutScope"] == "TRACKED_POSITION"
-    assert pos_stop["label"] == "Setup Invalidated — Stopped Out"
+    assert pos_stop["decisionStateLabel"] == "Setup Invalidated — Stopped Out"
 
     # 3. Hypothetical Stage 4 breach (REALTIME quote, no active position)
-    hyp_breach = DecisionHierarchyEngine.resolve_decision_state(
-        **{**common_kwargs, "stage_phase": "Stage 4 Markdown"},
-        has_active_position=False,
-    )
-    assert hyp_breach["state"] == "VALID_SETUP"
+    hyp_breach = _run_trace(stage_phase="Stage 4 Markdown", has_active_position=False)
+    assert hyp_breach["decisionState"] == "VALID_SETUP"
     assert hyp_breach["isActionable"] is False
     assert hyp_breach["setupValid"] is False
     assert hyp_breach["stopOutScope"] == "HYPOTHETICAL_SETUP"
-    assert "Stopped Out" not in hyp_breach["label"]
+    assert "Stopped Out" not in hyp_breach["decisionStateLabel"]
 
 
 def test_non_breach_actionable_setup_exposes_setup_valid():
