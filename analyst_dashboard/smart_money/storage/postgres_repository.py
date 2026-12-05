@@ -985,6 +985,53 @@ class PostgresSmartMoneyRepository:
             payload=payload,
         )
 
+    def count_expansion_retrieval_attempts(self, budget_key: str) -> int:
+        """Count cumulative persisted HTTP attempts for an expansion retrieval budget key."""
+        return self._count_budget_attempts(
+            event_type="SEC_EXPANSION_RETRIEVAL_ATTEMPT",
+            key_field="retrieval_budget_key",
+            budget_key=budget_key,
+        )
+
+    def count_expansion_retrieval_attempts_by_issuer(self, budget_key: str) -> Dict[str, int]:
+        """Count cumulative persisted expansion retrieval HTTP attempts grouped by issuer ticker."""
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute(
+                """SELECT UPPER(COALESCE(payload->>'issuer', '')) AS issuer, COUNT(*) AS n
+                   FROM sm_audit_events
+                   WHERE event_type = 'SEC_EXPANSION_RETRIEVAL_ATTEMPT'
+                     AND payload->>'retrieval_budget_key' = %s
+                   GROUP BY 1""",
+                (str(budget_key),),
+            )
+            return {
+                str(row["issuer"]): int(row["n"])
+                for row in cur.fetchall()
+                if row and str(row["issuer"]).strip()
+            }
+
+    def reserve_expansion_retrieval_attempt(
+        self,
+        *,
+        budget_key: str,
+        grant_id: str,
+        max_attempts: int,
+        payload: Dict[str, Any],
+    ) -> int:
+        """Atomically check remaining expansion retrieval budget and commit a pre-send charge."""
+        from analyst_dashboard.smart_money.continuous_authorization import EXPANSION_RETRIEVAL_MAX_TOTAL_ATTEMPTS
+
+        return self._reserve_budget_attempt(
+            event_type="SEC_EXPANSION_RETRIEVAL_ATTEMPT",
+            lock_prefix="EXPANSION_RETRIEVAL",
+            key_field="retrieval_budget_key",
+            budget_key=budget_key,
+            grant_id=grant_id,
+            effective_max=min(int(max_attempts), EXPANSION_RETRIEVAL_MAX_TOTAL_ATTEMPTS),
+            error_code="EXPANSION_RETRIEVAL_BUDGET_EXHAUSTED",
+            payload=payload,
+        )
+
     def get_backfill_completed_accessions(
         self,
         ticker: str,
@@ -1005,6 +1052,33 @@ class PostgresSmartMoneyRepository:
                 (ticker, str(cik).zfill(10), list(accessions)),
             )
             return {row["accession_number"] for row in cur.fetchall()}
+
+    def get_expansion_filing_states(
+        self,
+        cik: str,
+        accessions: Sequence[str],
+    ) -> Dict[str, Dict[str, Any]]:
+        """Inspect persisted raw filing, availability ledger, and parsed transaction state per accession."""
+        if not accessions:
+            return {}
+        with transaction(dsn=self.dsn) as cur:
+            cur.execute(
+                """SELECT f.accession_number,
+                          f.xml_content,
+                          f.content_hash,
+                          f.accepted_datetime,
+                          f.source_url,
+                          (av.accession_number IS NOT NULL) AS has_ledger,
+                          COUNT(tx.transaction_id) AS tx_count
+                   FROM form4_raw_filings f
+                   LEFT JOIN sm_source_availability_ledger av USING (accession_number)
+                   LEFT JOIN form4_parsed_transactions tx USING (accession_number)
+                   WHERE f.cik = %s
+                     AND f.accession_number = ANY(%s)
+                   GROUP BY f.accession_number, f.xml_content, f.content_hash, f.accepted_datetime, f.source_url, av.accession_number""",
+                (str(cik).zfill(10), list(accessions)),
+            )
+            return {row["accession_number"]: dict(row) for row in cur.fetchall()}
 
     def get_latest_watermark(self) -> Optional[datetime]:
         """Return the latest certified_watermark from sm_reconciliation_receipts, if any."""
