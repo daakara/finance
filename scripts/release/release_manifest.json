@@ -165,11 +165,11 @@
     },
     "analyst_dashboard/smart_money/continuous_authorization.py": {
       "operation": "M",
-      "originating_pr_number": 373,
-      "originating_commit": "823536ebe5e4b3e92b3382f3f3ec2d7a71e3642d",
-      "governing_requirement": "PR #373: add EXPANSION_2_CIK_FILING_RETRIEVAL scope and 36/24/60 caps (#165)",
-      "sha256": "2ad428e5a613728a8f5ce35722983e7253c7ed11dc1174983e9f2368729c0947",
-      "size_bytes": 17947
+      "originating_pr_number": 377,
+      "originating_commit": "e44519c1",
+      "governing_requirement": "PR #377: add EXPANSION_2_CIK_HOLDBACK_REENUMERATION scope with 24h holdback and cutoff binding (#165)",
+      "sha256": "6bddbc123d60df27142f8e9e746f8dbc65f4ce3153e7aba4c26c93085700085c",
+      "size_bytes": 20239
     },
     "analyst_dashboard/smart_money/continuous_pipeline.py": {
       "operation": "M",
@@ -1200,22 +1200,22 @@
     },
     "analyst_dashboard/smart_money/expansion_catalog_discovery.py": {
       "operation": "A",
-      "sha256": "7e78a2ad5f02964b7d5d35701c6e9d29c45e81203cd25c1a0a60dd2497ed8f6e",
-      "size_bytes": 19499,
-      "originating_pr_number": 372,
-      "governing_requirement": "PR #372: retain 90d Form 4/4-A entries, unresolved amendment links, and per-CIK prior caps (#165)"
+      "sha256": "0859d4a8a45c99c5e49c718ea1f52713c4de791219691734fd40fff87be9cbad",
+      "size_bytes": 25070,
+      "originating_pr_number": 377,
+      "governing_requirement": "PR #377: add post-holdback re-enumeration reusing catalog runner with distinct budget key (#165)"
     },
     "tests/test_expansion_catalog_discovery.py": {
       "operation": "A",
-      "sha256": "0950d9b342f36dce468c0d322a18787023bf9b07182e30526828f4712cf06b08",
-      "size_bytes": 23345,
-      "originating_pr_number": 372,
-      "governing_requirement": "PR #372: tests for 90d cutoff, unresolved 4/A links, and per-CIK prior caps (#165)"
+      "sha256": "84e706b1b8323a0ec45ebf2cb9e49ba08e750a6d754b40c0763814a9c4db1363",
+      "size_bytes": 33608,
+      "originating_pr_number": 377,
+      "governing_requirement": "PR #377: mocked SEC tests for 24h holdback, ledger preservation, and cutoff stability (#165)"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "sha256": "5b7fd3b6ffeb3e890f56908204f09eff687939f5822ae063d53a6de258cd6e75",
+      "sha256": "d522f40fbf3cdf10522b192b9e7dfa983a0ed3e2e1aab7fa63cbdac27757c5e9",
       "status": "modified",
-      "pr": 376,
+      "pr": 377,
       "note": "PR #376 default-off NVDA public Form 4 scoring canary"
     },
     "tests/test_nvda_retained_window_pg16.py": {
@@ -1281,9 +1281,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #375 (incl. #364, #369..#374)",
-      "sha256": "5b7fd3b6ffeb3e890f56908204f09eff687939f5822ae063d53a6de258cd6e75",
-      "size_bytes": 58411
+      "description": "Hardened diff integrity validation with approved PR registry through PR #377 (incl. #364, #369..#376)",
+      "sha256": "d522f40fbf3cdf10522b192b9e7dfa983a0ed3e2e1aab7fa63cbdac27757c5e9",
+      "size_bytes": 58421
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",

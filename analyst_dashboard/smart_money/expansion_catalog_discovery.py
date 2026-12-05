@@ -23,7 +23,11 @@ from analyst_dashboard.smart_money.continuous_authorization import (
     EXPANSION_DISCOVERY_ALLOWLIST_SHA256,
     EXPANSION_DISCOVERY_CIKS,
     EXPANSION_DISCOVERY_UNIVERSE_ID,
+    EXPANSION_HOLDBACK_CUTOFFS,
+    EXPANSION_HOLDBACK_REENUMERATION_BINDING_SHA256,
+    EXPANSION_HOLDBACK_SECONDS,
     SCOPE_EXPANSION_CATALOG_DISCOVERY,
+    SCOPE_EXPANSION_HOLDBACK_REENUMERATION,
     parse_discovery_caps,
     require_continuous_authorization,
     resolve_release_identity,
@@ -37,6 +41,9 @@ _RETRYABLE_STATUSES = frozenset({429, 500, 502, 503, 504})
 
 EXPANSION_DISCOVERY_BUDGET_KEY = (
     f"{SCOPE_EXPANSION_CATALOG_DISCOVERY}:{EXPANSION_DISCOVERY_UNIVERSE_ID}:{EXPANSION_DISCOVERY_ALLOWLIST_SHA256}"
+)
+EXPANSION_HOLDBACK_BUDGET_KEY = (
+    f"{SCOPE_EXPANSION_HOLDBACK_REENUMERATION}:{EXPANSION_DISCOVERY_UNIVERSE_ID}:{EXPANSION_HOLDBACK_REENUMERATION_BINDING_SHA256}"
 )
 
 
@@ -118,6 +125,7 @@ def build_90d_form4_inventory(
     discovery_result: Dict[str, Any],
     *,
     window_days: int = 90,
+    cutoff_overrides: Optional[Dict[str, str]] = None,
 ) -> Dict[str, Any]:
     """Build a deduplicated 90-day Form 4/4-A inventory from retained catalog discovery entries."""
     run_cutoff = _parse_utc_ts(discovery_result.get("completed_at"))
@@ -128,7 +136,11 @@ def build_90d_form4_inventory(
     per_cik: List[Dict[str, Any]] = []
     for cik_res in discovery_result.get("cik_results") or []:
         cik = str(cik_res.get("cik") or "").zfill(10)
-        obs_cutoff = _parse_utc_ts(cik_res.get("observed_at_utc")) or run_cutoff
+        obs_cutoff = (
+            _parse_utc_ts((cutoff_overrides or {}).get(cik))
+            or _parse_utc_ts(cik_res.get("observed_at_utc"))
+            or run_cutoff
+        )
         obs_start = obs_cutoff - timedelta(days=window_days)
 
         deduped: Dict[str, Dict[str, Any]] = {}
@@ -189,16 +201,33 @@ def run_expansion_catalog_discovery(
     allow_test_mode: bool = False,
     session_factory: Optional[Any] = None,
     max_retries_per_url: int = 1,
+    budget_key: Optional[str] = None,
+    scope_override: Optional[str] = None,
+    now: Optional[datetime] = None,
 ) -> Dict[str, Any]:
     """Execute one-shot read-only SEC catalog discovery for FOX/FOXA and NWS/NWSA."""
     if os.environ.get("ARX_EMERGENCY_STOP_ACTIVE", "").strip().upper() in ("TRUE", "1", "YES"):
         raise RuntimeError("EMERGENCY_STOP_ACTIVE")
 
+    active_scope = scope_override or SCOPE_EXPANSION_CATALOG_DISCOVERY
+    if active_scope not in (SCOPE_EXPANSION_CATALOG_DISCOVERY, SCOPE_EXPANSION_HOLDBACK_REENUMERATION):
+        raise RuntimeError("CONTINUOUS_AUTH_SCOPE_MISMATCH")
+    if os.environ.get("ARX_CONTINUOUS_AUTH_SCOPE") != active_scope:
+        raise RuntimeError("CONTINUOUS_AUTH_SCOPE_MISMATCH")
+
+    expected_budget_key = (
+        EXPANSION_HOLDBACK_BUDGET_KEY
+        if active_scope == SCOPE_EXPANSION_HOLDBACK_REENUMERATION
+        else EXPANSION_DISCOVERY_BUDGET_KEY
+    )
+    if budget_key is not None and budget_key != expected_budget_key:
+        raise RuntimeError("DISCOVERY_BUDGET_KEY_MISMATCH")
+
     issuers: List[Dict[str, str]] = [
         {"ticker": ticker, "cik": cik}
         for ticker, cik in EXPANSION_DISCOVERY_CIKS.items()
     ]
-    require_continuous_authorization(issuers=issuers)
+    require_continuous_authorization(issuers=issuers, now=now)
     per_cik_cap, total_cap = parse_discovery_caps()
 
     ua = get_sec_user_agent()
@@ -208,7 +237,7 @@ def run_expansion_catalog_discovery(
     repo = repository or PostgresSmartMoneyRepository(dsn=dsn)
     grant_id = os.environ.get("ARX_CONTINUOUS_AUTH_ID", "")
     release_sha = resolve_release_identity()
-    budget_key = EXPANSION_DISCOVERY_BUDGET_KEY
+    budget_key = expected_budget_key
 
     prior_by_issuer: Dict[str, int] = (
         dict(repo.count_catalog_discovery_attempts_by_issuer(budget_key))
@@ -228,7 +257,7 @@ def run_expansion_catalog_discovery(
     def _guard_send() -> None:
         if os.environ.get("ARX_EMERGENCY_STOP_ACTIVE", "").strip().upper() in ("TRUE", "1", "YES"):
             raise RuntimeError("EMERGENCY_STOP_ACTIVE")
-        require_continuous_authorization(issuers=issuers)
+        require_continuous_authorization(issuers=issuers, now=now)
 
     def _reserve_attempt(ev: Dict[str, Any]) -> None:
         active_ticker = str(session.current_issuer or "").upper().strip()
@@ -236,7 +265,7 @@ def run_expansion_catalog_discovery(
         _validate_sec_submissions_url(str(ev.get("url") or ""), expected_cik=active_cik)
         enriched = {
             **ev,
-            "scope": SCOPE_EXPANSION_CATALOG_DISCOVERY,
+            "scope": active_scope,
             "universe_id": EXPANSION_DISCOVERY_UNIVERSE_ID,
             "grant_id": grant_id,
             "release_sha": release_sha,
@@ -409,7 +438,8 @@ def run_expansion_catalog_discovery(
     ) else "INCOMPLETE"
 
     summary = {
-        "scope": SCOPE_EXPANSION_CATALOG_DISCOVERY,
+        "scope": active_scope,
+        "budget_key": budget_key,
         "universe_id": EXPANSION_DISCOVERY_UNIVERSE_ID,
         "allowlist_sha256": EXPANSION_DISCOVERY_ALLOWLIST_SHA256,
         "grant_id": grant_id,
@@ -425,3 +455,98 @@ def run_expansion_catalog_discovery(
         "completed_at": datetime.now(timezone.utc).isoformat(),
     }
     return summary
+
+
+def run_expansion_holdback_reenumeration(
+    *,
+    manifest_path: str,
+    repository: Optional[Any] = None,
+    dsn: Optional[str] = None,
+    rate_limiter: Optional[Any] = None,
+    allow_test_mode: bool = False,
+    session_factory: Optional[Any] = None,
+    now: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    """Run bounded post-holdback SEC catalog re-enumeration and compare exact cutoff accession sets.
+
+    Does not publish receipts or advance watermarks. Leaves certification PENDING if
+    pagination is incomplete or any issuer's accession set changed at its original cutoff.
+    """
+    from analyst_dashboard.smart_money.expansion_manifest_retrieval import load_and_verify_retrieval_manifest
+
+    if os.environ.get("ARX_EMERGENCY_STOP_ACTIVE", "").strip().upper() in ("TRUE", "1", "YES"):
+        raise RuntimeError("EMERGENCY_STOP_ACTIVE")
+
+    issuers: List[Dict[str, str]] = [
+        {"ticker": ticker, "cik": cik}
+        for ticker, cik in EXPANSION_DISCOVERY_CIKS.items()
+    ]
+    require_continuous_authorization(issuers=issuers, now=now)
+
+    current_utc = now or datetime.now(timezone.utc)
+    if current_utc.tzinfo is None:
+        raise RuntimeError("HOLDBACK_CLOCK_INVALID")
+    for cik, cutoff_iso in EXPANSION_HOLDBACK_CUTOFFS.items():
+        cutoff_dt = _parse_utc_ts(cutoff_iso)
+        if cutoff_dt is None or current_utc < cutoff_dt + timedelta(seconds=EXPANSION_HOLDBACK_SECONDS):
+            raise RuntimeError(f"HOLDBACK_WINDOW_NOT_ELAPSED: {cik}")
+
+    loaded = load_and_verify_retrieval_manifest(manifest_path)
+    expected_by_cik: Dict[str, set[str]] = {cik: set() for cik in EXPANSION_DISCOVERY_CIKS.values()}
+    for t in loaded["targets"]:
+        expected_by_cik[str(t["cik"]).zfill(10)].add(str(t["accession_number"]).strip())
+
+    discovery = run_expansion_catalog_discovery(
+        repository=repository,
+        dsn=dsn,
+        rate_limiter=rate_limiter,
+        allow_test_mode=allow_test_mode,
+        session_factory=session_factory,
+        budget_key=EXPANSION_HOLDBACK_BUDGET_KEY,
+        scope_override=SCOPE_EXPANSION_HOLDBACK_REENUMERATION,
+        now=now,
+    )
+    inventory_90d = build_90d_form4_inventory(discovery, cutoff_overrides=EXPANSION_HOLDBACK_CUTOFFS)
+    inv_by_cik = {item["cik"]: item for item in inventory_90d["per_cik"]}
+
+    issuer_comparisons: Dict[str, Dict[str, Any]] = {}
+    for ticker, cik in EXPANSION_DISCOVERY_CIKS.items():
+        inv_item = inv_by_cik.get(cik) or {}
+        observed_set = {str(e["accession_number"]).strip() for e in (inv_item.get("entries") or [])}
+        expected_set = expected_by_cik[cik]
+        added = sorted(observed_set - expected_set)
+        missing = sorted(expected_set - observed_set)
+        pagination_ok = bool(inv_item.get("pagination_exhausted")) and inv_item.get("inventory_status") == "COMPLETE"
+        reasons: List[str] = []
+        if not pagination_ok:
+            reasons.append("PAGINATION_INCOMPLETE")
+        if added or missing:
+            reasons.append("INVENTORY_CHANGED")
+        eligible = pagination_ok and not added and not missing
+        issuer_comparisons[ticker] = {
+            "cik": cik,
+            "ticker": ticker,
+            "cutoff_utc": EXPANSION_HOLDBACK_CUTOFFS[cik],
+            "expected_count": len(expected_set),
+            "observed_count": len(observed_set),
+            "pagination_exhausted": pagination_ok,
+            "added_accessions": added,
+            "missing_accessions": missing,
+            "stable": eligible,
+            "certification_status": "ELIGIBLE" if eligible else "PENDING",
+            "pending_reasons": reasons,
+        }
+
+    all_eligible = all(v["certification_status"] == "ELIGIBLE" for v in issuer_comparisons.values())
+    return {
+        "scope": SCOPE_EXPANSION_HOLDBACK_REENUMERATION,
+        "budget_key": EXPANSION_HOLDBACK_BUDGET_KEY,
+        "binding_sha256": EXPANSION_HOLDBACK_REENUMERATION_BINDING_SHA256,
+        "holdback_seconds": EXPANSION_HOLDBACK_SECONDS,
+        "evaluated_at_utc": current_utc.isoformat(),
+        "certification_status": "ELIGIBLE" if all_eligible else "PENDING",
+        "eligible_for_certification": all_eligible,
+        "issuer_comparisons": issuer_comparisons,
+        "discovery": discovery,
+        "inventory_90d": inventory_90d,
+    }
