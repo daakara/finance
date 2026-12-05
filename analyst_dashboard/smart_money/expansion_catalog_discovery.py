@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import os
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Sequence
 from urllib.parse import urlsplit
 
@@ -97,6 +97,90 @@ def _fetch_with_retry(
     return last_resp
 
 
+def _parse_utc_ts(raw: Optional[str]) -> Optional[datetime]:
+    """Parse an ISO-8601 timestamp or YYYY-MM-DD date string into UTC datetime."""
+    if not raw:
+        return None
+    s = str(raw).strip()
+    if not s:
+        return None
+    if len(s) == 10 and s[4] == "-" and s[7] == "-":
+        return datetime.fromisoformat(s + "T00:00:00+00:00")
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    dt = datetime.fromisoformat(s)
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def build_90d_form4_inventory(
+    discovery_result: Dict[str, Any],
+    *,
+    window_days: int = 90,
+) -> Dict[str, Any]:
+    """Build a deduplicated 90-day Form 4/4-A inventory from retained catalog discovery entries."""
+    run_cutoff = _parse_utc_ts(discovery_result.get("completed_at"))
+    if run_cutoff is None:
+        raise ValueError("Discovery result missing completed_at cutoff")
+    run_start = run_cutoff - timedelta(days=window_days)
+
+    per_cik: List[Dict[str, Any]] = []
+    for cik_res in discovery_result.get("cik_results") or []:
+        cik = str(cik_res.get("cik") or "").zfill(10)
+        obs_cutoff = _parse_utc_ts(cik_res.get("observed_at_utc")) or run_cutoff
+        obs_start = obs_cutoff - timedelta(days=window_days)
+
+        deduped: Dict[str, Dict[str, Any]] = {}
+        for entry in cik_res.get("form4_entries") or []:
+            acc = str(entry.get("accession_number") or "").strip()
+            if not acc:
+                continue
+            ev_ts = _parse_utc_ts(entry.get("acceptance_datetime")) or _parse_utc_ts(entry.get("filing_date"))
+            if ev_ts is None or ev_ts < obs_start or ev_ts > obs_cutoff:
+                continue
+            if acc not in deduped:
+                deduped[acc] = dict(entry)
+
+        entries_90d = sorted(
+            deduped.values(),
+            key=lambda e: (str(e.get("acceptance_datetime") or e.get("filing_date") or ""), str(e.get("accession_number") or "")),
+            reverse=True,
+        )
+        for entry in entries_90d:
+            if str(entry.get("form") or "").upper() == "4/A":
+                entry["amendment_link_status"] = "UNRESOLVED_REQUIRES_FILING_RETRIEVAL"
+                entry["amendment_target_accession"] = None
+        amendments = [e for e in entries_90d if str(e.get("form") or "").upper() == "4/A"]
+        originals = [e for e in entries_90d if str(e.get("form") or "").upper() == "4"]
+        is_complete = bool(cik_res.get("pagination_exhausted")) and cik_res.get("discovery_status") == "COMPLETE"
+        per_cik.append({
+            "cik": cik,
+            "primary_ticker": cik_res.get("primary_ticker"),
+            "covered_tickers": cik_res.get("covered_tickers") or [],
+            "inventory_status": "COMPLETE" if is_complete else "INCOMPLETE_PAGINATION",
+            "pagination_exhausted": bool(cik_res.get("pagination_exhausted")),
+            "window_start_utc": obs_start.isoformat(),
+            "cutoff_utc": obs_cutoff.isoformat(),
+            "total_90d_count": len(entries_90d),
+            "form4_count": len(originals),
+            "form4a_count": len(amendments),
+            "amendment_accessions": [e["accession_number"] for e in amendments],
+            "unresolved_amendment_accessions": [e["accession_number"] for e in amendments],
+            "entries": entries_90d,
+        })
+
+    all_complete = bool(per_cik) and all(item["inventory_status"] == "COMPLETE" for item in per_cik)
+    return {
+        "inventory_status": "COMPLETE" if all_complete else "INCOMPLETE_PAGINATION",
+        "window_days": window_days,
+        "window_start_utc": run_start.isoformat(),
+        "cutoff_utc": run_cutoff.isoformat(),
+        "total_90d_count": sum(item["total_90d_count"] for item in per_cik),
+        "per_cik": per_cik,
+    }
+
+
 def run_expansion_catalog_discovery(
     *,
     repository: Optional[Any] = None,
@@ -126,7 +210,15 @@ def run_expansion_catalog_discovery(
     release_sha = resolve_release_identity()
     budget_key = EXPANSION_DISCOVERY_BUDGET_KEY
 
-    prior_used = int(repo.count_catalog_discovery_attempts(budget_key))
+    prior_by_issuer: Dict[str, int] = (
+        dict(repo.count_catalog_discovery_attempts_by_issuer(budget_key))
+        if hasattr(repo, "count_catalog_discovery_attempts_by_issuer")
+        else {}
+    )
+    prior_used = max(
+        int(repo.count_catalog_discovery_attempts(budget_key)),
+        sum(prior_by_issuer.values()),
+    )
     remaining_total = max(0, total_cap - prior_used)
 
     limiter = rate_limiter or SecRateLimiter(max_per_second=5.0)
@@ -177,6 +269,8 @@ def run_expansion_catalog_discovery(
     cik_results: List[Dict[str, Any]] = []
     for ticker, cik in EXPANSION_DISCOVERY_CIKS.items():
         session.set_current_issuer(ticker)
+        prior_for_cik = int(prior_by_issuer.get(ticker, 0))
+        session.issuer_transmissions[ticker] = prior_for_cik
         aliases = list(EXPANSION_DISCOVERY_ALIAS_PAIRS.get(cik, (ticker,)))
         catalog_url = f"https://data.sec.gov/submissions/CIK{cik}.json"
         discovered_entries: List[Dict[str, Any]] = []
@@ -187,86 +281,94 @@ def run_expansion_catalog_discovery(
         incomplete_reason: Optional[str] = None
         http_status: Optional[int] = None
 
-        try:
-            resp = _fetch_with_retry(session, catalog_url, expected_cik=cik, max_retries_per_url=max_retries_per_url)
-            http_status = int(resp.status_code)
-            if http_status != 200:
-                discovery_status = "INCOMPLETE_HTTP_ERROR"
-                incomplete_reason = f"CATALOG_HTTP_{http_status}"
-            else:
-                pages_fetched.append(catalog_url)
-                payload = resp.json()
-                filings = payload.get("filings") or {}
-                recent = filings.get("recent") or {}
-                discovered_entries.extend(_extract_form4_entries(recent))
+        if session.issuer_transmissions.get(ticker, 0) >= per_cik_cap or session.total_transmissions >= remaining_total:
+            discovery_status = "INCOMPLETE_BUDGET_EXHAUSTED"
+            incomplete_reason = (
+                "PER_CIK_BUDGET_EXHAUSTED"
+                if session.issuer_transmissions.get(ticker, 0) >= per_cik_cap
+                else "TOTAL_BUDGET_EXHAUSTED"
+            )
+        else:
+            try:
+                resp = _fetch_with_retry(session, catalog_url, expected_cik=cik, max_retries_per_url=max_retries_per_url)
+                http_status = int(resp.status_code)
+                if http_status != 200:
+                    discovery_status = "INCOMPLETE_HTTP_ERROR"
+                    incomplete_reason = f"CATALOG_HTTP_{http_status}"
+                else:
+                    pages_fetched.append(catalog_url)
+                    payload = resp.json()
+                    filings = payload.get("filings") or {}
+                    recent = filings.get("recent") or {}
+                    discovered_entries.extend(_extract_form4_entries(recent))
 
-                page_pattern = re.compile(_SAFE_PAGE_NAME_TEMPLATE.format(cik=re.escape(cik)))
-                overflow_files = [
-                    str(f.get("name") or "").strip()
-                    for f in (filings.get("files") or [])
-                    if isinstance(f, dict) and str(f.get("name") or "").strip()
-                ]
-                for idx, page_name in enumerate(overflow_files):
-                    if not page_pattern.fullmatch(page_name):
-                        discovery_status = "INCOMPLETE_INVALID_PAGE_NAME"
-                        incomplete_reason = f"UNSAFE_PAGE_NAME:{page_name}"
-                        remaining_pages = overflow_files[idx:]
-                        break
-                    if (
-                        session.issuer_transmissions.get(ticker, 0) >= per_cik_cap
-                        or session.total_transmissions >= remaining_total
-                    ):
-                        discovery_status = "INCOMPLETE_BUDGET_EXHAUSTED"
-                        incomplete_reason = (
-                            "PER_CIK_BUDGET_EXHAUSTED"
-                            if session.issuer_transmissions.get(ticker, 0) >= per_cik_cap
-                            else "TOTAL_BUDGET_EXHAUSTED"
-                        )
-                        remaining_pages = overflow_files[idx:]
-                        break
-
-                    page_url = f"https://data.sec.gov/submissions/{page_name}"
-                    try:
-                        p_resp = _fetch_with_retry(
-                            session,
-                            page_url,
-                            expected_cik=cik,
-                            max_retries_per_url=max_retries_per_url,
-                        )
-                    except Exception as exc:
-                        err_msg = str(exc)
-                        if "BUDGET_EXCEEDED" in err_msg or "BUDGET_EXHAUSTED" in err_msg:
+                    page_pattern = re.compile(_SAFE_PAGE_NAME_TEMPLATE.format(cik=re.escape(cik)))
+                    overflow_files = [
+                        str(f.get("name") or "").strip()
+                        for f in (filings.get("files") or [])
+                        if isinstance(f, dict) and str(f.get("name") or "").strip()
+                    ]
+                    for idx, page_name in enumerate(overflow_files):
+                        if not page_pattern.fullmatch(page_name):
+                            discovery_status = "INCOMPLETE_INVALID_PAGE_NAME"
+                            incomplete_reason = f"UNSAFE_PAGE_NAME:{page_name}"
+                            remaining_pages = overflow_files[idx:]
+                            break
+                        if (
+                            session.issuer_transmissions.get(ticker, 0) >= per_cik_cap
+                            or session.total_transmissions >= remaining_total
+                        ):
                             discovery_status = "INCOMPLETE_BUDGET_EXHAUSTED"
                             incomplete_reason = (
                                 "PER_CIK_BUDGET_EXHAUSTED"
-                                if "ISSUER_BUDGET_EXCEEDED" in err_msg
+                                if session.issuer_transmissions.get(ticker, 0) >= per_cik_cap
                                 else "TOTAL_BUDGET_EXHAUSTED"
                             )
                             remaining_pages = overflow_files[idx:]
                             break
-                        raise
-                    if int(p_resp.status_code) != 200:
-                        discovery_status = "INCOMPLETE_HTTP_ERROR"
-                        incomplete_reason = f"PAGE_HTTP_{p_resp.status_code}"
-                        remaining_pages = overflow_files[idx:]
-                        break
-                    pages_fetched.append(page_url)
-                    discovered_entries.extend(_extract_form4_entries(p_resp.json()))
+
+                        page_url = f"https://data.sec.gov/submissions/{page_name}"
+                        try:
+                            p_resp = _fetch_with_retry(
+                                session,
+                                page_url,
+                                expected_cik=cik,
+                                max_retries_per_url=max_retries_per_url,
+                            )
+                        except Exception as exc:
+                            err_msg = str(exc)
+                            if "BUDGET_EXCEEDED" in err_msg or "BUDGET_EXHAUSTED" in err_msg:
+                                discovery_status = "INCOMPLETE_BUDGET_EXHAUSTED"
+                                incomplete_reason = (
+                                    "PER_CIK_BUDGET_EXHAUSTED"
+                                    if "ISSUER_BUDGET_EXCEEDED" in err_msg
+                                    else "TOTAL_BUDGET_EXHAUSTED"
+                                )
+                                remaining_pages = overflow_files[idx:]
+                                break
+                            raise
+                        if int(p_resp.status_code) != 200:
+                            discovery_status = "INCOMPLETE_HTTP_ERROR"
+                            incomplete_reason = f"PAGE_HTTP_{p_resp.status_code}"
+                            remaining_pages = overflow_files[idx:]
+                            break
+                        pages_fetched.append(page_url)
+                        discovered_entries.extend(_extract_form4_entries(p_resp.json()))
+                    else:
+                        pagination_exhausted = True
+                        discovery_status = "COMPLETE"
+            except Exception as exc:
+                err_msg = str(exc)
+                if "BUDGET_EXCEEDED" in err_msg or "BUDGET_EXHAUSTED" in err_msg:
+                    discovery_status = "INCOMPLETE_BUDGET_EXHAUSTED"
+                    incomplete_reason = (
+                        "PER_CIK_BUDGET_EXHAUSTED"
+                        if "ISSUER_BUDGET_EXCEEDED" in err_msg
+                        else "TOTAL_BUDGET_EXHAUSTED"
+                    )
                 else:
-                    pagination_exhausted = True
-                    discovery_status = "COMPLETE"
-        except Exception as exc:
-            err_msg = str(exc)
-            if "BUDGET_EXCEEDED" in err_msg or "BUDGET_EXHAUSTED" in err_msg:
-                discovery_status = "INCOMPLETE_BUDGET_EXHAUSTED"
-                incomplete_reason = (
-                    "PER_CIK_BUDGET_EXHAUSTED"
-                    if "ISSUER_BUDGET_EXCEEDED" in err_msg
-                    else "TOTAL_BUDGET_EXHAUSTED"
-                )
-            else:
-                discovery_status = "INCOMPLETE_ERROR"
-                incomplete_reason = err_msg
+                    discovery_status = "INCOMPLETE_ERROR"
+                    incomplete_reason = err_msg
 
         seen_acc: set[str] = set()
         unique_entries: List[Dict[str, Any]] = []
@@ -276,11 +378,17 @@ def run_expansion_catalog_discovery(
                 seen_acc.add(acc)
                 unique_entries.append(entry)
 
+        issuer_logs = [e for e in session.transmission_log if e.get("issuer") == ticker and e.get("response_end_utc")]
+        observed_at_utc = issuer_logs[-1]["response_end_utc"] if issuer_logs else datetime.now(timezone.utc).isoformat()
+        cumulative_for_cik = session.issuer_transmissions.get(ticker, prior_for_cik)
+        run_for_cik = max(0, cumulative_for_cik - prior_for_cik)
+
         cik_results.append({
             "cik": cik,
             "primary_ticker": ticker,
             "covered_tickers": aliases,
             "catalog_url": catalog_url,
+            "observed_at_utc": observed_at_utc,
             "http_status": http_status,
             "discovery_status": discovery_status,
             "pagination_exhausted": pagination_exhausted,
@@ -289,7 +397,10 @@ def run_expansion_catalog_discovery(
             "remaining_pagination_files": remaining_pages,
             "form4_count": len(unique_entries),
             "form4_accessions": [e["accession_number"] for e in unique_entries],
-            "wire_requests_used": session.issuer_transmissions.get(ticker, 0),
+            "form4_entries": unique_entries,
+            "prior_wire_requests_used": prior_for_cik,
+            "wire_requests_used": run_for_cik,
+            "cumulative_wire_requests_cik": cumulative_for_cik,
         })
 
     all_complete = all(r["discovery_status"] == "COMPLETE" and r["pagination_exhausted"] for r in cik_results)
