@@ -1228,10 +1228,10 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "operation": "M",
-      "sha256": "d69f3f5c6175aafe6ca705b40fc2c20a2244eb67ada22ca6ae584137674d50e9",
-      "size_bytes": 58401,
-      "originating_pr_number": 373,
-      "governing_requirement": "PR #371 + PR #372 + PR #373 APPROVED_PRS (#165)"
+      "sha256": "b26d36be40b6e68500d707ef34bba1e53383b6497d459b442bc00e1addf98488",
+      "size_bytes": 58406,
+      "originating_pr_number": 374,
+      "governing_requirement": "PR #371 + PR #372 + PR #373 + PR #374 APPROVED_PRS (#165)"
     },
     "tests/test_nvda_retained_window_pg16.py": {
       "sha256": "9c048959636f4d37030d8169f856a471b7b8a7a939dbc8b7e480ddac430ccba3",
