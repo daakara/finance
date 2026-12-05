@@ -11,14 +11,18 @@ sm_reconciliation_receipts, or scanner_snapshots.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import re
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 from urllib.parse import urlsplit
 
 from analyst_dashboard.data.sec_edgar_fetcher import SecRateLimiter, get_sec_user_agent
 from analyst_dashboard.smart_money.continuous_authorization import (
+    EXPANSION_APPROVED_MANIFEST_ALLOWLIST_SHA256S,
     EXPANSION_DISCOVERY_ALIAS_PAIRS,
     EXPANSION_DISCOVERY_ALLOWLIST_SHA256,
     EXPANSION_DISCOVERY_CIKS,
@@ -26,8 +30,11 @@ from analyst_dashboard.smart_money.continuous_authorization import (
     EXPANSION_HOLDBACK_CUTOFFS,
     EXPANSION_HOLDBACK_REENUMERATION_BINDING_SHA256,
     EXPANSION_HOLDBACK_SECONDS,
+    EXPANSION_MANIFEST_DISCOVERY_MAX_PER_CIK_ATTEMPTS,
+    EXPANSION_MANIFEST_DISCOVERY_MAX_TOTAL_ATTEMPTS,
     SCOPE_EXPANSION_CATALOG_DISCOVERY,
     SCOPE_EXPANSION_HOLDBACK_REENUMERATION,
+    SCOPE_EXPANSION_MANIFEST_DISCOVERY,
     parse_discovery_caps,
     require_continuous_authorization,
     resolve_release_identity,
@@ -193,42 +200,63 @@ def build_90d_form4_inventory(
     }
 
 
-def run_expansion_catalog_discovery(
+def load_and_verify_discovery_manifest(manifest_path: str | Path) -> Dict[str, Any]:
+    """Load an expansion discovery manifest and fail closed if SHA-256 or CIK membership is invalid."""
+    raw = json.loads(Path(manifest_path).read_text())
+    if raw.get("universe_id") != EXPANSION_DISCOVERY_UNIVERSE_ID:
+        raise RuntimeError("DISCOVERY_MANIFEST_UNIVERSE_MISMATCH")
+    items = raw.get("issuers") or []
+    if not items:
+        raise RuntimeError("DISCOVERY_MANIFEST_EMPTY")
+    issuers: List[Dict[str, str]] = []
+    issuer_ciks: Dict[str, str] = {}
+    seen_ciks: set[str] = set()
+    for item in items:
+        t = str(item.get("ticker") or "").strip().upper()
+        raw_c = str(item.get("cik") or "").strip()
+        if not t or not raw_c.isdigit():
+            raise RuntimeError("DISCOVERY_MANIFEST_TAMPERED")
+        c = raw_c.zfill(10)
+        if c in seen_ciks or t in issuer_ciks:
+            raise RuntimeError("DISCOVERY_MANIFEST_TAMPERED")
+        seen_ciks.add(c)
+        issuer_ciks[t] = c
+        issuers.append({"cik": c, "ticker": t})
+    computed_sha = hashlib.sha256(
+        json.dumps(issuers, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    declared_sha = str(raw.get("allowlist_sha256") or "").strip().lower()
+    if computed_sha != declared_sha or computed_sha not in EXPANSION_APPROVED_MANIFEST_ALLOWLIST_SHA256S:
+        raise RuntimeError("DISCOVERY_MANIFEST_TAMPERED")
+    return {
+        "manifest": raw,
+        "issuers": issuers,
+        "issuer_ciks": issuer_ciks,
+        "allowlist_sha256": computed_sha,
+    }
+
+
+def _execute_catalog_discovery_loop(
     *,
-    repository: Optional[Any] = None,
-    dsn: Optional[str] = None,
-    rate_limiter: Optional[Any] = None,
-    allow_test_mode: bool = False,
-    session_factory: Optional[Any] = None,
-    max_retries_per_url: int = 1,
-    budget_key: Optional[str] = None,
-    scope_override: Optional[str] = None,
-    now: Optional[datetime] = None,
+    active_scope: str,
+    budget_key: str,
+    allowlist_sha256: str,
+    issuer_ciks: Dict[str, str],
+    per_cik_cap: int,
+    total_cap: int,
+    repository: Optional[Any],
+    dsn: Optional[str],
+    rate_limiter: Optional[Any],
+    allow_test_mode: bool,
+    session_factory: Optional[Any],
+    max_retries_per_url: int,
+    now: Optional[datetime],
 ) -> Dict[str, Any]:
-    """Execute one-shot read-only SEC catalog discovery for FOX/FOXA and NWS/NWSA."""
-    if os.environ.get("ARX_EMERGENCY_STOP_ACTIVE", "").strip().upper() in ("TRUE", "1", "YES"):
-        raise RuntimeError("EMERGENCY_STOP_ACTIVE")
-
-    active_scope = scope_override or SCOPE_EXPANSION_CATALOG_DISCOVERY
-    if active_scope not in (SCOPE_EXPANSION_CATALOG_DISCOVERY, SCOPE_EXPANSION_HOLDBACK_REENUMERATION):
-        raise RuntimeError("CONTINUOUS_AUTH_SCOPE_MISMATCH")
-    if os.environ.get("ARX_CONTINUOUS_AUTH_SCOPE") != active_scope:
-        raise RuntimeError("CONTINUOUS_AUTH_SCOPE_MISMATCH")
-
-    expected_budget_key = (
-        EXPANSION_HOLDBACK_BUDGET_KEY
-        if active_scope == SCOPE_EXPANSION_HOLDBACK_REENUMERATION
-        else EXPANSION_DISCOVERY_BUDGET_KEY
-    )
-    if budget_key is not None and budget_key != expected_budget_key:
-        raise RuntimeError("DISCOVERY_BUDGET_KEY_MISMATCH")
-
     issuers: List[Dict[str, str]] = [
         {"ticker": ticker, "cik": cik}
-        for ticker, cik in EXPANSION_DISCOVERY_CIKS.items()
+        for ticker, cik in issuer_ciks.items()
     ]
     require_continuous_authorization(issuers=issuers, now=now)
-    per_cik_cap, total_cap = parse_discovery_caps()
 
     ua = get_sec_user_agent()
     if not ua:
@@ -237,7 +265,6 @@ def run_expansion_catalog_discovery(
     repo = repository or PostgresSmartMoneyRepository(dsn=dsn)
     grant_id = os.environ.get("ARX_CONTINUOUS_AUTH_ID", "")
     release_sha = resolve_release_identity()
-    budget_key = expected_budget_key
 
     prior_by_issuer: Dict[str, int] = (
         dict(repo.count_catalog_discovery_attempts_by_issuer(budget_key))
@@ -261,7 +288,7 @@ def run_expansion_catalog_discovery(
 
     def _reserve_attempt(ev: Dict[str, Any]) -> None:
         active_ticker = str(session.current_issuer or "").upper().strip()
-        active_cik = EXPANSION_DISCOVERY_CIKS.get(active_ticker)
+        active_cik = issuer_ciks.get(active_ticker)
         _validate_sec_submissions_url(str(ev.get("url") or ""), expected_cik=active_cik)
         enriched = {
             **ev,
@@ -289,14 +316,14 @@ def run_expansion_catalog_discovery(
         pre_send_reserve_hook=_reserve_attempt,
     )
     session.current_trial_id = grant_id
-    session.current_slot_id = SCOPE_EXPANSION_CATALOG_DISCOVERY
+    session.current_slot_id = active_scope
     session.headers.update({
         "User-Agent": ua,
         "Accept": "application/json",
     })
 
     cik_results: List[Dict[str, Any]] = []
-    for ticker, cik in EXPANSION_DISCOVERY_CIKS.items():
+    for ticker, cik in issuer_ciks.items():
         session.set_current_issuer(ticker)
         prior_for_cik = int(prior_by_issuer.get(ticker, 0))
         session.issuer_transmissions[ticker] = prior_for_cik
@@ -441,7 +468,7 @@ def run_expansion_catalog_discovery(
         "scope": active_scope,
         "budget_key": budget_key,
         "universe_id": EXPANSION_DISCOVERY_UNIVERSE_ID,
-        "allowlist_sha256": EXPANSION_DISCOVERY_ALLOWLIST_SHA256,
+        "allowlist_sha256": allowlist_sha256,
         "grant_id": grant_id,
         "release_sha": release_sha,
         "overall_status": overall_status,
@@ -455,6 +482,95 @@ def run_expansion_catalog_discovery(
         "completed_at": datetime.now(timezone.utc).isoformat(),
     }
     return summary
+
+
+def run_expansion_catalog_discovery(
+    *,
+    repository: Optional[Any] = None,
+    dsn: Optional[str] = None,
+    rate_limiter: Optional[Any] = None,
+    allow_test_mode: bool = False,
+    session_factory: Optional[Any] = None,
+    max_retries_per_url: int = 1,
+    budget_key: Optional[str] = None,
+    scope_override: Optional[str] = None,
+    now: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    """Execute one-shot read-only SEC catalog discovery for FOX/FOXA and NWS/NWSA."""
+    if os.environ.get("ARX_EMERGENCY_STOP_ACTIVE", "").strip().upper() in ("TRUE", "1", "YES"):
+        raise RuntimeError("EMERGENCY_STOP_ACTIVE")
+
+    active_scope = scope_override or SCOPE_EXPANSION_CATALOG_DISCOVERY
+    if active_scope not in (SCOPE_EXPANSION_CATALOG_DISCOVERY, SCOPE_EXPANSION_HOLDBACK_REENUMERATION):
+        raise RuntimeError("CONTINUOUS_AUTH_SCOPE_MISMATCH")
+    if os.environ.get("ARX_CONTINUOUS_AUTH_SCOPE") != active_scope:
+        raise RuntimeError("CONTINUOUS_AUTH_SCOPE_MISMATCH")
+
+    expected_budget_key = (
+        EXPANSION_HOLDBACK_BUDGET_KEY
+        if active_scope == SCOPE_EXPANSION_HOLDBACK_REENUMERATION
+        else EXPANSION_DISCOVERY_BUDGET_KEY
+    )
+    if budget_key is not None and budget_key != expected_budget_key:
+        raise RuntimeError("DISCOVERY_BUDGET_KEY_MISMATCH")
+
+    per_cik_cap, total_cap = parse_discovery_caps()
+    return _execute_catalog_discovery_loop(
+        active_scope=active_scope,
+        budget_key=expected_budget_key,
+        allowlist_sha256=EXPANSION_DISCOVERY_ALLOWLIST_SHA256,
+        issuer_ciks=EXPANSION_DISCOVERY_CIKS,
+        per_cik_cap=per_cik_cap,
+        total_cap=total_cap,
+        repository=repository,
+        dsn=dsn,
+        rate_limiter=rate_limiter,
+        allow_test_mode=allow_test_mode,
+        session_factory=session_factory,
+        max_retries_per_url=max_retries_per_url,
+        now=now,
+    )
+
+
+def run_expansion_manifest_discovery(
+    *,
+    manifest_path: str | Path,
+    repository: Optional[Any] = None,
+    dsn: Optional[str] = None,
+    rate_limiter: Optional[Any] = None,
+    allow_test_mode: bool = False,
+    session_factory: Optional[Any] = None,
+    max_retries_per_url: int = 1,
+    now: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    """Execute bounded, manifest-bound SEC catalog discovery for an approved expansion batch."""
+    if os.environ.get("ARX_EMERGENCY_STOP_ACTIVE", "").strip().upper() in ("TRUE", "1", "YES"):
+        raise RuntimeError("EMERGENCY_STOP_ACTIVE")
+    if os.environ.get("ARX_CONTINUOUS_AUTH_SCOPE") != SCOPE_EXPANSION_MANIFEST_DISCOVERY:
+        raise RuntimeError("CONTINUOUS_AUTH_SCOPE_MISMATCH")
+
+    loaded = load_and_verify_discovery_manifest(manifest_path)
+    allowlist_sha = loaded["allowlist_sha256"]
+    per_cik_cap, total_cap = parse_discovery_caps(
+        max_per_cik=EXPANSION_MANIFEST_DISCOVERY_MAX_PER_CIK_ATTEMPTS,
+        max_total=EXPANSION_MANIFEST_DISCOVERY_MAX_TOTAL_ATTEMPTS,
+    )
+    budget_key = f"{SCOPE_EXPANSION_MANIFEST_DISCOVERY}:{EXPANSION_DISCOVERY_UNIVERSE_ID}:{allowlist_sha}"
+    return _execute_catalog_discovery_loop(
+        active_scope=SCOPE_EXPANSION_MANIFEST_DISCOVERY,
+        budget_key=budget_key,
+        allowlist_sha256=allowlist_sha,
+        issuer_ciks=loaded["issuer_ciks"],
+        per_cik_cap=per_cik_cap,
+        total_cap=total_cap,
+        repository=repository,
+        dsn=dsn,
+        rate_limiter=rate_limiter,
+        allow_test_mode=allow_test_mode,
+        session_factory=session_factory,
+        max_retries_per_url=max_retries_per_url,
+        now=now,
+    )
 
 
 def run_expansion_holdback_reenumeration(
