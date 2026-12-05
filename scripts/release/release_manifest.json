@@ -514,7 +514,7 @@
       "size_bytes": 51021
     },
     "frontend/components/WhyInspectModal.tsx": {
-      "sha256": "945b4ebe762aea85f6e275f529f32c64a19cdfaaa561a15460437c4884973061",
+      "sha256": "243440a7db69584203e50cb46dbb46e1fc084fbcd9f5f168ae40ef4eb5cf5688",
       "status": "modified",
       "pr": 376,
       "note": "PR #376 default-off NVDA public Form 4 scoring canary"
@@ -722,7 +722,7 @@
       "note": "PR #376 default-off NVDA public Form 4 scoring canary"
     },
     "frontend/lib/insightGenerator.ts": {
-      "sha256": "96e07c9eaee2b1d184dbc3e07cb2c602bb0ba8b8cd41d73fec73afdf98be5e32",
+      "sha256": "9a42db4c17559a0f0a982f88f92aa643710a4ef1cbf577a3037edfd3198ed2fe",
       "status": "modified",
       "pr": 376,
       "note": "PR #376 default-off NVDA public Form 4 scoring canary"
@@ -856,7 +856,7 @@
       "size_bytes": 10853
     },
     "frontend/types/insight.ts": {
-      "sha256": "61e060b80db9094b52346a4b474727391e5b5575015d3e5fbf2a642e2a3c6099",
+      "sha256": "558f5dc8843855b6721f393e3e8a21fe413327794990378d41ef7b224aa17412",
       "status": "modified",
       "pr": 376,
       "note": "PR #376 default-off NVDA public Form 4 scoring canary"

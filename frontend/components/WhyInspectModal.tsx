@@ -377,7 +377,7 @@ export default function WhyInspectModal({
                       )}
                       {!scoringHeld && pillar.certifiedFilingsCount != null && pillar.cachedFilingsCount != null && (
                         <p className="text-xs text-cyan-400" data-testid="sec-certified-vs-cached">
-                          {pillar.certifiedFilingsCount} certified in-window filings ({pillar.cachedFilingsCount} cached)
+                          {pillar.certifiedFilingsCount} certified in-window filings ({pillar.cachedFilingsCount} cached){pillar.certifiedWatermark ? ` · Cutoff: ${pillar.certifiedWatermark}` : ""}
                         </p>
                       )}
                       <span className="text-xs text-[var(--text-2)] font-mono font-bold flex items-center gap-1">

@@ -815,6 +815,7 @@ export function generateQuantitativeInsight(
             pointContribution: p.pointContribution,
             certifiedFilingsCount: p.certifiedFilingsCount,
             cachedFilingsCount: p.cachedFilingsCount,
+            certifiedWatermark: p.certifiedWatermark,
           }))
         : [
             { dimension: "Chart Structure", score: 0, status: "unavailable" },

@@ -192,6 +192,7 @@ export interface QuantitativeInsight {
       pointContribution?: number;
       certifiedFilingsCount?: number;
       cachedFilingsCount?: number;
+      certifiedWatermark?: string | null;
     }[];
     keyLevels: {
       currentPrice: number;
