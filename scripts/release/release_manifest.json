@@ -1217,6 +1217,27 @@
       "size_bytes": 15582,
       "originating_pr_number": 369,
       "governing_requirement": "PR #369: PG16 real-route parity and zero-row certified-zero integration tests (#165)"
+    },
+    "analyst_dashboard/data/market_db.py": {
+      "operation": "M",
+      "sha256": "92693f0ccfd17294157e995064ec334ef61d9930b613b9b2c0efff6f63361149",
+      "size_bytes": 40628,
+      "originating_pr_number": 374,
+      "governing_requirement": "PR #374: add accession_number column and anti-masking POINT_IN_TIME selector in get_factor_snapshot (#165)"
+    },
+    "analyst_dashboard/research/sourced_fundamentals/snapshot_bridge.py": {
+      "operation": "A",
+      "sha256": "03c69a53b0c49d41649cb9b34816e27363c25e106d123a1ed1ab3d8f23fe0773",
+      "size_bytes": 6904,
+      "originating_pr_number": 374,
+      "governing_requirement": "PR #374: NVDA-only offline 10-Q snapshot bridge with HOLD_SEC_001 preservation (#165)"
+    },
+    "tests/test_nvda_sec_fundamentals_snapshot_bridge.py": {
+      "operation": "A",
+      "sha256": "43e359590c7cadcb6d243454e6d757b6db883b94c108c3a5d97afed1665c7cb9",
+      "size_bytes": 12635,
+      "originating_pr_number": 374,
+      "governing_requirement": "PR #374: real-route disposable DB, selector, historical, and stale-evidence regressions (#165)"
     }
   },
   "qualification_framework_files": {
@@ -1226,9 +1247,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #369 (incl. #364)",
-      "sha256": "590fca6ebb02ba966eff783ecd71f0984e975e994bbf366c484faf81c036072b",
-      "size_bytes": 58381
+      "description": "Hardened diff integrity validation with approved PR registry through PR #374 (incl. #364, #369)",
+      "sha256": "745ecc4759551489341b5a5274cdcbff052cffab51bd0b61f95283279d31fc93",
+      "size_bytes": 58386
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",

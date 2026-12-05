@@ -218,3 +218,96 @@ def test_missing_lineage_and_ineligible_dates_stay_unverified(tmp_path):
     )
     assert stale_prov["isVerified"] is False
     assert stale_prov["isStale"] is True
+
+
+def test_selector_preserves_other_tickers_and_historical_reads(tmp_path):
+    db = MarketDatabaseEngine(db_path=str(tmp_path / "selector.db"))
+
+    # 1. Other ticker with CURRENT_ONLY only -> live returns latest, historical returns None
+    db.save_factor_snapshot(
+        "MSFT",
+        {
+            "source": "LIVE_RUNTIME",
+            "point_in_time_status": "CURRENT_ONLY",
+            "qualityScore": 88,
+        },
+    )
+    msft_live = db.get_factor_snapshot("MSFT")
+    assert msft_live is not None
+    assert msft_live["source"] == "LIVE_RUNTIME"
+    assert db.get_factor_snapshot("MSFT", evaluation_timestamp="2026-09-01T00:00:00Z") is None
+
+    # 2. Other ticker with POINT_IN_TIME sec_10k + newer LIVE_RUNTIME -> historical & live PIT intact
+    db.save_factor_snapshot(
+        "AAPL",
+        {
+            "source": "sec_10k",
+            "accession_number": "0000320193-26-000010",
+            "as_of_date": "2026-01-31",
+            "period_end": "2026-01-31",
+            "filing_date": "2026-02-18",
+            "acceptance_datetime": "2026-02-18T16:05:22Z",
+            "available_from": "2026-02-18T16:05:22Z",
+            "point_in_time_status": "POINT_IN_TIME",
+            "qualityScore": 92,
+        },
+    )
+    db.save_factor_snapshot(
+        "AAPL",
+        {
+            "source": "LIVE_RUNTIME",
+            "qualityScore": 50,
+        },
+    )
+    assert db.get_factor_snapshot("AAPL")["source"] == "sec_10k"
+    assert db.get_factor_snapshot("AAPL", evaluation_timestamp="2026-02-18T16:05:21Z") is None
+    assert db.get_factor_snapshot("AAPL", evaluation_timestamp="2026-02-18T16:05:22Z")["source"] == "sec_10k"
+
+    # 3. NVDA historical read respects acceptance_datetime cutoff
+    publish_nvda_offline_snapshot(db, symbol="NVDA", current_price=150.57, allow_held_publish=True)
+    assert db.get_factor_snapshot("NVDA", evaluation_timestamp="2026-08-26T20:35:59Z") is None
+    nvda_pit = db.get_factor_snapshot("NVDA", evaluation_timestamp="2026-08-26T20:36:00Z")
+    assert nvda_pit is not None
+    assert nvda_pit["accession_number"] == "0001045810-26-000075"
+
+
+def test_stale_filing_backed_row_alongside_valid_evidence(tmp_path):
+    # Case A: Stale filing-backed row alongside newer LIVE_RUNTIME -> stays STALE / unverified
+    db_stale = MarketDatabaseEngine(db_path=str(tmp_path / "stale_plus_live.db"))
+    db_stale.save_factor_snapshot(
+        "NVDA",
+        {
+            "source": "sec_10k",
+            "accession_number": "0001045810-20-000010",
+            "as_of_date": "2019-12-31",
+            "period_end": "2019-12-31",
+            "filing_date": "2020-01-01",
+            "acceptance_datetime": "2020-01-01T20:00:00Z",
+            "available_from": "2020-01-01T20:00:00Z",
+            "point_in_time_status": "POINT_IN_TIME",
+            "qualityScore": 90,
+        },
+    )
+    db_stale.save_factor_snapshot(
+        "NVDA",
+        {
+            "source": "LIVE_RUNTIME",
+            "currentPrice": 150.0,
+            "qualityScore": 99,
+            "compositeFactorScore": 85,
+        },
+    )
+    payload_stale = _invoke_real_analytics_route(db_stale)
+    assert db_stale.get_factor_snapshot("NVDA")["accession_number"] == "0001045810-20-000010"
+    assert payload_stale["confluence"]["fundamentalProvenance"]["isVerified"] is False
+    assert payload_stale["confluence"]["fundamentalProvenance"]["isStale"] is True
+    assert _get_fundamentals_pillar(payload_stale)["status"] == "unverified"
+
+    # Case B: Stale filing-backed row followed by valid retained 10-Q -> selects valid 10-Q and verifies
+    publish_nvda_offline_snapshot(db_stale, symbol="NVDA", current_price=150.57, allow_held_publish=True)
+    payload_valid = _invoke_real_analytics_route(db_stale)
+    assert db_stale.get_factor_snapshot("NVDA")["accession_number"] == "0001045810-26-000075"
+    assert payload_valid["confluence"]["fundamentalProvenance"]["isVerified"] is True
+    assert payload_valid["confluence"]["fundamentalProvenance"]["isStale"] is False
+    assert payload_valid["confluence"]["fundamentalProvenance"]["disqualificationReason"] is None
+    assert _get_fundamentals_pillar(payload_valid)["status"] != "unverified"
