@@ -1,7 +1,7 @@
 {
   "release_candidate_commit": "693ea46d53c151cda20fd526253ef64d5fcee09b",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 150,
+  "total_files": 156,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -86,12 +86,10 @@
       "size_bytes": 5041
     },
     "analyst_dashboard/data/sec_edgar_fetcher.py": {
-      "operation": "M",
-      "originating_pr_number": 369,
-      "originating_commit": "752cc56806c1f253ac5fbe8f7a1ed7d35ccf9a42",
-      "governing_requirement": "PR #369: add default-off ARX_NVDA_FORM4_SHADOW_SCORING flag, receipt inventory count, and strict ledger availability check (#165)",
-      "sha256": "24c77f2c9ffccdaef74557040b1c337db5673c4009a433ec2d7412c0996c0b86",
-      "size_bytes": 113282
+      "sha256": "72954c334afbc81d80eaf7783dad35efa086809e46d9bed95a7aa9c17c68a1cc",
+      "status": "modified",
+      "pr": 371,
+      "note": "PR #371 scope NVDA shadow reader to receipt accession inventory"
     },
     "analyst_dashboard/provenance/evidence_contract.py": {
       "operation": "M",
@@ -238,12 +236,10 @@
       "size_bytes": 15605
     },
     "api/routes/analytics.py": {
-      "operation": "M",
-      "originating_pr_number": 369,
-      "originating_commit": "66940fd315fd4be8b0d2c29cd4aa56a6c9854cf8",
-      "governing_requirement": "PR #369: add isolated evaluate_nvda_form4_shadow_score observer without mutating public analytics response (#165)",
-      "sha256": "a5cc120bf8c2b27e83a22eafc5b8d3c6d3d8515018fa74c5a654421816912d53",
-      "size_bytes": 106536
+      "sha256": "37224723d865c1fb10ec0b694563e380f1cb4c79882d40eb6a46e8cef8e6518f",
+      "status": "modified",
+      "pr": 371,
+      "note": "PR #371 shadow provenance error propagation"
     },
     "api/routes/market.py": {
       "operation": "M",
@@ -1198,18 +1194,16 @@
       "size_bytes": 14237
     },
     "tests/test_nvda_form4_shadow_scoring.py": {
-      "operation": "A",
-      "sha256": "0e4b676e0d44f745a8942e2438dbc15bd826e817cb27aa7ed08842d2ea9e748d",
-      "size_bytes": 6259,
-      "originating_pr_number": 369,
-      "governing_requirement": "PR #369: unit tests for default-off NVDA-only Form 4 shadow scoring and fail-closed guards (#165)"
+      "sha256": "f0d7ed98bc9be1fe04dcc46e0731120e59979ef9c483165e9021b54f64d72355",
+      "status": "modified",
+      "pr": 371,
+      "note": "PR #371 shadow accession inventory unit tests"
     },
     ".github/workflows/sm-backup-pg16-compat.yml": {
-      "operation": "M",
-      "sha256": "c70afada036d1662cc90a71eade99288a4aac7d9a45283f420ef629dac042e10",
-      "size_bytes": 2847,
-      "originating_pr_number": 369,
-      "governing_requirement": "PR #369: run PG16 real-route parity and zero-row certified-zero tests in CI (#165)"
+      "sha256": "7644d7c0eb6a6284f0ba081e5002e6ee7c8a5a1128594179a12f5c4412173105",
+      "status": "modified",
+      "pr": 371,
+      "note": "PR #371 PG16 NVDA retained window replay"
     },
     "tests/test_nvda_form4_shadow_pg16_route.py": {
       "operation": "A",
@@ -1233,11 +1227,16 @@
       "governing_requirement": "PR #372: tests for 90d cutoff, unresolved 4/A links, and per-CIK prior caps (#165)"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "operation": "M",
-      "sha256": "af9bb5bb3e6ff899b04b3664aaabe4c0abf727a7e065a8ccb23993077603082e",
-      "size_bytes": 58391,
-      "originating_pr_number": 372,
-      "governing_requirement": "PR #372: register PR #372 in approved PR registry (#165)"
+      "sha256": "199002e5a86b8e55175b321752c1ccfc5fed2e103b42e2c63f434ea9f37b3eb6",
+      "status": "modified",
+      "pr": 371,
+      "note": "PR #371 + PR #372 APPROVED_PRS"
+    },
+    "tests/test_nvda_retained_window_pg16.py": {
+      "sha256": "9c048959636f4d37030d8169f856a471b7b8a7a939dbc8b7e480ddac430ccba3",
+      "status": "added",
+      "pr": 371,
+      "note": "PR #371 synthetic PG16 retained window replay test"
     }
   },
   "qualification_framework_files": {
@@ -1248,7 +1247,7 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "description": "Hardened diff integrity validation with approved PR registry through PR #372 (incl. #364, #369, #370)",
-      "sha256": "af9bb5bb3e6ff899b04b3664aaabe4c0abf727a7e065a8ccb23993077603082e",
+      "sha256": "199002e5a86b8e55175b321752c1ccfc5fed2e103b42e2c63f434ea9f37b3eb6",
       "size_bytes": 58391
     },
     "scripts/release/rq03_backend_regression.py": {
