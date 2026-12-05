@@ -972,15 +972,24 @@ class PostgresSmartMoneyRepository:
         payload: Dict[str, Any],
     ) -> int:
         """Atomically check remaining catalog discovery budget and commit a pre-send charge."""
-        from analyst_dashboard.smart_money.continuous_authorization import EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS
+        from analyst_dashboard.smart_money.continuous_authorization import (
+            EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS,
+            EXPANSION_MANIFEST_DISCOVERY_MAX_TOTAL_ATTEMPTS,
+            SCOPE_EXPANSION_MANIFEST_DISCOVERY,
+        )
 
+        ceiling = (
+            EXPANSION_MANIFEST_DISCOVERY_MAX_TOTAL_ATTEMPTS
+            if str(budget_key).startswith(f"{SCOPE_EXPANSION_MANIFEST_DISCOVERY}:")
+            else EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS
+        )
         return self._reserve_budget_attempt(
             event_type="SEC_CATALOG_DISCOVERY_ATTEMPT",
             lock_prefix="CATALOG_DISCOVERY",
             key_field="discovery_budget_key",
             budget_key=budget_key,
             grant_id=grant_id,
-            effective_max=min(int(max_attempts), EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS),
+            effective_max=min(int(max_attempts), ceiling),
             error_code="CATALOG_DISCOVERY_BUDGET_EXHAUSTED",
             payload=payload,
         )

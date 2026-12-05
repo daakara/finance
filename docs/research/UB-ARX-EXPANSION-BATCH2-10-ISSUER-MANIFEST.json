@@ -1,0 +1,63 @@
+{
+  "allowlist_sha256": "620356279ea839d4d34cddc007b1eaa43d67927d1ae18855796f4d22ca5d8134",
+  "batch_id": "BATCH_2_10_ISSUERS",
+  "discovery_budget": {
+    "max_per_cik": 4,
+    "max_total": 40,
+    "max_window_seconds": 900
+  },
+  "issuer_count": 10,
+  "issuers": [
+    {
+      "cik": "0001090872",
+      "company_name": "AGILENT TECHNOLOGIES, INC.",
+      "ticker": "A"
+    },
+    {
+      "cik": "0001551152",
+      "company_name": "AbbVie Inc.",
+      "ticker": "ABBV"
+    },
+    {
+      "cik": "0001559720",
+      "company_name": "Airbnb, Inc.",
+      "ticker": "ABNB"
+    },
+    {
+      "cik": "0000001800",
+      "company_name": "ABBOTT LABORATORIES",
+      "ticker": "ABT"
+    },
+    {
+      "cik": "0001467373",
+      "company_name": "Accenture plc",
+      "ticker": "ACN"
+    },
+    {
+      "cik": "0000796343",
+      "company_name": "ADOBE INC.",
+      "ticker": "ADBE"
+    },
+    {
+      "cik": "0000006281",
+      "company_name": "ANALOG DEVICES INC",
+      "ticker": "ADI"
+    },
+    {
+      "cik": "0000007084",
+      "company_name": "Archer-Daniels-Midland Co",
+      "ticker": "ADM"
+    },
+    {
+      "cik": "0000004904",
+      "company_name": "AMERICAN ELECTRIC POWER CO INC",
+      "ticker": "AEP"
+    },
+    {
+      "cik": "0000004977",
+      "company_name": "AFLAC INC",
+      "ticker": "AFL"
+    }
+  ],
+  "universe_id": "UB-ARX-EXPANSION-500-20261108"
+}

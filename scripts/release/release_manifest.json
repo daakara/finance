@@ -165,11 +165,11 @@
     },
     "analyst_dashboard/smart_money/continuous_authorization.py": {
       "operation": "M",
-      "originating_pr_number": 377,
-      "originating_commit": "e44519c1",
-      "governing_requirement": "PR #377: add EXPANSION_2_CIK_HOLDBACK_REENUMERATION scope with 24h holdback and cutoff binding (#165)",
-      "sha256": "6bddbc123d60df27142f8e9e746f8dbc65f4ce3153e7aba4c26c93085700085c",
-      "size_bytes": 20239
+      "originating_pr_number": 378,
+      "originating_commit": "f1508fcf",
+      "governing_requirement": "PR #378: add reusable EXPANSION_MANIFEST_CATALOG_DISCOVERY scope for UB-ARX-EXPANSION-500-20261108 (#165)",
+      "sha256": "53e8b810474ae3ea9c76a97d3d48b63f45dd69847a6214fea7496ecdc79fd996",
+      "size_bytes": 24090
     },
     "analyst_dashboard/smart_money/continuous_pipeline.py": {
       "operation": "M",
@@ -213,11 +213,11 @@
     },
     "analyst_dashboard/smart_money/storage/postgres_repository.py": {
       "operation": "M",
-      "originating_pr_number": 373,
-      "originating_commit": "065101fa",
-      "governing_requirement": "PR #373: expansion retrieval budget tracking and filing state inspection (#165)",
-      "sha256": "a323ba993f032e26b803de4dc4a7b8c2418f74ada8350dc0abec11bcaf541cc1",
-      "size_bytes": 178292
+      "originating_pr_number": 378,
+      "originating_commit": "f1508fcf",
+      "governing_requirement": "PR #378: enforce 40-attempt total ceiling for EXPANSION_MANIFEST_CATALOG_DISCOVERY (#165)",
+      "sha256": "1800ed49c5d87a8947f37a89dd008aec96fb6b3d58fe6aaa06f641f970c140ac",
+      "size_bytes": 178625
     },
     "analyst_dashboard/smart_money/worker.py": {
       "operation": "M",
@@ -1200,10 +1200,10 @@
     },
     "analyst_dashboard/smart_money/expansion_catalog_discovery.py": {
       "operation": "A",
-      "sha256": "0859d4a8a45c99c5e49c718ea1f52713c4de791219691734fd40fff87be9cbad",
-      "size_bytes": 25070,
-      "originating_pr_number": 377,
-      "governing_requirement": "PR #377: add post-holdback re-enumeration reusing catalog runner with distinct budget key (#165)"
+      "sha256": "92059784cf44d844b427f0904164e7de610ddedec123372b11a6cfe845b7466e",
+      "size_bytes": 29425,
+      "originating_pr_number": 378,
+      "governing_requirement": "PR #378: add manifest-bound run_expansion_manifest_discovery reusing catalog runner (#165)"
     },
     "tests/test_expansion_catalog_discovery.py": {
       "operation": "A",
@@ -1213,9 +1213,9 @@
       "governing_requirement": "PR #377: mocked SEC tests for 24h holdback, ledger preservation, and cutoff stability (#165)"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "sha256": "d522f40fbf3cdf10522b192b9e7dfa983a0ed3e2e1aab7fa63cbdac27757c5e9",
+      "sha256": "a7f2c5a7623636dce640cfe75a5bc97109c7d9427b3e6ee5d6b64f2615c41ce9",
       "status": "modified",
-      "pr": 377,
+      "pr": 378,
       "note": "PR #376 default-off NVDA public Form 4 scoring canary"
     },
     "tests/test_nvda_retained_window_pg16.py": {
@@ -1272,6 +1272,20 @@
       "size_bytes": 7658,
       "originating_pr_number": 375,
       "governing_requirement": "PR #375: live NVDA delayed-quote, confirmed setup breach, and tracked position stop-out tests (#165)"
+    },
+    "docs/research/UB-ARX-EXPANSION-BATCH2-10-ISSUER-MANIFEST.json": {
+      "operation": "A",
+      "sha256": "a762b9cf1e59b4410e54facd96ec2d47fcc7115b5c5828b6721ce90af621f2db",
+      "size_bytes": 1375,
+      "originating_pr_number": 378,
+      "governing_requirement": "PR #378: Batch 2 10-issuer expansion discovery manifest fixture (#165)"
+    },
+    "tests/test_expansion_manifest_discovery.py": {
+      "operation": "A",
+      "sha256": "bd708c3f5f2ebbdb2085171c945b50483d86b08265d127c7807f3d91081a6672",
+      "size_bytes": 8399,
+      "originating_pr_number": 378,
+      "governing_requirement": "PR #378: offline tests for Batch 2 manifest SHA, CIK membership, 15m/4/40 bounds, and restart caps (#165)"
     }
   },
   "qualification_framework_files": {
@@ -1281,9 +1295,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #377 (incl. #364, #369..#376)",
-      "sha256": "d522f40fbf3cdf10522b192b9e7dfa983a0ed3e2e1aab7fa63cbdac27757c5e9",
-      "size_bytes": 58421
+      "description": "Hardened diff integrity validation with approved PR registry through PR #378 (incl. #364, #369..#377)",
+      "sha256": "a7f2c5a7623636dce640cfe75a5bc97109c7d9427b3e6ee5d6b64f2615c41ce9",
+      "size_bytes": 58426
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
