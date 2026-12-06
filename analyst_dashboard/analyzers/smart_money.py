@@ -3469,6 +3469,15 @@ class SmartMoneyEngine:
                         for f in items
                     )
 
+                    cached_filings_count = int(live_sec.get("filings_count") or len(items))
+                    receipt_inv = live_sec.get("receipt_accession_inventory")
+                    if live_sec.get("receipt_inventory_count") is not None:
+                        certified_filings_count = int(live_sec["receipt_inventory_count"])
+                    elif isinstance(receipt_inv, list):
+                        certified_filings_count = len(receipt_inv)
+                    else:
+                        certified_filings_count = len(items)
+
                     return {
                         "domain_id": "sec_form_4",
                         "status": SmartMoneyDomainStatus.PIPELINE_HELD.value,
@@ -3476,7 +3485,9 @@ class SmartMoneyEngine:
                         "available": True,
                         "is_live": False,
                         "observation_count": len(items),
-                        "filings_count": len(items),
+                        "filings_count": cached_filings_count,
+                        "cached_filings_count": cached_filings_count,
+                        "certified_filings_count": certified_filings_count,
                         "parsed_transactions_count": total_tx_count,
                         "transaction_count": total_tx_count,
                         "lookback_days": cls.LOOKBACK_DAYS_INSIDER,
@@ -3573,6 +3584,15 @@ class SmartMoneyEngine:
                 else:
                     direction = SmartMoneyDirection.MIXED.value if (buys + sells) > 0 else SmartMoneyDirection.NEUTRAL.value
 
+                cached_filings_count = int(live_sec.get("filings_count") or len(items))
+                receipt_inv = live_sec.get("receipt_accession_inventory")
+                if live_sec.get("receipt_inventory_count") is not None:
+                    certified_filings_count = int(live_sec["receipt_inventory_count"])
+                elif isinstance(receipt_inv, list):
+                    certified_filings_count = len(receipt_inv)
+                else:
+                    certified_filings_count = len(items)
+
                 return {
                     "domain_id": "sec_form_4",
                     "status": SmartMoneyDomainStatus.VERIFIED_SIGNAL.value,
@@ -3580,8 +3600,9 @@ class SmartMoneyEngine:
                     "available": True,
                     "is_live": True,
                     "observation_count": len(effective_txs),
-                    "filings_count": int(live_sec.get("receipt_inventory_count") or len(items)),
-                    "certified_filings_count": int(live_sec.get("receipt_inventory_count") or len(items)),
+                    "filings_count": cached_filings_count,
+                    "cached_filings_count": cached_filings_count,
+                    "certified_filings_count": certified_filings_count,
                     "parsed_transactions_count": len(effective_txs),
                     "insider_buy_count": buys,
                     "insider_sell_count": sells,
@@ -4108,6 +4129,7 @@ class SmartMoneyEngine:
             "latest_filing_date": sec_sub.get("latest_filing_date") or (sec_records[0].get("filing_date") if sec_records else None),
             "filings_available": bool(sec_records),
             "filings_count": sec_sub.get("filings_count", len(sec_records)),
+            "cached_filings_count": sec_sub.get("cached_filings_count", sec_sub.get("filings_count", len(sec_records))),
             "certified_filings_count": sec_sub.get("certified_filings_count", sec_sub.get("filings_count", len(sec_records))),
             "parsed_transactions_count": sec_sub.get("parsed_transactions_count", len(sec_records)),
             "coverage_certified": bool(sec_sub.get("coverage_certified", False)),
