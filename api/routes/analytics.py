@@ -252,12 +252,15 @@ def _build_smart_money_confluence_inputs(
         return {"status": "neutral"}
 
     # Verified signal inputs for frozen ConfluenceEngine
-    sec_sub_txs = (res.get("subdomains", {}).get("sec_form_4", {}).get("effective_transactions"))
+    sec_sub = res.get("subdomains", {}).get("sec_form_4", {}) if isinstance(res.get("subdomains"), dict) else {}
+    sec_sub_txs = sec_sub.get("effective_transactions")
     sec_records = sec_sub_txs if isinstance(sec_sub_txs, list) else res.get("sec_insider_trades", [])
+    net_val_usd = float(sec_sub.get("net_value_usd") or 0.0)
     return {
         "has_insider_buy": res.get("has_insider_buy", False),
         "has_insider_sell": res.get("has_insider_sell", False),
         "insider_value_usd": res.get("insider_value_usd", 0.0),
+        "net_institutional_flow_mil": round(net_val_usd / 1e6, 2),
         "has_congress_buy": res.get("has_congress_buy", False),
         "has_congress_sell": res.get("has_congress_sell", False),
         "has_options_flow": res.get("has_options_flow", False),
@@ -496,6 +499,24 @@ def format_sec_confluence_pillar(
         is_held = True
 
     if not is_held:
+        sec_sub = (smart_data.get("subdomains", {}).get("sec_form_4", {}) if (smart_data and isinstance(smart_data.get("subdomains"), dict)) else {})
+        if sec_sub.get("status") == "VERIFIED_SIGNAL":
+            net_val_usd = float(sec_sub.get("net_value_usd") or 0.0)
+            buys = int(sec_sub.get("insider_buy_count") or 0)
+            sells = int(sec_sub.get("insider_sell_count") or 0)
+            f_count = int(smart_data.get("certified_filings_count") or smart_data.get("filings_count") or 0)
+            tx_count = int(smart_data.get("parsed_transactions_count") or sec_sub.get("observation_count") or 0)
+            target_pillar["filingsCount"] = f_count
+            target_pillar["certifiedFilingsCount"] = f_count
+            target_pillar["parsedTransactionsCount"] = tx_count
+            target_pillar["insiderNetFlowUsd"] = round(net_val_usd, 2)
+            net_mil = abs(net_val_usd) / 1e6
+            if net_val_usd < 0:
+                target_pillar["detail"] = f"Insider distribution (-${net_mil:.1f}M insider net flow, {sells} Form 4 sales across {f_count} certified filings / {tx_count} parsed transactions)."
+                target_pillar["plainDetail"] = f"Heavy insider selling: -${net_mil:.1f}M insider net flow across {sells} Form 4 sales ({f_count} certified filings, {tx_count} parsed transactions)."
+            elif net_val_usd > 0:
+                target_pillar["detail"] = f"Insider accumulation (+${net_mil:.1f}M insider net flow, {buys} Form 4 buys across {f_count} certified filings / {tx_count} parsed transactions)."
+                target_pillar["plainDetail"] = f"Insider buying: +${net_mil:.1f}M insider net flow across {buys} Form 4 buys ({f_count} certified filings, {tx_count} parsed transactions)."
         return confluence_output
 
     f_count = int(smart_data.get("filings_count", 0)) if smart_data else 0
@@ -2060,6 +2081,7 @@ def get_asset_analytics(
             security_type=sec_type_val,
             asset_class=resolved_asset_class,
             fundamental_provenance=fund_prov,
+            verified_fundamental_data=fund_data if has_verified_fundamentals else None,
         )
 
         # Step 2: Passive Prospective Recommendation Capture (Zero execution mutation, Fail-closed)
@@ -2253,6 +2275,8 @@ def get_asset_analytics(
             "marketSession": market_price_state.market_session,
             "marketPriceState": market_price_state.to_dict(),
             "priceState": "AVAILABLE",
+            "priceBasis": "LIVE_SPOT" if (live_spot_price and market_price_state.live_freshness == "REALTIME") else "COMPLETED_SESSION_CLOSE",
+            "stopDistanceDenominator": "PLANNED_ENTRY",
             "analysisReferencePrice": current_price,
             "analysisReferenceDate": candles[-1]["time"] if candles else None,
             "analysisReferenceSource": "COMPLETED_SESSION",
@@ -2294,6 +2318,7 @@ def get_asset_analytics(
                     "congressional_disclosures": (smart_data.get("subdomains", {}).get("congressional_stock_act") if smart_data else None) or {"status": "PIPELINE_PENDING"},
                 },
                 "filingsCount": smart_data.get("filings_count", 0) if smart_data else 0,
+                "certifiedFilingsCount": smart_data.get("certified_filings_count", smart_data.get("filings_count", 0)) if smart_data else 0,
                 **({"certifiedInWindowFilingsCount": smart_data["certified_in_window_filings_count"]} if smart_data and smart_data.get("certified_in_window_filings_count") is not None else {}),
                 "parsedTransactionsCount": smart_data.get("parsed_transactions_count", 0) if smart_data else 0,
                 "congressTrades": smart_data.get("congress_trades", []) if smart_data else [],

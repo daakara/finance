@@ -1532,6 +1532,7 @@ def run_screener_get(
                     "has_insider_buy": has_insider_buy,
                     "has_insider_sell": has_insider_sell,
                     "insider_value_usd": insider_val if has_insider_buy else 0.0,
+                    "net_institutional_flow_mil": round((trade_classification.get("total_buy_value_usd", 0.0) - trade_classification.get("total_sell_value_usd", 0.0)) / 1e6, 2),
                     "insider_name": (buy_trades[0].get("reporting_owner_name") or buy_trades[0].get("reporting_owner", "")) if has_insider_buy else ((sell_trades[0].get("reporting_owner_name") or sell_trades[0].get("reporting_owner", "")) if has_insider_sell else ""),
                     "has_congress_buy": has_congress,
                     "has_options_flow": False,
@@ -1547,12 +1548,20 @@ def run_screener_get(
                 fund_prov = evaluate_factor_provenance(factor_snap, sym, asset_class=asset_class_str)
                 has_verified_funds = bool(fund_prov.get("isVerified"))
 
-                q_score = factor_snap.get("quality_score") if (factor_snap and factor_snap.get("quality_score") is not None) else (float(r.get("quality_score")) if r.get("quality_score") is not None else None)
-                g_score = factor_snap.get("growth_score") if (factor_snap and factor_snap.get("growth_score") is not None) else (float(r.get("growth_score")) if r.get("growth_score") is not None else None)
-                v_score = factor_snap.get("valuation_score") if (factor_snap and factor_snap.get("valuation_score") is not None) else (float(r.get("valuation_score")) if r.get("valuation_score") is not None else None)
-                pio_f = factor_snap.get("piotroski_f") if (factor_snap and factor_snap.get("piotroski_f") is not None) else (int(r.get("piotroski_f")) if r.get("piotroski_f") is not None else None)
-                res_roic = factor_snap.get("roic") if (factor_snap and factor_snap.get("roic") is not None) else roic_val
-                res_peg = factor_snap.get("peg") if (factor_snap and factor_snap.get("peg") is not None) else (float(r.get("peg_ratio")) if r.get("peg_ratio") is not None else None)
+                if has_verified_funds and factor_snap:
+                    q_score = factor_snap.get("quality_score")
+                    g_score = factor_snap.get("growth_score")
+                    v_score = factor_snap.get("valuation_score")
+                    pio_f = factor_snap.get("piotroski_f")
+                    res_roic = factor_snap.get("roic")
+                    res_peg = factor_snap.get("peg")
+                else:
+                    q_score = factor_snap.get("quality_score") if (factor_snap and factor_snap.get("quality_score") is not None) else (float(r.get("quality_score")) if r.get("quality_score") is not None else None)
+                    g_score = factor_snap.get("growth_score") if (factor_snap and factor_snap.get("growth_score") is not None) else (float(r.get("growth_score")) if r.get("growth_score") is not None else None)
+                    v_score = factor_snap.get("valuation_score") if (factor_snap and factor_snap.get("valuation_score") is not None) else (float(r.get("valuation_score")) if r.get("valuation_score") is not None else None)
+                    pio_f = factor_snap.get("piotroski_f") if (factor_snap and factor_snap.get("piotroski_f") is not None) else (int(r.get("piotroski_f")) if r.get("piotroski_f") is not None else None)
+                    res_roic = factor_snap.get("roic") if (factor_snap and factor_snap.get("roic") is not None) else roic_val
+                    res_peg = factor_snap.get("peg") if (factor_snap and factor_snap.get("peg") is not None) else (float(r.get("peg_ratio")) if r.get("peg_ratio") is not None else None)
 
                 fund_data = {
                     "qualityScore": q_score,
@@ -1717,6 +1726,7 @@ def run_screener_get(
                 "optimalEntryMax": entry_max,
                 "stopLoss": stop_loss,
                 "stopLossPct": round(((stop_loss - current_price) / current_price) * 100, 1) if (stop_loss is not None and current_price is not None and current_price > 0) else None,
+                "stopDistanceDenominator": "DAILY_CLOSE",
                 "takeProfit1": tp1,
                 "takeProfit1Pct": round(((tp1 - current_price) / current_price) * 100, 1) if (tp1 is not None and current_price is not None and current_price > 0) else None,
                 "takeProfit2": tp2,
@@ -1741,7 +1751,7 @@ def run_screener_get(
                 "confluenceWarnings": confluence_res["warnings"],
                 "verifiedPillarCount": confluence_res.get("verifiedPillarCount"),
                 "fundamentalProvenance": fund_prov,
-                "pillarBreakdown": confluence_res.get("pillarBreakdown"),
+                "pillarBreakdown": confluence_res.get("pillars"),
                 "liquidityDefense": liq_def,
                 "smartMoneyEvidenceState": sm_evidence_state,
             })
