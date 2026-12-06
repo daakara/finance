@@ -34,6 +34,7 @@ from analyst_dashboard.smart_money.continuous_authorization import (
     SCOPE_EXPANSION_CATALOG_DISCOVERY,
     SCOPE_EXPANSION_HOLDBACK_REENUMERATION,
     SCOPE_EXPANSION_MANIFEST_DISCOVERY,
+    SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION,
     manifest_discovery_max_total,
     parse_discovery_caps,
     require_continuous_authorization,
@@ -541,12 +542,16 @@ def run_expansion_manifest_discovery(
     allow_test_mode: bool = False,
     session_factory: Optional[Any] = None,
     max_retries_per_url: int = 1,
+    scope_override: Optional[str] = None,
     now: Optional[datetime] = None,
 ) -> Dict[str, Any]:
     """Execute bounded, manifest-bound SEC catalog discovery for an approved expansion batch."""
     if os.environ.get("ARX_EMERGENCY_STOP_ACTIVE", "").strip().upper() in ("TRUE", "1", "YES"):
         raise RuntimeError("EMERGENCY_STOP_ACTIVE")
-    if os.environ.get("ARX_CONTINUOUS_AUTH_SCOPE") != SCOPE_EXPANSION_MANIFEST_DISCOVERY:
+    active_scope = scope_override or SCOPE_EXPANSION_MANIFEST_DISCOVERY
+    if active_scope not in (SCOPE_EXPANSION_MANIFEST_DISCOVERY, SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION):
+        raise RuntimeError("CONTINUOUS_AUTH_SCOPE_MISMATCH")
+    if os.environ.get("ARX_CONTINUOUS_AUTH_SCOPE") != active_scope:
         raise RuntimeError("CONTINUOUS_AUTH_SCOPE_MISMATCH")
 
     loaded = load_and_verify_discovery_manifest(manifest_path)
@@ -555,9 +560,9 @@ def run_expansion_manifest_discovery(
         max_per_cik=EXPANSION_MANIFEST_DISCOVERY_MAX_PER_CIK_ATTEMPTS,
         max_total=manifest_discovery_max_total(allowlist_sha),
     )
-    budget_key = f"{SCOPE_EXPANSION_MANIFEST_DISCOVERY}:{EXPANSION_DISCOVERY_UNIVERSE_ID}:{allowlist_sha}"
+    budget_key = f"{active_scope}:{EXPANSION_DISCOVERY_UNIVERSE_ID}:{allowlist_sha}"
     result = _execute_catalog_discovery_loop(
-        active_scope=SCOPE_EXPANSION_MANIFEST_DISCOVERY,
+        active_scope=active_scope,
         budget_key=budget_key,
         allowlist_sha256=allowlist_sha,
         issuer_ciks=loaded["issuer_ciks"],
@@ -674,19 +679,22 @@ def run_expansion_holdback_reenumeration(
 def run_manifest_holdback_reenumeration(
     *,
     manifest_path: str | Path,
+    initial_discovery_result: Optional[Dict[str, Any]] = None,
     repository: Optional[Any] = None,
     dsn: Optional[str] = None,
     rate_limiter: Optional[Any] = None,
     allow_test_mode: bool = False,
     session_factory: Optional[Any] = None,
     max_retries_per_url: int = 1,
+    scope_override: Optional[str] = None,
     now: Optional[datetime] = None,
 ) -> Dict[str, Any]:
     """Run manifest-bound post-holdback catalog re-enumeration and compare exact cutoff accessions.
 
-    Reuses ``run_expansion_manifest_discovery`` and the existing manifest budget key.
-    Requires elapsed holdback, exhausted pagination, and exact accession-set equality;
-    leaves certification ``PENDING`` if pagination is incomplete or any accession differs.
+    Reuses ``run_expansion_manifest_discovery``. When ``initial_discovery_result`` is provided,
+    binds each CIK's exact accession set, 90-day review window, and ``observed_at_utc`` to that
+    recorded initial run and defaults to ``EXPANSION_MANIFEST_HOLDBACK_REENUMERATION`` so replay
+    has its own auditable budget. Leaves certification ``PENDING`` if any issuer fails.
     """
     if os.environ.get("ARX_EMERGENCY_STOP_ACTIVE", "").strip().upper() in ("TRUE", "1", "YES"):
         raise RuntimeError("EMERGENCY_STOP_ACTIVE")
@@ -694,28 +702,79 @@ def run_manifest_holdback_reenumeration(
     loaded = load_and_verify_discovery_manifest(manifest_path)
     manifest = loaded["manifest"]
     allowlist_sha = loaded["allowlist_sha256"]
-    review_window = manifest.get("review_window") or {}
-    baseline = manifest.get("retained_baseline") or {}
-    window_start_iso = str(review_window.get("start_utc") or "").strip()
-    window_end_iso = str(review_window.get("end_utc") or "").strip()
-    window_days = int(review_window.get("window_days") or 90)
-    holdback_start_iso = str(baseline.get("holdback_start_utc") or window_end_iso).strip()
-    expected_accessions = [str(a).strip() for a in (baseline.get("expected_accessions") or []) if str(a).strip()]
-
-    if not window_start_iso or not window_end_iso or not expected_accessions:
-        raise RuntimeError("MANIFEST_HOLDBACK_ANCHOR_MISSING")
-    expected_set = set(expected_accessions)
-
     current_utc = now or datetime.now(timezone.utc)
     if current_utc.tzinfo is None:
         raise RuntimeError("HOLDBACK_CLOCK_INVALID")
-    holdback_dt = _parse_utc_ts(holdback_start_iso)
-    cutoff_dt = _parse_utc_ts(window_end_iso)
-    if holdback_dt is None or cutoff_dt is None:
-        raise RuntimeError("MANIFEST_HOLDBACK_ANCHOR_INVALID")
-    earliest_eligible = max(holdback_dt, cutoff_dt) + timedelta(seconds=EXPANSION_HOLDBACK_SECONDS)
-    if current_utc < earliest_eligible:
-        raise RuntimeError(f"HOLDBACK_WINDOW_NOT_ELAPSED: {','.join(loaded['issuer_ciks'].values())}")
+
+    expected_by_cik: Dict[str, set[str]] = {}
+    window_start_by_cik: Dict[str, str] = {}
+    cutoff_overrides: Dict[str, str] = {}
+    holdback_start_by_cik: Dict[str, str] = {}
+    earliest_by_cik: Dict[str, datetime] = {}
+
+    if initial_discovery_result is not None:
+        review_window = manifest.get("review_window") or {}
+        window_days = int(review_window.get("window_days") or 90)
+        init_by_cik = {
+            str(r.get("cik") or "").zfill(10): r
+            for r in (initial_discovery_result.get("cik_results") or [])
+        }
+        for ticker, cik in loaded["issuer_ciks"].items():
+            init_res = init_by_cik.get(cik)
+            if not init_res:
+                raise RuntimeError(f"INITIAL_DISCOVERY_EVIDENCE_MISSING: {ticker} ({cik})")
+            if not bool(init_res.get("pagination_exhausted")) or init_res.get("discovery_status") != "COMPLETE":
+                raise RuntimeError(f"INITIAL_DISCOVERY_INCOMPLETE: {ticker} ({cik})")
+            obs_iso = str(init_res.get("observed_at_utc") or "").strip()
+            obs_dt = _parse_utc_ts(obs_iso)
+            if obs_dt is None:
+                raise RuntimeError(f"INITIAL_DISCOVERY_EVIDENCE_MISSING: {ticker} ({cik}) observed_at_utc")
+            earliest_dt = obs_dt + timedelta(seconds=EXPANSION_HOLDBACK_SECONDS)
+            if current_utc < earliest_dt:
+                raise RuntimeError(f"HOLDBACK_WINDOW_NOT_ELAPSED: {cik}")
+            holdback_start_by_cik[cik] = obs_iso
+            cutoff_overrides[cik] = obs_iso
+            earliest_by_cik[cik] = earliest_dt
+
+        init_inv = build_90d_form4_inventory(
+            initial_discovery_result,
+            window_days=window_days,
+            cutoff_overrides=cutoff_overrides,
+        )
+        init_inv_by_cik = {item["cik"]: item for item in init_inv["per_cik"]}
+        for cik in loaded["issuer_ciks"].values():
+            item = init_inv_by_cik.get(cik) or {}
+            expected_by_cik[cik] = {str(e["accession_number"]).strip() for e in (item.get("entries") or [])}
+            window_start_by_cik[cik] = str(item.get("window_start_utc") or "")
+        active_scope = scope_override or SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION
+    else:
+        review_window = manifest.get("review_window") or {}
+        baseline = manifest.get("retained_baseline") or {}
+        window_start_iso = str(review_window.get("start_utc") or "").strip()
+        window_end_iso = str(review_window.get("end_utc") or "").strip()
+        window_days = int(review_window.get("window_days") or 90)
+        holdback_start_iso = str(baseline.get("holdback_start_utc") or window_end_iso).strip()
+        expected_accessions = [str(a).strip() for a in (baseline.get("expected_accessions") or []) if str(a).strip()]
+
+        if not window_start_iso or not window_end_iso or not expected_accessions:
+            raise RuntimeError("MANIFEST_HOLDBACK_ANCHOR_MISSING")
+        expected_set = set(expected_accessions)
+
+        holdback_dt = _parse_utc_ts(holdback_start_iso)
+        cutoff_dt = _parse_utc_ts(window_end_iso)
+        if holdback_dt is None or cutoff_dt is None:
+            raise RuntimeError("MANIFEST_HOLDBACK_ANCHOR_INVALID")
+        earliest_eligible = max(holdback_dt, cutoff_dt) + timedelta(seconds=EXPANSION_HOLDBACK_SECONDS)
+        if current_utc < earliest_eligible:
+            raise RuntimeError(f"HOLDBACK_WINDOW_NOT_ELAPSED: {','.join(loaded['issuer_ciks'].values())}")
+
+        for cik in loaded["issuer_ciks"].values():
+            expected_by_cik[cik] = set(expected_set)
+            window_start_by_cik[cik] = window_start_iso
+            cutoff_overrides[cik] = window_end_iso
+            holdback_start_by_cik[cik] = holdback_start_iso
+            earliest_by_cik[cik] = earliest_eligible
+        active_scope = scope_override or SCOPE_EXPANSION_MANIFEST_DISCOVERY
 
     discovery = run_expansion_manifest_discovery(
         manifest_path=manifest_path,
@@ -725,9 +784,9 @@ def run_manifest_holdback_reenumeration(
         allow_test_mode=allow_test_mode,
         session_factory=session_factory,
         max_retries_per_url=max_retries_per_url,
+        scope_override=active_scope,
         now=current_utc,
     )
-    cutoff_overrides = {cik: window_end_iso for cik in loaded["issuer_ciks"].values()}
     inventory_90d = build_90d_form4_inventory(
         discovery,
         window_days=window_days,
@@ -739,6 +798,7 @@ def run_manifest_holdback_reenumeration(
     for ticker, cik in loaded["issuer_ciks"].items():
         inv_item = inv_by_cik.get(cik) or {}
         observed_set = {str(e["accession_number"]).strip() for e in (inv_item.get("entries") or [])}
+        expected_set = expected_by_cik[cik]
         added = sorted(observed_set - expected_set)
         missing = sorted(expected_set - observed_set)
         pagination_ok = bool(inv_item.get("pagination_exhausted")) and inv_item.get("inventory_status") == "COMPLETE"
@@ -751,8 +811,10 @@ def run_manifest_holdback_reenumeration(
         issuer_comparisons[ticker] = {
             "cik": cik,
             "ticker": ticker,
-            "window_start_utc": window_start_iso,
-            "cutoff_utc": window_end_iso,
+            "window_start_utc": window_start_by_cik[cik],
+            "cutoff_utc": cutoff_overrides[cik],
+            "holdback_start_utc": holdback_start_by_cik[cik],
+            "earliest_eligible_utc": earliest_by_cik[cik].isoformat(),
             "expected_count": len(expected_set),
             "observed_count": len(observed_set),
             "pagination_exhausted": pagination_ok,
@@ -766,14 +828,14 @@ def run_manifest_holdback_reenumeration(
     all_eligible = bool(issuer_comparisons) and all(
         v["certification_status"] == "ELIGIBLE" for v in issuer_comparisons.values()
     )
-    budget_key = f"{SCOPE_EXPANSION_MANIFEST_DISCOVERY}:{EXPANSION_DISCOVERY_UNIVERSE_ID}:{allowlist_sha}"
+    budget_key = f"{active_scope}:{EXPANSION_DISCOVERY_UNIVERSE_ID}:{allowlist_sha}"
     return {
-        "scope": SCOPE_EXPANSION_MANIFEST_DISCOVERY,
+        "scope": active_scope,
         "budget_key": budget_key,
         "allowlist_sha256": allowlist_sha,
         "holdback_seconds": EXPANSION_HOLDBACK_SECONDS,
-        "holdback_start_utc": holdback_start_iso,
-        "earliest_eligible_utc": earliest_eligible.isoformat(),
+        "holdback_start_utc": min(holdback_start_by_cik.values()) if holdback_start_by_cik else None,
+        "earliest_eligible_utc": max(earliest_by_cik.values()).isoformat() if earliest_by_cik else None,
         "evaluated_at_utc": current_utc.isoformat(),
         "certification_status": "ELIGIBLE" if all_eligible else "PENDING",
         "eligible_for_certification": all_eligible,

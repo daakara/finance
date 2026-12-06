@@ -169,11 +169,11 @@
     },
     "analyst_dashboard/smart_money/continuous_authorization.py": {
       "operation": "M",
-      "originating_pr_number": 381,
+      "originating_pr_number": 383,
       "originating_commit": "f1508fcf",
-      "governing_requirement": "PR #381: BRK-B (0001067983) single-CIK catalog-only manifest discovery with 4-wire cap (#165)",
-      "sha256": "2981cb9971b98650fcef711abcef4962be1cadc8787ab95cff1439377b2e658b",
-      "size_bytes": 24855
+      "governing_requirement": "PR #383: Batch 2 manifest post-holdback replay with separate auditable budget (#165)",
+      "sha256": "e62ee9ad7999df16c83544f49169c699f3f1f7f245ee17e5123a90e87b7bd8b5",
+      "size_bytes": 25311
     },
     "analyst_dashboard/smart_money/continuous_pipeline.py": {
       "operation": "M",
@@ -217,11 +217,11 @@
     },
     "analyst_dashboard/smart_money/storage/postgres_repository.py": {
       "operation": "M",
-      "originating_pr_number": 380,
+      "originating_pr_number": 383,
       "originating_commit": "f1508fcf",
-      "governing_requirement": "PR #380: enforce optional issuer-CIK XML guard in save_raw_filing (#165)",
-      "sha256": "8493058b0f96892708d3fc767b37f9cf436234ed35a30ed07c53dcb27dabe453",
-      "size_bytes": 179767
+      "governing_requirement": "PR #383: Batch 2 manifest post-holdback replay with separate auditable budget (#165)",
+      "sha256": "2f2e5b55b2cb0157463741dfbfb53008e61fb266c2c863997fa17e858146a417",
+      "size_bytes": 179915
     },
     "analyst_dashboard/smart_money/worker.py": {
       "operation": "M",
@@ -1204,10 +1204,10 @@
     },
     "analyst_dashboard/smart_money/expansion_catalog_discovery.py": {
       "operation": "A",
-      "sha256": "9c6f872ae6620c5c5c83efe99d59da9e44dcd806009eb4be7a1ae1bb976d1ba5",
-      "size_bytes": 34699,
-      "originating_pr_number": 382,
-      "governing_requirement": "PR #382: manifest-bound BRK-B holdback re-enumeration helper (#165)"
+      "sha256": "bda85b35c46b0d2ff2ede1e24b3d007f65884e05ad6c2e48fc3083afca782ca5",
+      "size_bytes": 38068,
+      "originating_pr_number": 383,
+      "governing_requirement": "PR #383: Batch 2 manifest post-holdback replay with separate auditable budget (#165)"
     },
     "tests/test_expansion_catalog_discovery.py": {
       "operation": "A",
@@ -1217,10 +1217,10 @@
       "governing_requirement": "PR #377: mocked SEC tests for 24h holdback, ledger preservation, and cutoff stability (#165)"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "sha256": "224995145e5d56198e0125633628cbd764955e67193fc9100e8b4cf8941c715a",
+      "sha256": "7e331ebcd858feb47bf3824a8b221c4a6e4eb1ceab49e85a9a793a598a4580bc",
       "status": "modified",
-      "pr": 382,
-      "note": "PR #382 manifest-bound BRK-B holdback helper (#165)"
+      "pr": 383,
+      "note": "PR #383 Batch 2 manifest post-holdback replay (#165)"
     },
     "tests/test_nvda_retained_window_pg16.py": {
       "sha256": "9c048959636f4d37030d8169f856a471b7b8a7a939dbc8b7e480ddac430ccba3",
@@ -1286,10 +1286,10 @@
     },
     "tests/test_expansion_manifest_discovery.py": {
       "operation": "A",
-      "sha256": "e24f870ecce067be7a53b1b881f1e1fd96b8250d557d8e905884de0bb86b08c2",
-      "size_bytes": 21748,
-      "originating_pr_number": 382,
-      "governing_requirement": "PR #382: manifest-bound BRK-B holdback re-enumeration helper (#165)"
+      "sha256": "df379b80a37633acc4f76ae0f58bd1f5d7314effe37b2bd697b43077db7b5eac",
+      "size_bytes": 30623,
+      "originating_pr_number": 383,
+      "governing_requirement": "PR #383: Batch 2 manifest post-holdback replay with separate auditable budget (#165)"
     },
     "tests/test_brkb_scoped_reader_exclusion.py": {
       "operation": "A",
@@ -1391,8 +1391,8 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "description": "Hardened diff integrity validation with approved PR registry through PR #380 (incl. #364, #369..#379)",
-      "sha256": "224995145e5d56198e0125633628cbd764955e67193fc9100e8b4cf8941c715a",
-      "size_bytes": 58446
+      "sha256": "7e331ebcd858feb47bf3824a8b221c4a6e4eb1ceab49e85a9a793a598a4580bc",
+      "size_bytes": 58451
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",

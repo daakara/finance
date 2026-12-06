@@ -976,11 +976,14 @@ class PostgresSmartMoneyRepository:
             EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS,
             EXPANSION_MANIFEST_DISCOVERY_MAX_TOTAL_ATTEMPTS,
             SCOPE_EXPANSION_MANIFEST_DISCOVERY,
+            SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION,
         )
 
         ceiling = (
             EXPANSION_MANIFEST_DISCOVERY_MAX_TOTAL_ATTEMPTS
-            if str(budget_key).startswith(f"{SCOPE_EXPANSION_MANIFEST_DISCOVERY}:")
+            if str(budget_key).startswith(
+                (f"{SCOPE_EXPANSION_MANIFEST_DISCOVERY}:", f"{SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION}:")
+            )
             else EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS
         )
         return self._reserve_budget_attempt(

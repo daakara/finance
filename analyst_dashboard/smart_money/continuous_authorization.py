@@ -28,6 +28,7 @@ SCOPE_EXPANSION_CATALOG_DISCOVERY = "EXPANSION_2_CIK_CATALOG_DISCOVERY"
 SCOPE_EXPANSION_FILING_RETRIEVAL = "EXPANSION_2_CIK_FILING_RETRIEVAL"
 SCOPE_EXPANSION_HOLDBACK_REENUMERATION = "EXPANSION_2_CIK_HOLDBACK_REENUMERATION"
 SCOPE_EXPANSION_MANIFEST_DISCOVERY = "EXPANSION_MANIFEST_CATALOG_DISCOVERY"
+SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION = "EXPANSION_MANIFEST_HOLDBACK_REENUMERATION"
 HISTORICAL_BACKFILL_MAX_WINDOW_SECONDS = 15 * 60
 HISTORICAL_BACKFILL_MAX_ATTEMPTS = 12
 BRKB_DOC_VERIFY_MAX_WINDOW_SECONDS = 15 * 60
@@ -290,6 +291,7 @@ def require_continuous_authorization(
         SCOPE_EXPANSION_FILING_RETRIEVAL,
         SCOPE_EXPANSION_HOLDBACK_REENUMERATION,
         SCOPE_EXPANSION_MANIFEST_DISCOVERY,
+        SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION,
     ):
         raise RuntimeError("CONTINUOUS_AUTH_SCOPE_MISMATCH")
 
@@ -301,6 +303,7 @@ def require_continuous_authorization(
             SCOPE_EXPANSION_FILING_RETRIEVAL,
             SCOPE_EXPANSION_HOLDBACK_REENUMERATION,
             SCOPE_EXPANSION_MANIFEST_DISCOVERY,
+            SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION,
         )
         else _UNIVERSE
     )
@@ -388,7 +391,7 @@ def require_continuous_authorization(
         parse_discovery_caps(values)
         issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
         expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
-    elif scope == SCOPE_EXPANSION_MANIFEST_DISCOVERY:
+    elif scope in (SCOPE_EXPANSION_MANIFEST_DISCOVERY, SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION):
         allowlist_sha = (values.get("ARX_DISCOVERY_ALLOWLIST_SHA256") or "").strip().lower()
         if allowlist_sha not in EXPANSION_APPROVED_MANIFEST_ALLOWLIST_SHA256S:
             raise RuntimeError("DISCOVERY_ALLOWLIST_MISMATCH")
@@ -456,7 +459,7 @@ def require_continuous_authorization(
         parse_discovery_caps(values)
         issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
         expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
-    elif scope == SCOPE_EXPANSION_MANIFEST_DISCOVERY:
+    elif scope in (SCOPE_EXPANSION_MANIFEST_DISCOVERY, SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION):
         allowlist_sha = (values.get("ARX_DISCOVERY_ALLOWLIST_SHA256") or "").strip().lower()
         if allowlist_sha not in EXPANSION_APPROVED_MANIFEST_ALLOWLIST_SHA256S:
             raise RuntimeError("DISCOVERY_ALLOWLIST_MISMATCH")
@@ -507,6 +510,7 @@ def require_continuous_authorization(
                     SCOPE_EXPANSION_FILING_RETRIEVAL,
                     SCOPE_EXPANSION_HOLDBACK_REENUMERATION,
                     SCOPE_EXPANSION_MANIFEST_DISCOVERY,
+                    SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION,
                 )
                 else _MAX_SECONDS
             )
@@ -526,6 +530,7 @@ def require_continuous_authorization(
                         SCOPE_EXPANSION_CATALOG_DISCOVERY,
                         SCOPE_EXPANSION_HOLDBACK_REENUMERATION,
                         SCOPE_EXPANSION_MANIFEST_DISCOVERY,
+                        SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION,
                     )
                     and window > max_window
                     else "CONTINUOUS_AUTH_WINDOW_INVALID"
