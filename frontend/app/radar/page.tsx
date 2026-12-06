@@ -94,6 +94,13 @@ function RadarContent({ onActiveAssetChange, onHeroAssetChange }: RadarContentPr
     capabilities: RadarCapabilities;
   } | null>(null);
   const latestRequestIdRef = React.useRef(0);
+  const onDemandAssetsRef = React.useRef<Map<string, RadarAsset>>(new Map());
+  const urlQueryParam = (searchParams?.get('q') || searchParams?.get('symbol') || searchParams?.get('ticker') || '').trim().toUpperCase();
+  const urlSymbolParam = (searchParams?.get('symbol') || searchParams?.get('ticker') || '').trim().toUpperCase();
+  const prevUrlParamsRef = React.useRef<{ q: string; sym: string }>({
+    q: urlQueryParam,
+    sym: urlSymbolParam,
+  });
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -134,18 +141,28 @@ function RadarContent({ onActiveAssetChange, onHeroAssetChange }: RadarContentPr
     }
   };
 
+  // Synchronize URL query/symbol params without wiping user-typed search or on-demand assets when allAssets updates.
   useEffect(() => {
-    const q = (searchParams?.get('q') || searchParams?.get('symbol') || searchParams?.get('ticker') || '').trim().toUpperCase();
-    setSearchQuery((prev) => (prev.trim().toUpperCase() !== q ? q : prev));
-    const sym = searchParams?.get('symbol') || searchParams?.get('ticker');
-    if (sym) {
-      setSelectedAssetTicker(resolveCanonicalSecurity(sym, allAssets));
-    } else if (q && isCanonicalSecurityIdentifier(q, allAssets)) {
-      setSelectedAssetTicker(resolveCanonicalSecurity(q, allAssets));
-    } else {
+    const prev = prevUrlParamsRef.current;
+    const urlChanged = prev.q !== urlQueryParam || prev.sym !== urlSymbolParam;
+    prevUrlParamsRef.current = { q: urlQueryParam, sym: urlSymbolParam };
+
+    if (urlQueryParam) {
+      setSearchQuery((curr) => (curr.trim().toUpperCase() !== urlQueryParam ? urlQueryParam : curr));
+    } else if (urlChanged) {
+      setSearchQuery('');
       setSelectedAssetTicker(null);
     }
-  }, [searchParams, allAssets]);
+  }, [urlQueryParam, urlSymbolParam]);
+
+  useEffect(() => {
+    const rawTarget = urlSymbolParam || urlQueryParam;
+    if (!rawTarget) return;
+    const resolved = resolveCanonicalSecurity(rawTarget, allAssets);
+    if (resolved) {
+      setSelectedAssetTicker(resolved);
+    }
+  }, [urlQueryParam, urlSymbolParam, allAssets]);
 
   useEffect(() => {
     let isMounted = true;
@@ -257,11 +274,15 @@ function RadarContent({ onActiveAssetChange, onHeroAssetChange }: RadarContentPr
         setSnapshotAsOfDate((res as any).snapshotAsOfDate || res.marketDataAsOf || normCaps.VCP?.dataAsOf || null);
 
         const mapped: RadarAsset[] = (res.results || []).map((gem: any) => mapRadarCandidate(gem));
+        const onDemandExtras = Array.from(onDemandAssetsRef.current.values()).filter(
+          (extra) => !mapped.some((m) => m.ticker === extra.ticker)
+        );
+        const mergedAssets = [...onDemandExtras, ...mapped];
 
-        setAllAssets(mapped);
+        setAllAssets(mergedAssets);
         setSelectedAssetTicker((prev) => {
           if (!prev) return null;
-          return mapped.some((a) => a.ticker === prev) ? prev : null;
+          return mergedAssets.some((a) => a.ticker === prev) ? prev : null;
         });
 
         // Retain verified snapshot for resilient recovery
@@ -670,7 +691,14 @@ function RadarContent({ onActiveAssetChange, onHeroAssetChange }: RadarContentPr
         stageClassification: opt?.stage_phase ? `Stage ${opt.stage_phase}` : undefined,
       };
 
+      onDemandAssetsRef.current.set(clean, newAsset);
       setAllAssets((prev) => [newAsset, ...prev.filter((a) => a.ticker !== clean)]);
+      if (activeFilter !== 'ALL' && !cat.includes(activeFilter)) {
+        setActiveFilter('ALL');
+      }
+      if (ownershipFilter !== 'ALL') {
+        setOwnershipFilter('ALL');
+      }
       setSearchQuery(clean);
       setSelectedAssetTicker(clean);
       setOnDemandError(null);

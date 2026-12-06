@@ -84,10 +84,12 @@ function mockRadarFetches({
   snapshotPayload,
   runPayload,
   runStatus = 200,
+  analyticsPayloads = {},
 }: {
   snapshotPayload: any;
   runPayload: any;
   runStatus?: number;
+  analyticsPayloads?: Record<string, any>;
 }) {
   globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
@@ -102,6 +104,14 @@ function mockRadarFetches({
         status: runStatus,
         headers: { "Content-Type": "application/json" },
       });
+    }
+    for (const [sym, payload] of Object.entries(analyticsPayloads)) {
+      if (url.includes(`/analytics/${sym}`)) {
+        return new Response(JSON.stringify(payload), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
     }
     return new Response("{}", { status: 404 });
   }) as any;
@@ -505,5 +515,112 @@ describe("ARX-S4-RADAR-001 UI Desktop & Mobile State Rendering", () => {
       expect(banner).toContain("Pending (excluded): TSLA, ACLS, LLY, VRTX (PIPELINE_PENDING)");
     });
     expect(screen.getByTestId("radar-mobile-card-BRK-B").textContent).toContain("PARTIAL");
+  });
+
+  it("retains typed on-demand FOX scan in hero and filtered results across filters without URL ?q wipe", async () => {
+    mockRadarFetches({
+      snapshotPayload: {
+        scanner_id: "MINERVINI_VCP",
+        status: "AVAILABLE",
+        matched_count: 1,
+        data_as_of: "2026-12-04",
+      },
+      runPayload: {
+        status: "SUCCESS",
+        scanState: "COMPLETED",
+        datasetState: "CANDIDATES_AVAILABLE",
+        totalCandidates: 1,
+        gemsFound: 1,
+        stage2OpportunityCount: 1,
+        population: {
+          referenceUniverseCount: 1,
+          activeScreeningCount: 1,
+          currentOpportunityCount: 1,
+          stage2OpportunityCount: 1,
+          delistedRecordCount: 0,
+          unverifiedRecordCount: 0,
+          marketDataAsOf: "2026-12-04",
+        },
+        capabilities: {
+          VALUE_GARP: { status: "AVAILABLE", universeScreening: "AVAILABLE", singleAssetAnalysis: "AVAILABLE", matchedCount: 1 },
+          VCP: { status: "AVAILABLE", universeScreening: "AVAILABLE", singleAssetAnalysis: "AVAILABLE", matchedCount: 1 },
+          SMART_MONEY: { status: "AVAILABLE", universeScreening: "AVAILABLE", singleAssetAnalysis: "AVAILABLE", matchedCount: 0 },
+        },
+        candidates: [buildSampleCandidate("AAPL", { categories: ["VALUE_GARP", "VCP"] })],
+      },
+      analyticsPayloads: {
+        FOX: {
+          symbol: "FOX",
+          currentPrice: 61.31,
+          priceBasis: "COMPLETED_SESSION_CLOSE",
+          marketPriceState: {
+            analysisReferencePrice: 61.31,
+            analysisReferenceDate: "2026-12-04",
+            analysisReferenceSource: "COMPLETED_SESSION",
+          },
+          candles: Array.from({ length: 20 }, (_, i) => ({
+            time: `2026-11-${String(i + 1).padStart(2, "0")}`,
+            open: 60,
+            high: 62,
+            low: 59.5,
+            close: 61.31,
+            volume: 1000000,
+          })),
+          optimalExecution: {
+            execution_status: "EXTENDED_ABOVE_BUY_ZONE",
+            setup_pattern: "Minervini Volatility Contraction Pattern (VCP)",
+            vcp_contraction_status: "VCP 3-Stage Compression Confirmed",
+            stage_phase: "Stage 2",
+            risk_reward_ratio: 2.35,
+            entry_thesis: "Stage 2 advancing base.",
+          },
+          decisionTrace: {
+            decisionState: "EVIDENCE_INCOMPLETE",
+            stateLabel: "Evidence Incomplete",
+          },
+          confluence: {
+            confluenceScore: 65.0,
+            verifiedPillarCount: 3,
+            badgeColor: "amber",
+            pillars: [
+              {
+                pillar: "SMART_MONEY_FLOW",
+                label: "Corporate Insiders & Flow",
+                plainLabel: "Smart Money Flow",
+                score: 90.0,
+                status: "positive",
+                verified: true,
+                verificationStatus: "VERIFIED",
+                verificationReason: "C-Suite Executive purchased $10.3M USD on open market.",
+                evidenceCutoff: "2026-12-05T00:12:38Z",
+                certifiedFilingsCount: 26,
+                parsedTransactionsCount: 46,
+                aggregateInsiderNetFlowUsd: -350609.44,
+                scoreDriver: "C-Suite Executive purchased $10.3M USD on open market.",
+              },
+            ],
+          },
+        },
+      },
+    });
+
+    render(<RadarPage />);
+    const garpTab = await screen.findByRole("tab", { name: /Value \/ GARP/i });
+    fireEvent.click(garpTab);
+
+    const searchInput = screen.getByLabelText("Search candidate, ticker, or catalyst") as HTMLInputElement;
+    fireEvent.change(searchInput, { target: { value: "FOX" } });
+
+    const scanButtons = await screen.findAllByRole("button", { name: /Run On-Demand Scan|Scan FOX On-Demand/i });
+    fireEvent.click(scanButtons[0]);
+
+    await waitFor(() => {
+      expect(searchInput.value).toBe("FOX");
+      expect(screen.getByText(/Selected Candidate · FOX/i)).toBeTruthy();
+      expect(screen.getAllByText(/SEC Form 4/i).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/cutoff 2026-12-05T00:12:38Z/i).length).toBeGreaterThan(0);
+      expect(screen.getByTestId("radar-mobile-card-FOX")).toBeTruthy();
+    });
+    expect(document.body.textContent).not.toContain("Form 4 filing transactions unverified");
   });
 });

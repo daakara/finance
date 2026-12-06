@@ -466,8 +466,8 @@
       "operation": "M",
       "originating_pr_number": 388,
       "governing_requirement": "PR #386: display snapshotAsOfDate and API-supplied priceBasis on Radar",
-      "sha256": "ad7a9966743f69bafd36578b897969b57ac1a5f907f88272333c27c4e944775b",
-      "size_bytes": 146063
+      "sha256": "1d7a746a6bbe0b1bf7fb911f2df3eb40744d0fb18b05a2179fbbdce4955bb2c0",
+      "size_bytes": 147273
     },
     "frontend/app/screener/layout.tsx": {
       "operation": "M",
@@ -680,11 +680,10 @@
     },
     "frontend/components/__tests__/RadarPageRenderTruth.test.tsx": {
       "operation": "A",
-      "originating_pr_number": 345,
-      "originating_commit": "e004b6eaf21ca23ec5597edba2cf895eafbe8e6b",
+      "originating_pr_number": 388,
       "governing_requirement": "PR #348: Offline PARTIAL Smart Money preview snapshot, gap reconciliation, and activation/rollback (Issue #165)",
-      "sha256": "cceb82a1a087912ede3f99ab8a3b9960a33d164832985aa849802d9dd16aa973",
-      "size_bytes": 18762
+      "sha256": "6226c0d7d697b7a5a79d4c8bf6f022a2bdf924a1cdfaa59cb3a3ca163270bab8",
+      "size_bytes": 23415
     },
     "frontend/components/__tests__/RiskMetricsAndSizingBehavior.test.tsx": {
       "operation": "A",
