@@ -583,6 +583,18 @@ function RadarContent({ onActiveAssetChange, onHeroAssetChange }: RadarContentPr
       if (smartPillar && smartPillar.status === "positive") {
         cat.push("SMART_MONEY");
       }
+      const isSmartMoneyVerified = Boolean(
+        smartPillar?.verified === true &&
+        String(smartPillar?.verificationStatus || "").toUpperCase() === "VERIFIED"
+      );
+      const rawPriceBasis = String(data.priceBasis || "").toUpperCase();
+      const normalizedPriceBasis: "DAILY_CLOSE" | null =
+        rawPriceBasis === "DAILY_CLOSE" ||
+        rawPriceBasis === "COMPLETED_SESSION_CLOSE" ||
+        data.marketPriceState?.analysisReferenceSource?.includes("COMPLETED_SESSION") ||
+        data.marketPriceState?.analysisReferenceSource?.includes("DAILY")
+          ? "DAILY_CLOSE"
+          : null;
       const fundPillar = data.confluence?.pillars?.find((p) => p.pillar.toLowerCase().includes("fundamental") || p.pillar.toLowerCase().includes("solvency"));
       if (fundPillar && fundPillar.status === "positive") {
         cat.push("VALUE_GARP");
@@ -622,7 +634,22 @@ function RadarContent({ onActiveAssetChange, onHeroAssetChange }: RadarContentPr
         confluenceBadgeColor: data.confluence?.badgeColor || null,
         gemScore: null,
         verifiedPillarCount: validPillars,
-        smartMoneyEvidenceState: null,
+        smartMoneyEvidenceState: isSmartMoneyVerified
+          ? "VERIFIED"
+          : (smartPillar?.verificationStatus ?? null),
+        smartMoneyCoverageStatus: smartPillar?.coverageStatus ?? null,
+        smartMoneyEvidenceSource: isSmartMoneyVerified ? "SEC Form 4" : null,
+        smartMoneyEvidenceCutoff: smartPillar?.evidenceCutoff ?? smartPillar?.certifiedWatermark ?? null,
+        smartMoneyCertifiedFilingsCount: typeof smartPillar?.certifiedFilingsCount === "number"
+          ? smartPillar.certifiedFilingsCount
+          : null,
+        smartMoneyParsedTransactionsCount: typeof smartPillar?.parsedTransactionsCount === "number"
+          ? smartPillar.parsedTransactionsCount
+          : null,
+        smartMoneyScoreDriver: smartPillar?.scoreDriver ?? smartPillar?.verificationReason ?? null,
+        smartMoneyAggregateNetFlowUsd: typeof smartPillar?.aggregateInsiderNetFlowUsd === "number"
+          ? smartPillar.aggregateInsiderNetFlowUsd
+          : (typeof smartPillar?.insiderNetFlowUsd === "number" ? smartPillar.insiderNetFlowUsd : null),
         catalyst: opt?.entry_thesis || "Catalyst disclosures unavailable.",
         categories: cat,
         sector: resolvedSector,
@@ -637,7 +664,7 @@ function RadarContent({ onActiveAssetChange, onHeroAssetChange }: RadarContentPr
         decisionContextId: data.decisionId,
         allowedActions: executionStatus === 'DELISTED_SECURITY' ? [] : ["RESEARCH_PROFILE", "ADD_WATCHLIST", "SET_ALERT"],
         screeningEligible: false, // On-demand lookup does not confer universe screening eligibility
-        priceBasis: (data.priceBasis as any) ?? (data.marketPriceState?.analysisReferenceSource?.includes("DAILY") ? "DAILY_CLOSE" : null),
+        priceBasis: normalizedPriceBasis,
         priceDate: data.marketPriceState?.analysisReferenceDate || (data as any)?.tradeDate || null,
         opportunityExplanation: validOppExplanation,
         stageClassification: opt?.stage_phase ? `Stage ${opt.stage_phase}` : undefined,
@@ -960,6 +987,12 @@ function RadarContent({ onActiveAssetChange, onHeroAssetChange }: RadarContentPr
                     riskRewardRatio: heroAsset.riskRewardRatio,
                     verifiedPillarCount: heroAsset.verifiedPillarCount,
                     smartMoneyEvidenceState: heroAsset.smartMoneyEvidenceState,
+                    smartMoneyEvidenceSource: heroAsset.smartMoneyEvidenceSource,
+                    smartMoneyEvidenceCutoff: heroAsset.smartMoneyEvidenceCutoff,
+                    smartMoneyCertifiedFilingsCount: heroAsset.smartMoneyCertifiedFilingsCount,
+                    smartMoneyParsedTransactionsCount: heroAsset.smartMoneyParsedTransactionsCount,
+                    smartMoneyScoreDriver: heroAsset.smartMoneyScoreDriver,
+                    smartMoneyAggregateNetFlowUsd: heroAsset.smartMoneyAggregateNetFlowUsd,
                   });
                   return (
                     <div className="space-y-2">
@@ -2108,6 +2141,12 @@ function RadarContent({ onActiveAssetChange, onHeroAssetChange }: RadarContentPr
                               riskRewardRatio: asset.riskRewardRatio,
                               verifiedPillarCount: asset.verifiedPillarCount,
                               smartMoneyEvidenceState: asset.smartMoneyEvidenceState,
+                              smartMoneyEvidenceSource: asset.smartMoneyEvidenceSource,
+                              smartMoneyEvidenceCutoff: asset.smartMoneyEvidenceCutoff,
+                              smartMoneyCertifiedFilingsCount: asset.smartMoneyCertifiedFilingsCount,
+                              smartMoneyParsedTransactionsCount: asset.smartMoneyParsedTransactionsCount,
+                              smartMoneyScoreDriver: asset.smartMoneyScoreDriver,
+                              smartMoneyAggregateNetFlowUsd: asset.smartMoneyAggregateNetFlowUsd,
                             });
                             return (
                               <div className="space-y-1">
@@ -2370,6 +2409,12 @@ function RadarContent({ onActiveAssetChange, onHeroAssetChange }: RadarContentPr
                           riskRewardRatio: asset.riskRewardRatio,
                           verifiedPillarCount: asset.verifiedPillarCount,
                           smartMoneyEvidenceState: asset.smartMoneyEvidenceState,
+                          smartMoneyEvidenceSource: asset.smartMoneyEvidenceSource,
+                          smartMoneyEvidenceCutoff: asset.smartMoneyEvidenceCutoff,
+                          smartMoneyCertifiedFilingsCount: asset.smartMoneyCertifiedFilingsCount,
+                          smartMoneyParsedTransactionsCount: asset.smartMoneyParsedTransactionsCount,
+                          smartMoneyScoreDriver: asset.smartMoneyScoreDriver,
+                          smartMoneyAggregateNetFlowUsd: asset.smartMoneyAggregateNetFlowUsd,
                         });
                         return (
                           <div className="space-y-1.5 pt-1">
