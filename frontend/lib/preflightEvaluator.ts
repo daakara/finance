@@ -93,6 +93,8 @@ export interface PreFlightChecklistInputs {
   assetClass?: "EQUITY" | "ETF" | "CRYPTO" | string | null;
   securityType?: string | null;
   verdict?: string | null;
+  apiStopLossPct?: number | null;
+  stopDistanceDenominator?: string | null;
 }
 
 export type ProvenanceCategory =
@@ -315,6 +317,8 @@ export function evaluatePreFlightChecks(
     canSizeTrade,
     decisionState,
     evidenceStatus,
+    apiStopLossPct,
+    stopDistanceDenominator,
   } = inputs;
 
   const isPlain = vernacularMode === "PLAIN_ENGLISH";
@@ -436,7 +440,10 @@ export function evaluatePreFlightChecks(
   const isVixValid = resolvedVix !== null;
   const currentVix = resolvedVix;
 
-  const stopLossPct = (isPriceValid && safeStop !== null) ? (((safeStop - safePrice) / safePrice) * 100).toFixed(2) : "N/A";
+  const stopLossPct =
+    typeof apiStopLossPct === "number" && Number.isFinite(apiStopLossPct)
+      ? apiStopLossPct.toFixed(2)
+      : "N/A";
   const target1Pct = (isPriceValid && safeTarget !== null) ? (((safeTarget - safePrice) / safePrice) * 100).toFixed(2) : "N/A";
 
   // ── Check 1: Asymmetric Risk-Reward ──────────────────────────────────────
@@ -1157,7 +1164,20 @@ export function evaluatePreFlightChecks(
 
   // Formatted Trade Plan Elements
   const entryZoneStr = (safeEntryMin !== null && safeEntryMax !== null) ? `$${safeEntryMin.toFixed(2)} – $${safeEntryMax.toFixed(2)}` : "Unavailable (Awaiting Technical Structure)";
-  const stopLossStr = safeStop !== null ? `$${safeStop.toFixed(2)} (${stopLossPct}%)` : "Unavailable (Trader Defined Stop Required)";
+  const denomLabel =
+    stopDistanceDenominator === "PLANNED_ENTRY"
+      ? " from planned entry"
+      : stopDistanceDenominator === "DAILY_CLOSE" || stopDistanceDenominator === "COMPLETED_SESSION_CLOSE"
+      ? " from daily close"
+      : stopDistanceDenominator === "LIVE_SPOT"
+      ? " from live spot"
+      : "";
+  const stopLossStr =
+    safeStop !== null
+      ? stopLossPct !== "N/A"
+        ? `$${safeStop.toFixed(2)} (${stopLossPct}%${denomLabel})`
+        : `$${safeStop.toFixed(2)}`
+      : "Unavailable (Trader Defined Stop Required)";
   const target1Str = safeTarget !== null ? `$${safeTarget.toFixed(2)} (+${target1Pct}%)` : "Unavailable (Trader Defined Target Required)";
   const safeTarget2 = typeof takeProfit2 === "number" && Number.isFinite(takeProfit2) && takeProfit2 > 0
     ? takeProfit2

@@ -5,7 +5,13 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import CompositeConvictionCard from "../CompositeConvictionCard";
 import WhyInspectModal from "../WhyInspectModal";
-import { AnalyticsResponse, formatPriceObservationDate } from "../../lib/api";
+import OptimalEntryExitCard from "../OptimalEntryExitCard";
+import {
+  AnalyticsResponse,
+  formatPriceObservationDate,
+  formatStopDistanceLabel,
+} from "../../lib/api";
+import { generateQuantitativeInsight } from "../../lib/insightGenerator";
 
 vi.mock("../../components/InfoTooltip", () => ({
   default: () => <span data-testid="info-tooltip" />,
@@ -146,5 +152,133 @@ describe("NVDA evidence display contract", () => {
     expect(radarPageSrc).toContain("data.priceBasis");
     expect(radarPageSrc).toContain("snapshotAsOfDate");
     expect(homePageSrc).toContain("data?.priceBasis");
+  });
+
+  it("uses API stop percentage and denominator without unlabeled recomputation", () => {
+    expect(formatStopDistanceLabel(-6.5, "PLANNED_ENTRY")).toBe("-6.5% from planned entry");
+    expect(formatStopDistanceLabel(-3.0, "DAILY_CLOSE")).toBe("-3.0% from daily close");
+    expect(formatStopDistanceLabel(-6.44, "COMPLETED_SESSION_CLOSE")).toBe("-6.44% from daily close");
+
+    const analyticsWithPlannedEntry = {
+      ...buildNvdaAnalytics("COMPLETED_SESSION_CLOSE"),
+      priceBasis: "COMPLETED_SESSION_CLOSE",
+      stopDistanceDenominator: "PLANNED_ENTRY",
+      optimalExecution: {
+        current_price: 150.57,
+        planned_entry: 156.22,
+        optimal_entry_min: 154.0,
+        optimal_entry_max: 156.22,
+        stop_loss: 146.07,
+        stop_loss_pct: -6.5,
+        take_profit_1: 175.0,
+        take_profit_1_pct: 12.0,
+        take_profit_2: 190.0,
+        take_profit_2_pct: 21.6,
+        risk_reward_ratio: 2.2,
+        execution_status: "WAITING_PULLBACK",
+        setup_pattern: "Consolidation Setup",
+        entry_thesis: "Pullback setup",
+        invalidation_condition: "Break below $146.07",
+        stage_phase: "Stage 4",
+        vcp_contraction_status: "None",
+      },
+    } as unknown as AnalyticsResponse;
+
+    const insight = generateQuantitativeInsight(
+      "NVDA",
+      "NVIDIA Corporation",
+      150.57,
+      -0.5,
+      61,
+      4,
+      "SWING",
+      "NOT_OWNED",
+      "USER_DECLARED",
+      [],
+      "historical",
+      analyticsWithPlannedEntry.confluence,
+      undefined,
+      analyticsWithPlannedEntry.optimalExecution,
+      undefined,
+      "NASDAQ",
+      "CLOSED",
+      "PLANNED_ENTRY"
+    );
+    expect(insight.standard.keyLevels.stopLossPct).toBe(-6.5);
+    expect(insight.standard.keyLevels.stopDistanceDenominator).toBe("PLANNED_ENTRY");
+
+    render(
+      <OptimalEntryExitCard
+        symbol="NVDA"
+        executionPlan={analyticsWithPlannedEntry.optimalExecution}
+        currentPrice={150.57}
+        stopDistanceDenominator="PLANNED_ENTRY"
+      />
+    );
+    expect(screen.getByText(/\(-6\.5% from planned entry\)/i)).toBeTruthy();
+
+    // Missing API stop_loss_pct must stay null instead of recomputing from currentPrice
+    const noRecomputeInsight = generateQuantitativeInsight(
+      "NVDA",
+      "NVIDIA Corporation",
+      150.57,
+      -0.5,
+      61,
+      4,
+      "SWING",
+      "NOT_OWNED",
+      "USER_DECLARED",
+      [],
+      "historical",
+      analyticsWithPlannedEntry.confluence,
+      undefined,
+      {
+        ...analyticsWithPlannedEntry.optimalExecution!,
+        stop_loss_pct: undefined,
+      },
+      undefined,
+      "NASDAQ",
+      "CLOSED",
+      "PLANNED_ENTRY"
+    );
+    expect(noRecomputeInsight.standard.keyLevels.stopLossPct).toBeNull();
+  });
+
+  it("displays FOX positive purchase driver separately from negative aggregate insider net flow", () => {
+    const foxAnalytics = {
+      ...buildNvdaAnalytics(),
+      symbol: "FOX",
+      confluence: {
+        symbol: "FOX",
+        confluenceScore: 65.0,
+        verifiedPillarCount: 3,
+        confluenceRating: "Selective Confluence",
+        badgeColor: "amber",
+        pillars: [
+          {
+            pillar: "SMART_MONEY_FLOW",
+            label: "Corporate Insiders & Flow",
+            plainLabel: "Smart Money Flow",
+            score: 90,
+            status: "positive",
+            scoreDriver: "C-Suite Executive purchased $10.3M USD on open market.",
+            detail:
+              "C-Suite Executive purchased $10.3M USD on open market. Aggregate insider net flow: -$0.4M (1 buys, 2 sales across 26 certified filings / 46 parsed transactions).",
+            plainDetail:
+              "C-Suite Executive purchased $10.3M USD on open market. Aggregate insider net flow is -$0.4M across 26 certified filings (46 parsed transactions).",
+            icon: "🏛️",
+            filingsCount: 25,
+            cachedFilingsCount: 25,
+            certifiedFilingsCount: 26,
+            parsedTransactionsCount: 46,
+            aggregateInsiderNetFlowUsd: -350609.44,
+          },
+        ],
+      },
+    } as unknown as AnalyticsResponse;
+
+    render(<CompositeConvictionCard symbol="FOX" data={foxAnalytics} userRole="LONG_TERM" />);
+    expect(screen.getByText(/C-Suite Executive purchased \$10\.3M USD on open market/i)).toBeTruthy();
+    expect(screen.getByText(/Aggregate insider net flow is -\$0\.4M/i)).toBeTruthy();
   });
 });

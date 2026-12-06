@@ -48,6 +48,7 @@ interface AdaptiveTerminalProps {
   smartMoney?: any;
   assetClass?: string;
   securityType?: string;
+  stopDistanceDenominator?: string | null;
 }
 
 export default function AdaptiveTerminal({
@@ -81,6 +82,7 @@ export default function AdaptiveTerminal({
   smartMoney,
   assetClass,
   securityType,
+  stopDistanceDenominator,
 }: AdaptiveTerminalProps) {
   const searchParams = useSearchParams();
   const fromGoal = searchParams.get("fromGoal");
@@ -143,7 +145,8 @@ export default function AdaptiveTerminal({
         }
       : undefined,
     exchange,
-    marketSession
+    marketSession,
+    stopDistanceDenominator
   );
 
   if (freshness) {

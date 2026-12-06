@@ -201,7 +201,8 @@ export interface QuantitativeInsight {
       entryMax?: number;
       sma50?: number;
       stopLoss: number;
-      stopLossPct: number;
+      stopLossPct?: number | null;
+      stopDistanceDenominator?: string | null;
       target1?: number;
       target1Pct?: number;
       target2?: number;

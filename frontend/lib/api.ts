@@ -707,6 +707,8 @@ export interface ConfluencePillar {
   cachedFilingsCount?: number;
   parsedTransactionsCount?: number;
   insiderNetFlowUsd?: number;
+  aggregateInsiderNetFlowUsd?: number;
+  scoreDriver?: string | null;
   pointContribution?: number;
   certifiedWatermark?: string | null;
   latestFilingDate?: string | null;
@@ -1001,6 +1003,29 @@ export function formatPriceObservationDate(
     return "Daily Close · Invalid Date";
   }
   return "Price · Invalid Date";
+}
+
+export function formatStopDistanceDenominator(denominator?: string | null): string {
+  const norm = String(denominator || "").toUpperCase().trim();
+  if (norm === "PLANNED_ENTRY") return "from planned entry";
+  if (norm === "DAILY_CLOSE" || norm === "COMPLETED_SESSION_CLOSE") return "from daily close";
+  if (norm === "LIVE_SPOT") return "from live spot";
+  return "from reference price";
+}
+
+export function formatStopDistanceLabel(
+  stopLossPct?: number | string | null,
+  denominator?: string | null
+): string {
+  if (stopLossPct === null || stopLossPct === undefined || stopLossPct === "") {
+    return "Stop distance unavailable";
+  }
+  const num = typeof stopLossPct === "number" ? stopLossPct : Number(String(stopLossPct).replace("%", "").trim());
+  const pctStr = Number.isFinite(num)
+    ? (Number.isInteger(num) ? `${num.toFixed(1)}%` : `${num}%`)
+    : String(stopLossPct);
+  const formattedPct = pctStr.endsWith("%") ? pctStr : `${pctStr}%`;
+  return `${formattedPct} ${formatStopDistanceDenominator(denominator)}`;
 }
 
 export function normalizeRadarCapabilities(
