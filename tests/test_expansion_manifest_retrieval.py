@@ -13,9 +13,11 @@ import pytest
 import requests
 
 from analyst_dashboard.smart_money.continuous_authorization import (
+    EXPANSION_BATCH_2_RETRIEVAL_MANIFEST_SHA256,
     EXPANSION_DISCOVERY_UNIVERSE_ID,
     EXPANSION_RETRIEVAL_MANIFEST_SHA256,
     SCOPE_EXPANSION_FILING_RETRIEVAL,
+    SCOPE_EXPANSION_MANIFEST_FILING_RETRIEVAL,
     require_continuous_authorization,
 )
 from analyst_dashboard.smart_money.expansion_manifest_retrieval import (
@@ -289,3 +291,166 @@ def test_pg16_raw_and_ledger_present_but_missing_expected_transactions_recovers(
         assert cur.fetchone()[0] == 1
         cur.execute("SELECT COUNT(*) FROM form4_parsed_transactions WHERE accession_number = %s", (holding_only_acc,))
         assert cur.fetchone()[0] == 0
+
+
+BATCH2_RETRIEVAL_MANIFEST_PATH = Path("docs/research/UB-ARX-EXPANSION-BATCH2-243-RETRIEVAL-MANIFEST.json")
+
+
+class _InMemoryBatch2RetrievalRepo:
+    def __init__(self) -> None:
+        self.attempts: Dict[str, Dict[str, int]] = {}
+        self.states: Dict[str, Dict[str, Dict[str, Any]]] = {}
+
+    class _Tx:
+        def __enter__(self) -> None:
+            return None
+
+        def __exit__(self, *args: Any) -> bool:
+            return False
+
+    def ingestion_transaction(self) -> "_InMemoryBatch2RetrievalRepo._Tx":
+        return self._Tx()
+
+    def count_expansion_retrieval_attempts(self, budget_key: str) -> int:
+        return sum(self.attempts.get(budget_key, {}).values())
+
+    def count_expansion_retrieval_attempts_by_issuer(self, budget_key: str) -> Dict[str, int]:
+        return dict(self.attempts.get(budget_key, {}))
+
+    def reserve_expansion_retrieval_attempt(
+        self, *, budget_key: str, grant_id: str, max_attempts: int, payload: Dict[str, Any]
+    ) -> int:
+        by_issuer = self.attempts.setdefault(budget_key, {})
+        total = sum(by_issuer.values())
+        if total >= min(int(max_attempts), 268):
+            raise RuntimeError("EXPANSION_RETRIEVAL_BUDGET_EXHAUSTED")
+        issuer = str(payload.get("issuer") or "UNKNOWN")
+        by_issuer[issuer] = by_issuer.get(issuer, 0) + 1
+        return total + 1
+
+    def get_expansion_filing_states(self, cik: str, accessions: List[str]) -> Dict[str, Dict[str, Any]]:
+        cik_map = self.states.get(cik, {})
+        return {acc: cik_map[acc] for acc in accessions if acc in cik_map}
+
+    def save_raw_filing(self, record: Dict[str, Any], conn: Any = None, enforce_issuer_cik_guard: bool = True) -> bool:
+        from analyst_dashboard.smart_money.form4_parser import verify_form4_xml_issuer_cik
+
+        if enforce_issuer_cik_guard:
+            verify_form4_xml_issuer_cik(str(record["xml_content"]), str(record["cik"]), accession_number=record["accession_number"])
+        cik_map = self.states.setdefault(str(record["cik"]).zfill(10), {})
+        st = cik_map.setdefault(record["accession_number"], {"has_ledger": False, "tx_count": 0})
+        st["xml_content"] = record["xml_content"]
+        st["content_hash"] = record["content_hash"]
+        st["source_url"] = record["source_url"]
+        st["accepted_datetime"] = record["accepted_datetime"]
+        return True
+
+    def save_availability(self, accession: str, avail_at: str, source: str, source_reference: str, conn: Any = None) -> None:
+        for cik_map in self.states.values():
+            if accession in cik_map:
+                cik_map[accession]["has_ledger"] = True
+
+    def save_parsed_transactions(self, txs: List[Dict[str, Any]], conn: Any = None) -> int:
+        for tx in txs:
+            acc = tx["accession_number"]
+            for cik_map in self.states.values():
+                if acc in cik_map:
+                    cik_map[acc]["tx_count"] = cik_map[acc].get("tx_count", 0) + 1
+        return len(txs)
+
+
+def _batch2_retrieval_env(sha: str = "a" * 40) -> Dict[str, str]:
+    env = _valid_env(sha=sha)
+    env["ARX_CONTINUOUS_AUTH_SCOPE"] = SCOPE_EXPANSION_MANIFEST_FILING_RETRIEVAL
+    env["ARX_RETRIEVAL_MANIFEST_SHA256"] = EXPANSION_BATCH_2_RETRIEVAL_MANIFEST_SHA256
+    return env
+
+
+def test_batch2_retrieval_manifest_sha_and_tamper_rejected(tmp_path: Path) -> None:
+    loaded = load_and_verify_retrieval_manifest(BATCH2_RETRIEVAL_MANIFEST_PATH)
+    assert loaded["manifest_sha256"] == "e0f3b1463d39a964ae4f413e11266702d47354361ab8ed1014cb77656a20d600"
+    assert loaded["manifest_sha256"] == EXPANSION_BATCH_2_RETRIEVAL_MANIFEST_SHA256
+    assert len(loaded["targets"]) == 243
+
+    raw = json.loads(BATCH2_RETRIEVAL_MANIFEST_PATH.read_text())
+    raw["targets"][0]["accession_number"] = "0009999999-26-000001"
+    tampered = tmp_path / "tampered_b2.json"
+    tampered.write_text(json.dumps(raw))
+    with pytest.raises(RuntimeError, match="RETRIEVAL_MANIFEST_TAMPERED"):
+        load_and_verify_retrieval_manifest(tampered)
+
+
+def test_batch2_retrieval_268_ceiling_redirects_resume_and_adm_4a_hold(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for k, v in _batch2_retrieval_env().items():
+        monkeypatch.setenv(k, v)
+
+    loaded = load_and_verify_retrieval_manifest(BATCH2_RETRIEVAL_MANIFEST_PATH)
+    targets = loaded["targets"]
+    repo = _InMemoryBatch2RetrievalRepo()
+    budget_key = f"{SCOPE_EXPANSION_MANIFEST_FILING_RETRIEVAL}:{EXPANSION_DISCOVERY_UNIVERSE_ID}:{EXPANSION_BATCH_2_RETRIEVAL_MANIFEST_SHA256}"
+
+    with pytest.raises(RuntimeError, match="RETRIEVAL_RETRY_CAP_EXCEEDED"):
+        run_expansion_manifest_retrieval(
+            manifest_path=BATCH2_RETRIEVAL_MANIFEST_PATH,
+            repository=repo,
+            max_retries_per_accession=2,
+        )
+
+    # Mark 241 targets already verified+completed; leave ADM 4/A (0001225208-26-008771) and last target pending
+    adm_4a_acc = "0001225208-26-008771"
+    pending_accs = {adm_4a_acc, targets[-1]["accession_number"]}
+    for t in targets:
+        if t["accession_number"] not in pending_accs:
+            repo.states.setdefault(t["cik"], {})[t["accession_number"]] = {
+                "has_ledger": True,
+                "tx_count": 1,
+                "xml_content": "<ownershipDocument/>",
+                "content_hash": "x",
+            }
+    # Seed 266/268 prior wire requests -> only 2 wire requests remain
+    repo.attempts[budget_key] = {"A": 266}
+
+    calls: List[str] = []
+
+    def fake_send(self: requests.Session, request: requests.PreparedRequest, **kwargs: Any) -> requests.Response:
+        url = str(request.url)
+        calls.append(url)
+        # First call (ADM 4/A) returns 302 redirect to same allowed URL -> second call returns 200 XML (2/2 remaining used)
+        if len(calls) == 1:
+            resp = requests.Response()
+            resp.status_code = 302
+            resp.headers["Location"] = url
+            return resp
+        xml = """<ownershipDocument><issuer><issuerCik>0000007084</issuerCik><issuerTradingSymbol>ADM</issuerTradingSymbol></issuer><nonDerivativeTable><nonDerivativeTransaction><transactionCoding><transactionCode>P</transactionCode></transactionCoding><transactionAmounts><transactionShares><value>10</value></transactionShares><transactionPricePerShare><value>50.0</value></transactionPricePerShare></transactionAmounts><transactionDate><value>2026-11-08</value></transactionDate><transactionPostTransactionAmounts><sharesOwnedFollowingTransaction><value>100</value></sharesOwnedFollowingTransaction></transactionPostTransactionAmounts><ownershipNature><directOrIndirectOwnership><value>D</value></directOrIndirectOwnership></ownershipNature></nonDerivativeTransaction></nonDerivativeTable></ownershipDocument>"""
+        resp = requests.Response()
+        resp.status_code = 200
+        resp._content = xml.encode("utf-8")
+        resp.url = url
+        return resp
+
+    monkeypatch.setattr(requests.Session, "send", fake_send)
+    res = run_expansion_manifest_retrieval(
+        manifest_path=BATCH2_RETRIEVAL_MANIFEST_PATH,
+        repository=repo,
+        max_retries_per_accession=1,
+    )
+    assert res["skipped_completed_count"] == 241
+    assert res["wire_requests_this_run"] == 2
+    assert res["cumulative_wire_requests"] == 268
+    assert res["ingested_count"] == 1
+    assert res["incomplete_count"] == 1  # last target blocked by 268/268 ceiling
+    assert res["unresolved_amendments_count"] == 1
+    assert res["unresolved_amendments"][0]["accession_number"] == adm_4a_acc
+    assert res["held_receipt_issuers"]["ADM"]["hold_receipt_certification"] is True
+
+    # Restarting at 268/268 sends 0 wire requests and skips newly completed ADM 4/A while preserving hold
+    res2 = run_expansion_manifest_retrieval(
+        manifest_path=BATCH2_RETRIEVAL_MANIFEST_PATH,
+        repository=repo,
+        max_retries_per_accession=1,
+    )
+    assert res2["wire_requests_this_run"] == 0
+    assert res2["skipped_completed_count"] == 242
+    assert res2["held_receipt_issuers"]["ADM"]["hold_receipt_certification"] is True

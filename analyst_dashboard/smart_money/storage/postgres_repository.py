@@ -1031,15 +1031,24 @@ class PostgresSmartMoneyRepository:
         payload: Dict[str, Any],
     ) -> int:
         """Atomically check remaining expansion retrieval budget and commit a pre-send charge."""
-        from analyst_dashboard.smart_money.continuous_authorization import EXPANSION_RETRIEVAL_MAX_TOTAL_ATTEMPTS
+        from analyst_dashboard.smart_money.continuous_authorization import (
+            EXPANSION_BATCH_2_RETRIEVAL_MAX_TOTAL_ATTEMPTS,
+            EXPANSION_RETRIEVAL_MAX_TOTAL_ATTEMPTS,
+            SCOPE_EXPANSION_MANIFEST_FILING_RETRIEVAL,
+        )
 
+        ceiling = (
+            EXPANSION_BATCH_2_RETRIEVAL_MAX_TOTAL_ATTEMPTS
+            if str(budget_key).startswith(f"{SCOPE_EXPANSION_MANIFEST_FILING_RETRIEVAL}:")
+            else EXPANSION_RETRIEVAL_MAX_TOTAL_ATTEMPTS
+        )
         return self._reserve_budget_attempt(
             event_type="SEC_EXPANSION_RETRIEVAL_ATTEMPT",
             lock_prefix="EXPANSION_RETRIEVAL",
             key_field="retrieval_budget_key",
             budget_key=budget_key,
             grant_id=grant_id,
-            effective_max=min(int(max_attempts), EXPANSION_RETRIEVAL_MAX_TOTAL_ATTEMPTS),
+            effective_max=min(int(max_attempts), ceiling),
             error_code="EXPANSION_RETRIEVAL_BUDGET_EXHAUSTED",
             payload=payload,
         )

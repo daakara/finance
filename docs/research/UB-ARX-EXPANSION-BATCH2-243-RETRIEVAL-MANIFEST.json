@@ -1,0 +1,2452 @@
+{
+  "batch_id": "BATCH_2_10_ISSUERS_RETRIEVAL",
+  "universe_id": "UB-ARX-EXPANSION-500-20261108",
+  "source_discovery_sha256": "16c91a0a116a702ebba22bd65cb90e11534942d6b999428d17952794f0e26db2",
+  "manifest_sha256": "e0f3b1463d39a964ae4f413e11266702d47354361ab8ed1014cb77656a20d600",
+  "target_count": 243,
+  "per_cik_counts": {
+    "A": 32,
+    "ABBV": 4,
+    "ABNB": 16,
+    "ABT": 7,
+    "ACN": 62,
+    "ADBE": 13,
+    "ADI": 16,
+    "ADM": 28,
+    "AEP": 17,
+    "AFL": 48
+  },
+  "total_wire_cap": 268,
+  "targets": [
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000101",
+      "form": "4",
+      "filing_date": "2026-12-02",
+      "acceptance_datetime": "2026-12-02T21:21:48.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000101/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000100",
+      "form": "4",
+      "filing_date": "2026-12-02",
+      "acceptance_datetime": "2026-12-02T21:20:49.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000100/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000099",
+      "form": "4",
+      "filing_date": "2026-12-02",
+      "acceptance_datetime": "2026-12-02T21:19:32.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000099/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000098",
+      "form": "4",
+      "filing_date": "2026-12-02",
+      "acceptance_datetime": "2026-12-02T21:18:16.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000098/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000097",
+      "form": "4",
+      "filing_date": "2026-12-02",
+      "acceptance_datetime": "2026-12-02T21:17:15.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000097/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000096",
+      "form": "4",
+      "filing_date": "2026-12-02",
+      "acceptance_datetime": "2026-12-02T21:16:05.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000096/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000095",
+      "form": "4",
+      "filing_date": "2026-12-02",
+      "acceptance_datetime": "2026-12-02T21:14:58.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000095/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000094",
+      "form": "4",
+      "filing_date": "2026-12-02",
+      "acceptance_datetime": "2026-12-02T21:13:15.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000094/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000093",
+      "form": "4",
+      "filing_date": "2026-12-02",
+      "acceptance_datetime": "2026-12-02T21:12:16.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000093/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000092",
+      "form": "4",
+      "filing_date": "2026-12-01",
+      "acceptance_datetime": "2026-12-01T21:08:30.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000092/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000091",
+      "form": "4",
+      "filing_date": "2026-12-01",
+      "acceptance_datetime": "2026-12-01T21:07:36.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000091/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000090",
+      "form": "4",
+      "filing_date": "2026-12-01",
+      "acceptance_datetime": "2026-12-01T21:06:42.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000090/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000089",
+      "form": "4",
+      "filing_date": "2026-12-01",
+      "acceptance_datetime": "2026-12-01T21:05:37.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000089/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000088",
+      "form": "4",
+      "filing_date": "2026-12-01",
+      "acceptance_datetime": "2026-12-01T21:04:30.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000088/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000087",
+      "form": "4",
+      "filing_date": "2026-11-30",
+      "acceptance_datetime": "2026-11-30T21:07:10.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000087/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000086",
+      "form": "4",
+      "filing_date": "2026-11-24",
+      "acceptance_datetime": "2026-11-24T21:06:29.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000086/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000085",
+      "form": "4",
+      "filing_date": "2026-11-24",
+      "acceptance_datetime": "2026-11-24T21:05:23.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000085/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000084",
+      "form": "4",
+      "filing_date": "2026-11-24",
+      "acceptance_datetime": "2026-11-24T21:04:14.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000084/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000083",
+      "form": "4",
+      "filing_date": "2026-11-24",
+      "acceptance_datetime": "2026-11-24T21:03:00.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000083/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000078",
+      "form": "4",
+      "filing_date": "2026-11-19",
+      "acceptance_datetime": "2026-11-19T21:27:37.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000078/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000077",
+      "form": "4",
+      "filing_date": "2026-11-19",
+      "acceptance_datetime": "2026-11-19T21:26:39.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000077/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000076",
+      "form": "4",
+      "filing_date": "2026-11-19",
+      "acceptance_datetime": "2026-11-19T21:25:35.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000076/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000075",
+      "form": "4",
+      "filing_date": "2026-11-19",
+      "acceptance_datetime": "2026-11-19T21:24:32.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000075/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000074",
+      "form": "4",
+      "filing_date": "2026-11-19",
+      "acceptance_datetime": "2026-11-19T21:22:59.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000074/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000073",
+      "form": "4",
+      "filing_date": "2026-11-19",
+      "acceptance_datetime": "2026-11-19T21:21:56.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000073/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000072",
+      "form": "4",
+      "filing_date": "2026-11-19",
+      "acceptance_datetime": "2026-11-19T21:21:00.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000072/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000071",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T21:04:55.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000071/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000070",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T21:04:00.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000070/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000069",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T21:03:11.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000069/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000068",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T21:01:50.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000068/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000067",
+      "form": "4",
+      "filing_date": "2026-09-10",
+      "acceptance_datetime": "2026-09-10T12:52:22.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000067/form4.xml"
+    },
+    {
+      "ticker": "A",
+      "cik": "0001090872",
+      "accession_number": "0001090872-26-000065",
+      "form": "4",
+      "filing_date": "2026-09-09",
+      "acceptance_datetime": "2026-09-09T20:01:41.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1090872/000109087226000065/form4.xml"
+    },
+    {
+      "ticker": "ABBV",
+      "cik": "0001551152",
+      "accession_number": "0001563545-26-000006",
+      "form": "4",
+      "filing_date": "2026-11-18",
+      "acceptance_datetime": "2026-11-18T22:00:12.000Z",
+      "raw_xml_document": "form4-11182026_051108.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1551152/000156354526000006/form4-11182026_051108.xml"
+    },
+    {
+      "ticker": "ABBV",
+      "cik": "0001551152",
+      "accession_number": "0001761675-26-000007",
+      "form": "4",
+      "filing_date": "2026-11-12",
+      "acceptance_datetime": "2026-11-12T22:00:24.000Z",
+      "raw_xml_document": "form4-11122026_051120.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1551152/000176167526000007/form4-11122026_051120.xml"
+    },
+    {
+      "ticker": "ABBV",
+      "cik": "0001551152",
+      "accession_number": "0001997505-26-000010",
+      "form": "4",
+      "filing_date": "2026-10-02",
+      "acceptance_datetime": "2026-10-02T21:00:11.000Z",
+      "raw_xml_document": "form4-10022026_051005.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1551152/000199750526000010/form4-10022026_051005.xml"
+    },
+    {
+      "ticker": "ABBV",
+      "cik": "0001551152",
+      "accession_number": "0001171780-26-000014",
+      "form": "4",
+      "filing_date": "2026-10-02",
+      "acceptance_datetime": "2026-10-02T21:00:07.000Z",
+      "raw_xml_document": "form4-10022026_051002.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1551152/000117178026000014/form4-10022026_051002.xml"
+    },
+    {
+      "ticker": "ABNB",
+      "cik": "0001559720",
+      "accession_number": "0001193125-26-487451",
+      "form": "4",
+      "filing_date": "2026-12-03",
+      "acceptance_datetime": "2026-12-04T00:50:14.000Z",
+      "raw_xml_document": "ownership.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1559720/000119312526487451/ownership.xml"
+    },
+    {
+      "ticker": "ABNB",
+      "cik": "0001559720",
+      "accession_number": "0001193125-26-472895",
+      "form": "4",
+      "filing_date": "2026-11-23",
+      "acceptance_datetime": "2026-11-24T01:50:31.000Z",
+      "raw_xml_document": "ownership.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1559720/000119312526472895/ownership.xml"
+    },
+    {
+      "ticker": "ABNB",
+      "cik": "0001559720",
+      "accession_number": "0001193125-26-472886",
+      "form": "4",
+      "filing_date": "2026-11-23",
+      "acceptance_datetime": "2026-11-24T01:40:53.000Z",
+      "raw_xml_document": "ownership.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1559720/000119312526472886/ownership.xml"
+    },
+    {
+      "ticker": "ABNB",
+      "cik": "0001559720",
+      "accession_number": "0001193125-26-472885",
+      "form": "4",
+      "filing_date": "2026-11-23",
+      "acceptance_datetime": "2026-11-24T01:40:30.000Z",
+      "raw_xml_document": "ownership.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1559720/000119312526472885/ownership.xml"
+    },
+    {
+      "ticker": "ABNB",
+      "cik": "0001559720",
+      "accession_number": "0001193125-26-467173",
+      "form": "4",
+      "filing_date": "2026-11-18",
+      "acceptance_datetime": "2026-11-18T21:30:24.000Z",
+      "raw_xml_document": "ownership.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1559720/000119312526467173/ownership.xml"
+    },
+    {
+      "ticker": "ABNB",
+      "cik": "0001559720",
+      "accession_number": "0001790330-26-000016",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T21:13:32.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1559720/000179033026000016/form4.xml"
+    },
+    {
+      "ticker": "ABNB",
+      "cik": "0001559720",
+      "accession_number": "0001790330-26-000014",
+      "form": "4",
+      "filing_date": "2026-11-12",
+      "acceptance_datetime": "2026-11-12T21:26:32.000Z",
+      "raw_xml_document": "form4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1559720/000179033026000014/form4.xml"
+    },
+    {
+      "ticker": "ABNB",
+      "cik": "0001559720",
+      "accession_number": "0001193125-26-455964",
+      "form": "4",
+      "filing_date": "2026-11-10",
+      "acceptance_datetime": "2026-11-11T01:33:31.000Z",
+      "raw_xml_document": "ownership.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1559720/000119312526455964/ownership.xml"
+    },
+    {
+      "ticker": "ABNB",
+      "cik": "0001559720",
+      "accession_number": "0001193125-26-447402",
+      "form": "4",
+      "filing_date": "2026-11-04",
+      "acceptance_datetime": "2026-11-04T21:30:17.000Z",
+      "raw_xml_document": "ownership.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1559720/000119312526447402/ownership.xml"
+    },
+    {
+      "ticker": "ABNB",
+      "cik": "0001559720",
+      "accession_number": "0001193125-26-436212",
+      "form": "4",
+      "filing_date": "2026-10-28",
+      "acceptance_datetime": "2026-10-28T20:30:03.000Z",
+      "raw_xml_document": "ownership.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1559720/000119312526436212/ownership.xml"
+    },
+    {
+      "ticker": "ABNB",
+      "cik": "0001559720",
+      "accession_number": "0001193125-26-425482",
+      "form": "4",
+      "filing_date": "2026-10-19",
+      "acceptance_datetime": "2026-10-19T22:56:44.000Z",
+      "raw_xml_document": "ownership.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1559720/000119312526425482/ownership.xml"
+    },
+    {
+      "ticker": "ABNB",
+      "cik": "0001559720",
+      "accession_number": "0001193125-26-421722",
+      "form": "4",
+      "filing_date": "2026-10-14",
+      "acceptance_datetime": "2026-10-14T20:28:34.000Z",
+      "raw_xml_document": "ownership.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1559720/000119312526421722/ownership.xml"
+    },
+    {
+      "ticker": "ABNB",
+      "cik": "0001559720",
+      "accession_number": "0001193125-26-409153",
+      "form": "4",
+      "filing_date": "2026-09-30",
+      "acceptance_datetime": "2026-09-30T20:43:43.000Z",
+      "raw_xml_document": "ownership.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1559720/000119312526409153/ownership.xml"
+    },
+    {
+      "ticker": "ABNB",
+      "cik": "0001559720",
+      "accession_number": "0001193125-26-409120",
+      "form": "4",
+      "filing_date": "2026-09-30",
+      "acceptance_datetime": "2026-09-30T20:30:08.000Z",
+      "raw_xml_document": "ownership.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1559720/000119312526409120/ownership.xml"
+    },
+    {
+      "ticker": "ABNB",
+      "cik": "0001559720",
+      "accession_number": "0001193125-26-394396",
+      "form": "4",
+      "filing_date": "2026-09-17",
+      "acceptance_datetime": "2026-09-17T20:30:15.000Z",
+      "raw_xml_document": "ownership.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1559720/000119312526394396/ownership.xml"
+    },
+    {
+      "ticker": "ABNB",
+      "cik": "0001559720",
+      "accession_number": "0001193125-26-393171",
+      "form": "4",
+      "filing_date": "2026-09-16",
+      "acceptance_datetime": "2026-09-16T20:46:42.000Z",
+      "raw_xml_document": "ownership.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1559720/000119312526393171/ownership.xml"
+    },
+    {
+      "ticker": "ABT",
+      "cik": "0000001800",
+      "accession_number": "0001783147-26-000013",
+      "form": "4",
+      "filing_date": "2026-11-06",
+      "acceptance_datetime": "2026-11-06T22:09:44.000Z",
+      "raw_xml_document": "form4-11062026_101139.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1800/000178314726000013/form4-11062026_101139.xml"
+    },
+    {
+      "ticker": "ABT",
+      "cik": "0000001800",
+      "accession_number": "0001104659-26-113291",
+      "form": "4",
+      "filing_date": "2026-10-02",
+      "acceptance_datetime": "2026-10-02T20:11:19.000Z",
+      "raw_xml_document": "tm2626917-5_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1800/000110465926113291/tm2626917-5_4seq1.xml"
+    },
+    {
+      "ticker": "ABT",
+      "cik": "0000001800",
+      "accession_number": "0001104659-26-113287",
+      "form": "4",
+      "filing_date": "2026-10-02",
+      "acceptance_datetime": "2026-10-02T20:11:02.000Z",
+      "raw_xml_document": "tm2626917-4_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1800/000110465926113287/tm2626917-4_4seq1.xml"
+    },
+    {
+      "ticker": "ABT",
+      "cik": "0000001800",
+      "accession_number": "0001104659-26-113286",
+      "form": "4",
+      "filing_date": "2026-10-02",
+      "acceptance_datetime": "2026-10-02T20:10:45.000Z",
+      "raw_xml_document": "tm2626917-3_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1800/000110465926113286/tm2626917-3_4seq1.xml"
+    },
+    {
+      "ticker": "ABT",
+      "cik": "0000001800",
+      "accession_number": "0001104659-26-113285",
+      "form": "4",
+      "filing_date": "2026-10-02",
+      "acceptance_datetime": "2026-10-02T20:10:33.000Z",
+      "raw_xml_document": "tm2626917-2_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1800/000110465926113285/tm2626917-2_4seq1.xml"
+    },
+    {
+      "ticker": "ABT",
+      "cik": "0000001800",
+      "accession_number": "0001104659-26-113280",
+      "form": "4",
+      "filing_date": "2026-10-02",
+      "acceptance_datetime": "2026-10-02T20:10:08.000Z",
+      "raw_xml_document": "tm2626917-1_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1800/000110465926113280/tm2626917-1_4seq1.xml"
+    },
+    {
+      "ticker": "ABT",
+      "cik": "0000001800",
+      "accession_number": "0001306119-26-000009",
+      "form": "4",
+      "filing_date": "2026-09-25",
+      "acceptance_datetime": "2026-09-25T21:21:14.000Z",
+      "raw_xml_document": "form4-09252026_090910.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1800/000130611926000009/form4-09252026_090910.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001258930-26-000006",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T13:55:52.000Z",
+      "raw_xml_document": "wk-form4_1794923750.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000125893026000006/wk-form4_1794923750.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001974160-26-000006",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T13:55:47.000Z",
+      "raw_xml_document": "wk-form4_1794923744.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000197416026000006/wk-form4_1794923744.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001455134-26-000026",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T13:55:41.000Z",
+      "raw_xml_document": "wk-form4_1794923738.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000145513426000026/wk-form4_1794923738.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002030855-26-000009",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T13:55:35.000Z",
+      "raw_xml_document": "wk-form4_1794923733.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000203085526000009/wk-form4_1794923733.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002080407-26-000021",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T13:55:30.000Z",
+      "raw_xml_document": "wk-form4_1794923728.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000208040726000021/wk-form4_1794923728.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002030841-26-000007",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T13:55:24.000Z",
+      "raw_xml_document": "wk-form4_1794923722.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000203084126000007/wk-form4_1794923722.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001487630-26-000024",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T13:55:19.000Z",
+      "raw_xml_document": "wk-form4_1794923716.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000148763026000024/wk-form4_1794923716.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002007443-26-000006",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T13:55:13.000Z",
+      "raw_xml_document": "wk-form4_1794923711.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000200744326000006/wk-form4_1794923711.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002080406-26-000021",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T13:55:08.000Z",
+      "raw_xml_document": "wk-form4_1794923705.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000208040626000021/wk-form4_1794923705.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002030833-26-000005",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T13:55:02.000Z",
+      "raw_xml_document": "wk-form4_1794923699.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000203083326000005/wk-form4_1794923699.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002052022-26-000006",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T13:54:56.000Z",
+      "raw_xml_document": "wk-form4_1794923694.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000205202226000006/wk-form4_1794923694.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002052025-26-000006",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T13:54:50.000Z",
+      "raw_xml_document": "wk-form4_1794923688.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000205202526000006/wk-form4_1794923688.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001559658-26-000006",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T13:54:45.000Z",
+      "raw_xml_document": "wk-form4_1794923682.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000155965826000006/wk-form4_1794923682.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002028611-26-000019",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T13:54:39.000Z",
+      "raw_xml_document": "wk-form4_1794923676.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000202861126000019/wk-form4_1794923676.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001911109-26-000021",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T13:54:33.000Z",
+      "raw_xml_document": "wk-form4_1794923671.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000191110926000021/wk-form4_1794923671.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001188405-26-000010",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T13:54:27.000Z",
+      "raw_xml_document": "wk-form4_1794923665.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000118840526000010/wk-form4_1794923665.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001294731-26-000007",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T13:54:22.000Z",
+      "raw_xml_document": "wk-form4_1794923659.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000129473126000007/wk-form4_1794923659.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001792845-26-000021",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T13:54:16.000Z",
+      "raw_xml_document": "wk-form4_1794923654.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000179284526000021/wk-form4_1794923654.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001783059-26-000021",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T13:54:10.000Z",
+      "raw_xml_document": "wk-form4_1794923648.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000178305926000021/wk-form4_1794923648.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001369240-26-000015",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T13:54:05.000Z",
+      "raw_xml_document": "wk-form4_1794923643.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000136924026000015/wk-form4_1794923643.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001911109-26-000020",
+      "form": "4",
+      "filing_date": "2026-11-09",
+      "acceptance_datetime": "2026-11-09T21:19:40.000Z",
+      "raw_xml_document": "wk-form4_1794259178.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000191110926000020/wk-form4_1794259178.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001783059-26-000020",
+      "form": "4",
+      "filing_date": "2026-11-09",
+      "acceptance_datetime": "2026-11-09T21:19:33.000Z",
+      "raw_xml_document": "wk-form4_1794259170.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000178305926000020/wk-form4_1794259170.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002080407-26-000020",
+      "form": "4",
+      "filing_date": "2026-11-09",
+      "acceptance_datetime": "2026-11-09T21:19:28.000Z",
+      "raw_xml_document": "wk-form4_1794259164.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000208040726000020/wk-form4_1794259164.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001792845-26-000020",
+      "form": "4",
+      "filing_date": "2026-11-09",
+      "acceptance_datetime": "2026-11-09T21:19:21.000Z",
+      "raw_xml_document": "wk-form4_1794259158.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000179284526000020/wk-form4_1794259158.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001487630-26-000023",
+      "form": "4",
+      "filing_date": "2026-11-09",
+      "acceptance_datetime": "2026-11-09T21:19:15.000Z",
+      "raw_xml_document": "wk-form4_1794259153.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000148763026000023/wk-form4_1794259153.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002080406-26-000020",
+      "form": "4",
+      "filing_date": "2026-11-09",
+      "acceptance_datetime": "2026-11-09T21:19:10.000Z",
+      "raw_xml_document": "wk-form4_1794259147.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000208040626000020/wk-form4_1794259147.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001455134-26-000025",
+      "form": "4",
+      "filing_date": "2026-11-09",
+      "acceptance_datetime": "2026-11-09T21:19:04.000Z",
+      "raw_xml_document": "wk-form4_1794259141.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000145513426000025/wk-form4_1794259141.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002028611-26-000018",
+      "form": "4",
+      "filing_date": "2026-11-09",
+      "acceptance_datetime": "2026-11-09T21:18:58.000Z",
+      "raw_xml_document": "wk-form4_1794259134.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000202861126000018/wk-form4_1794259134.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002030841-26-000006",
+      "form": "4",
+      "filing_date": "2026-11-05",
+      "acceptance_datetime": "2026-11-05T21:56:03.000Z",
+      "raw_xml_document": "wk-form4_1793915761.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000203084126000006/wk-form4_1793915761.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001455134-26-000024",
+      "form": "4",
+      "filing_date": "2026-11-02",
+      "acceptance_datetime": "2026-11-02T21:10:46.000Z",
+      "raw_xml_document": "wk-form4_1793653843.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000145513426000024/wk-form4_1793653843.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001487630-26-000022",
+      "form": "4",
+      "filing_date": "2026-10-28",
+      "acceptance_datetime": "2026-10-28T10:45:40.000Z",
+      "raw_xml_document": "wk-form4_1793184338.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000148763026000022/wk-form4_1793184338.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001369240-26-000014",
+      "form": "4",
+      "filing_date": "2026-10-28",
+      "acceptance_datetime": "2026-10-28T10:45:35.000Z",
+      "raw_xml_document": "wk-form4_1793184332.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000136924026000014/wk-form4_1793184332.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001455134-26-000023",
+      "form": "4",
+      "filing_date": "2026-10-22",
+      "acceptance_datetime": "2026-10-22T23:47:35.000Z",
+      "raw_xml_document": "wk-form4_1792712853.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000145513426000023/wk-form4_1792712853.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002030833-26-000004",
+      "form": "4",
+      "filing_date": "2026-10-22",
+      "acceptance_datetime": "2026-10-22T20:04:01.000Z",
+      "raw_xml_document": "wk-form4_1792699438.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000203083326000004/wk-form4_1792699438.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002030833-26-000003",
+      "form": "4",
+      "filing_date": "2026-10-22",
+      "acceptance_datetime": "2026-10-22T13:18:14.000Z",
+      "raw_xml_document": "wk-form4_1792675091.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000203083326000003/wk-form4_1792675091.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001487630-26-000020",
+      "form": "4",
+      "filing_date": "2026-10-22",
+      "acceptance_datetime": "2026-10-22T13:18:08.000Z",
+      "raw_xml_document": "wk-form4_1792675085.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000148763026000020/wk-form4_1792675085.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001455134-26-000022",
+      "form": "4",
+      "filing_date": "2026-10-22",
+      "acceptance_datetime": "2026-10-22T13:18:01.000Z",
+      "raw_xml_document": "wk-form4_1792675079.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000145513426000022/wk-form4_1792675079.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001783059-26-000019",
+      "form": "4",
+      "filing_date": "2026-10-22",
+      "acceptance_datetime": "2026-10-22T13:17:56.000Z",
+      "raw_xml_document": "wk-form4_1792675072.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000178305926000019/wk-form4_1792675072.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002028611-26-000017",
+      "form": "4",
+      "filing_date": "2026-10-22",
+      "acceptance_datetime": "2026-10-22T13:17:49.000Z",
+      "raw_xml_document": "wk-form4_1792675066.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000202861126000017/wk-form4_1792675066.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002080406-26-000019",
+      "form": "4",
+      "filing_date": "2026-10-22",
+      "acceptance_datetime": "2026-10-22T13:17:43.000Z",
+      "raw_xml_document": "wk-form4_1792675060.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000208040626000019/wk-form4_1792675060.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001911109-26-000019",
+      "form": "4",
+      "filing_date": "2026-10-22",
+      "acceptance_datetime": "2026-10-22T13:17:37.000Z",
+      "raw_xml_document": "wk-form4_1792675055.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000191110926000019/wk-form4_1792675055.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001792845-26-000019",
+      "form": "4",
+      "filing_date": "2026-10-22",
+      "acceptance_datetime": "2026-10-22T13:17:32.000Z",
+      "raw_xml_document": "wk-form4_1792675049.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000179284526000019/wk-form4_1792675049.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002030855-26-000008",
+      "form": "4",
+      "filing_date": "2026-10-22",
+      "acceptance_datetime": "2026-10-22T13:17:26.000Z",
+      "raw_xml_document": "wk-form4_1792675037.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000203085526000008/wk-form4_1792675037.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002030841-26-000005",
+      "form": "4",
+      "filing_date": "2026-10-22",
+      "acceptance_datetime": "2026-10-22T13:17:12.000Z",
+      "raw_xml_document": "wk-form4_1792675029.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000203084126000005/wk-form4_1792675029.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002080406-26-000018",
+      "form": "4",
+      "filing_date": "2026-10-13",
+      "acceptance_datetime": "2026-10-13T21:48:31.000Z",
+      "raw_xml_document": "wk-form4_1791928108.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000208040626000018/wk-form4_1791928108.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002080406-26-000017",
+      "form": "4",
+      "filing_date": "2026-10-09",
+      "acceptance_datetime": "2026-10-09T21:02:33.000Z",
+      "raw_xml_document": "wk-form4_1791579751.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000208040626000017/wk-form4_1791579751.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001455134-26-000021",
+      "form": "4",
+      "filing_date": "2026-10-06",
+      "acceptance_datetime": "2026-10-06T20:04:16.000Z",
+      "raw_xml_document": "wk-form4_1791317054.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000145513426000021/wk-form4_1791317054.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002028611-26-000016",
+      "form": "4",
+      "filing_date": "2026-10-06",
+      "acceptance_datetime": "2026-10-06T20:04:11.000Z",
+      "raw_xml_document": "wk-form4_1791317049.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000202861126000016/wk-form4_1791317049.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001487630-26-000019",
+      "form": "4",
+      "filing_date": "2026-10-06",
+      "acceptance_datetime": "2026-10-06T20:04:06.000Z",
+      "raw_xml_document": "wk-form4_1791317043.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000148763026000019/wk-form4_1791317043.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002080406-26-000016",
+      "form": "4",
+      "filing_date": "2026-10-06",
+      "acceptance_datetime": "2026-10-06T20:04:00.000Z",
+      "raw_xml_document": "wk-form4_1791317036.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000208040626000016/wk-form4_1791317036.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001783059-26-000018",
+      "form": "4",
+      "filing_date": "2026-10-06",
+      "acceptance_datetime": "2026-10-06T20:03:52.000Z",
+      "raw_xml_document": "wk-form4_1791317030.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000178305926000018/wk-form4_1791317030.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002080407-26-000019",
+      "form": "4",
+      "filing_date": "2026-10-06",
+      "acceptance_datetime": "2026-10-06T20:03:47.000Z",
+      "raw_xml_document": "wk-form4_1791317025.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000208040726000019/wk-form4_1791317025.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001911109-26-000018",
+      "form": "4",
+      "filing_date": "2026-10-06",
+      "acceptance_datetime": "2026-10-06T20:03:40.000Z",
+      "raw_xml_document": "wk-form4_1791317017.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000191110926000018/wk-form4_1791317017.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001792845-26-000018",
+      "form": "4",
+      "filing_date": "2026-10-06",
+      "acceptance_datetime": "2026-10-06T20:03:32.000Z",
+      "raw_xml_document": "wk-form4_1791317009.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000179284526000018/wk-form4_1791317009.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001487630-26-000018",
+      "form": "4",
+      "filing_date": "2026-09-08",
+      "acceptance_datetime": "2026-09-08T21:10:15.000Z",
+      "raw_xml_document": "wk-form4_1788901812.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000148763026000018/wk-form4_1788901812.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001792845-26-000017",
+      "form": "4",
+      "filing_date": "2026-09-08",
+      "acceptance_datetime": "2026-09-08T21:10:10.000Z",
+      "raw_xml_document": "wk-form4_1788901808.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000179284526000017/wk-form4_1788901808.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001783059-26-000017",
+      "form": "4",
+      "filing_date": "2026-09-08",
+      "acceptance_datetime": "2026-09-08T21:10:05.000Z",
+      "raw_xml_document": "wk-form4_1788901802.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000178305926000017/wk-form4_1788901802.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002028611-26-000015",
+      "form": "4",
+      "filing_date": "2026-09-08",
+      "acceptance_datetime": "2026-09-08T21:09:59.000Z",
+      "raw_xml_document": "wk-form4_1788901797.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000202861126000015/wk-form4_1788901797.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001911109-26-000017",
+      "form": "4",
+      "filing_date": "2026-09-08",
+      "acceptance_datetime": "2026-09-08T21:09:54.000Z",
+      "raw_xml_document": "wk-form4_1788901791.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000191110926000017/wk-form4_1788901791.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0001455134-26-000020",
+      "form": "4",
+      "filing_date": "2026-09-08",
+      "acceptance_datetime": "2026-09-08T21:09:49.000Z",
+      "raw_xml_document": "wk-form4_1788901787.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000145513426000020/wk-form4_1788901787.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002080407-26-000018",
+      "form": "4",
+      "filing_date": "2026-09-08",
+      "acceptance_datetime": "2026-09-08T21:09:44.000Z",
+      "raw_xml_document": "wk-form4_1788901781.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000208040726000018/wk-form4_1788901781.xml"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "accession_number": "0002080406-26-000015",
+      "form": "4",
+      "filing_date": "2026-09-08",
+      "acceptance_datetime": "2026-09-08T21:09:38.000Z",
+      "raw_xml_document": "wk-form4_1788901776.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/1467373/000208040626000015/wk-form4_1788901776.xml"
+    },
+    {
+      "ticker": "ADBE",
+      "cik": "0000796343",
+      "accession_number": "0001584805-26-000003",
+      "form": "4",
+      "filing_date": "2026-12-01",
+      "acceptance_datetime": "2026-12-01T22:07:07.000Z",
+      "raw_xml_document": "wk-form4_1796162824.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/796343/000158480526000003/wk-form4_1796162824.xml"
+    },
+    {
+      "ticker": "ADBE",
+      "cik": "0000796343",
+      "accession_number": "0000796343-26-000172",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T21:58:09.000Z",
+      "raw_xml_document": "wk-form4_1794952686.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/796343/000079634326000172/wk-form4_1794952686.xml"
+    },
+    {
+      "ticker": "ADBE",
+      "cik": "0000796343",
+      "accession_number": "0000796343-26-000170",
+      "form": "4",
+      "filing_date": "2026-10-19",
+      "acceptance_datetime": "2026-10-19T21:53:04.000Z",
+      "raw_xml_document": "wk-form4_1792446782.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/796343/000079634326000170/wk-form4_1792446782.xml"
+    },
+    {
+      "ticker": "ADBE",
+      "cik": "0000796343",
+      "accession_number": "0000796343-26-000169",
+      "form": "4",
+      "filing_date": "2026-10-19",
+      "acceptance_datetime": "2026-10-19T21:52:49.000Z",
+      "raw_xml_document": "wk-form4_1792446766.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/796343/000079634326000169/wk-form4_1792446766.xml"
+    },
+    {
+      "ticker": "ADBE",
+      "cik": "0000796343",
+      "accession_number": "0000796343-26-000168",
+      "form": "4",
+      "filing_date": "2026-10-19",
+      "acceptance_datetime": "2026-10-19T21:52:39.000Z",
+      "raw_xml_document": "wk-form4_1792446756.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/796343/000079634326000168/wk-form4_1792446756.xml"
+    },
+    {
+      "ticker": "ADBE",
+      "cik": "0000796343",
+      "accession_number": "0000796343-26-000167",
+      "form": "4",
+      "filing_date": "2026-10-19",
+      "acceptance_datetime": "2026-10-19T21:52:28.000Z",
+      "raw_xml_document": "wk-form4_1792446745.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/796343/000079634326000167/wk-form4_1792446745.xml"
+    },
+    {
+      "ticker": "ADBE",
+      "cik": "0000796343",
+      "accession_number": "0000796343-26-000166",
+      "form": "4",
+      "filing_date": "2026-10-19",
+      "acceptance_datetime": "2026-10-19T21:52:18.000Z",
+      "raw_xml_document": "wk-form4_1792446735.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/796343/000079634326000166/wk-form4_1792446735.xml"
+    },
+    {
+      "ticker": "ADBE",
+      "cik": "0000796343",
+      "accession_number": "0000796343-26-000165",
+      "form": "4",
+      "filing_date": "2026-10-19",
+      "acceptance_datetime": "2026-10-19T21:52:02.000Z",
+      "raw_xml_document": "wk-form4_1792446720.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/796343/000079634326000165/wk-form4_1792446720.xml"
+    },
+    {
+      "ticker": "ADBE",
+      "cik": "0000796343",
+      "accession_number": "0000796343-26-000164",
+      "form": "4",
+      "filing_date": "2026-10-19",
+      "acceptance_datetime": "2026-10-19T21:51:53.000Z",
+      "raw_xml_document": "wk-form4_1792446710.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/796343/000079634326000164/wk-form4_1792446710.xml"
+    },
+    {
+      "ticker": "ADBE",
+      "cik": "0000796343",
+      "accession_number": "0001224154-26-000003",
+      "form": "4",
+      "filing_date": "2026-09-18",
+      "acceptance_datetime": "2026-09-18T22:18:12.000Z",
+      "raw_xml_document": "wk-form4_1789769889.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/796343/000122415426000003/wk-form4_1789769889.xml"
+    },
+    {
+      "ticker": "ADBE",
+      "cik": "0000796343",
+      "accession_number": "0000796343-26-000153",
+      "form": "4",
+      "filing_date": "2026-09-17",
+      "acceptance_datetime": "2026-09-17T20:31:33.000Z",
+      "raw_xml_document": "wk-form4_1789677090.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/796343/000079634326000153/wk-form4_1789677090.xml"
+    },
+    {
+      "ticker": "ADBE",
+      "cik": "0000796343",
+      "accession_number": "0000796343-26-000152",
+      "form": "4",
+      "filing_date": "2026-09-17",
+      "acceptance_datetime": "2026-09-17T20:31:22.000Z",
+      "raw_xml_document": "wk-form4_1789677079.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/796343/000079634326000152/wk-form4_1789677079.xml"
+    },
+    {
+      "ticker": "ADBE",
+      "cik": "0000796343",
+      "accession_number": "0000796343-26-000151",
+      "form": "4",
+      "filing_date": "2026-09-17",
+      "acceptance_datetime": "2026-09-17T20:31:07.000Z",
+      "raw_xml_document": "wk-form4_1789677064.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/796343/000079634326000151/wk-form4_1789677064.xml"
+    },
+    {
+      "ticker": "ADI",
+      "cik": "0000006281",
+      "accession_number": "0002009110-26-000013",
+      "form": "4",
+      "filing_date": "2026-12-02",
+      "acceptance_datetime": "2026-12-02T21:31:48.000Z",
+      "raw_xml_document": "wk-form4_1796247106.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/6281/000200911026000013/wk-form4_1796247106.xml"
+    },
+    {
+      "ticker": "ADI",
+      "cik": "0000006281",
+      "accession_number": "0000006281-26-000084",
+      "form": "4",
+      "filing_date": "2026-11-09",
+      "acceptance_datetime": "2026-11-09T21:32:09.000Z",
+      "raw_xml_document": "wk-form4_1794259926.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/6281/000000628126000084/wk-form4_1794259926.xml"
+    },
+    {
+      "ticker": "ADI",
+      "cik": "0000006281",
+      "accession_number": "0000900729-26-000021",
+      "form": "4",
+      "filing_date": "2026-11-06",
+      "acceptance_datetime": "2026-11-06T21:05:55.000Z",
+      "raw_xml_document": "wk-form4_1793999149.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/6281/000090072926000021/wk-form4_1793999149.xml"
+    },
+    {
+      "ticker": "ADI",
+      "cik": "0000006281",
+      "accession_number": "0000006281-26-000082",
+      "form": "4",
+      "filing_date": "2026-11-03",
+      "acceptance_datetime": "2026-11-03T21:22:24.000Z",
+      "raw_xml_document": "wk-form4_1793740942.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/6281/000000628126000082/wk-form4_1793740942.xml"
+    },
+    {
+      "ticker": "ADI",
+      "cik": "0000006281",
+      "accession_number": "0000006281-26-000081",
+      "form": "4",
+      "filing_date": "2026-10-21",
+      "acceptance_datetime": "2026-10-21T20:58:31.000Z",
+      "raw_xml_document": "wk-form4_1792616308.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/6281/000000628126000081/wk-form4_1792616308.xml"
+    },
+    {
+      "ticker": "ADI",
+      "cik": "0000006281",
+      "accession_number": "0000006281-26-000079",
+      "form": "4",
+      "filing_date": "2026-10-13",
+      "acceptance_datetime": "2026-10-13T21:13:55.000Z",
+      "raw_xml_document": "wk-form4_1791926032.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/6281/000000628126000079/wk-form4_1791926032.xml"
+    },
+    {
+      "ticker": "ADI",
+      "cik": "0000006281",
+      "accession_number": "0001465733-26-000007",
+      "form": "4",
+      "filing_date": "2026-10-09",
+      "acceptance_datetime": "2026-10-09T20:28:57.000Z",
+      "raw_xml_document": "wk-form4_1791577735.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/6281/000146573326000007/wk-form4_1791577735.xml"
+    },
+    {
+      "ticker": "ADI",
+      "cik": "0000006281",
+      "accession_number": "0000900729-26-000019",
+      "form": "4",
+      "filing_date": "2026-10-08",
+      "acceptance_datetime": "2026-10-08T20:29:03.000Z",
+      "raw_xml_document": "wk-form4_1791491340.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/6281/000090072926000019/wk-form4_1791491340.xml"
+    },
+    {
+      "ticker": "ADI",
+      "cik": "0000006281",
+      "accession_number": "0002009110-26-000011",
+      "form": "4",
+      "filing_date": "2026-10-07",
+      "acceptance_datetime": "2026-10-07T20:53:13.000Z",
+      "raw_xml_document": "wk-form4_1791406391.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/6281/000200911026000011/wk-form4_1791406391.xml"
+    },
+    {
+      "ticker": "ADI",
+      "cik": "0000006281",
+      "accession_number": "0001465733-26-000005",
+      "form": "4",
+      "filing_date": "2026-10-05",
+      "acceptance_datetime": "2026-10-05T20:28:30.000Z",
+      "raw_xml_document": "wk-form4_1791232105.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/6281/000146573326000005/wk-form4_1791232105.xml"
+    },
+    {
+      "ticker": "ADI",
+      "cik": "0000006281",
+      "accession_number": "0002044259-26-000012",
+      "form": "4",
+      "filing_date": "2026-10-05",
+      "acceptance_datetime": "2026-10-05T20:26:10.000Z",
+      "raw_xml_document": "wk-form4_1791231966.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/6281/000204425926000012/wk-form4_1791231966.xml"
+    },
+    {
+      "ticker": "ADI",
+      "cik": "0000006281",
+      "accession_number": "0001201872-26-000019",
+      "form": "4",
+      "filing_date": "2026-10-05",
+      "acceptance_datetime": "2026-10-05T20:25:31.000Z",
+      "raw_xml_document": "wk-form4_1791231928.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/6281/000120187226000019/wk-form4_1791231928.xml"
+    },
+    {
+      "ticker": "ADI",
+      "cik": "0000006281",
+      "accession_number": "0002009110-26-000009",
+      "form": "4",
+      "filing_date": "2026-09-23",
+      "acceptance_datetime": "2026-09-23T20:18:03.000Z",
+      "raw_xml_document": "wk-form4_1790194680.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/6281/000200911026000009/wk-form4_1790194680.xml"
+    },
+    {
+      "ticker": "ADI",
+      "cik": "0000006281",
+      "accession_number": "0000006281-26-000077",
+      "form": "4",
+      "filing_date": "2026-09-21",
+      "acceptance_datetime": "2026-09-21T21:15:21.000Z",
+      "raw_xml_document": "wk-form4_1790025318.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/6281/000000628126000077/wk-form4_1790025318.xml"
+    },
+    {
+      "ticker": "ADI",
+      "cik": "0000006281",
+      "accession_number": "0000900729-26-000017",
+      "form": "4",
+      "filing_date": "2026-09-10",
+      "acceptance_datetime": "2026-09-10T21:20:49.000Z",
+      "raw_xml_document": "wk-form4_1789075246.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/6281/000090072926000017/wk-form4_1789075246.xml"
+    },
+    {
+      "ticker": "ADI",
+      "cik": "0000006281",
+      "accession_number": "0002009110-26-000007",
+      "form": "4",
+      "filing_date": "2026-09-09",
+      "acceptance_datetime": "2026-09-09T21:57:24.000Z",
+      "raw_xml_document": "wk-form4_1788991040.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/6281/000200911026000007/wk-form4_1788991040.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-009251",
+      "form": "4",
+      "filing_date": "2026-12-01",
+      "acceptance_datetime": "2026-12-01T21:59:43.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826009251/doc4.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-008783",
+      "form": "4",
+      "filing_date": "2026-11-09",
+      "acceptance_datetime": "2026-11-09T22:05:32.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826008783/doc4.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-008771",
+      "form": "4/A",
+      "filing_date": "2026-11-09",
+      "acceptance_datetime": "2026-11-09T17:16:40.000Z",
+      "raw_xml_document": "doc4a.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826008771/doc4a.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-008245",
+      "form": "4",
+      "filing_date": "2026-10-05",
+      "acceptance_datetime": "2026-10-05T21:08:31.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826008245/doc4.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-008244",
+      "form": "4",
+      "filing_date": "2026-10-05",
+      "acceptance_datetime": "2026-10-05T21:08:30.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826008244/doc4.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-008243",
+      "form": "4",
+      "filing_date": "2026-10-05",
+      "acceptance_datetime": "2026-10-05T21:08:28.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826008243/doc4.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-008242",
+      "form": "4",
+      "filing_date": "2026-10-05",
+      "acceptance_datetime": "2026-10-05T21:08:26.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826008242/doc4.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-008241",
+      "form": "4",
+      "filing_date": "2026-10-05",
+      "acceptance_datetime": "2026-10-05T21:08:25.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826008241/doc4.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-008240",
+      "form": "4",
+      "filing_date": "2026-10-05",
+      "acceptance_datetime": "2026-10-05T21:08:23.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826008240/doc4.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-008239",
+      "form": "4",
+      "filing_date": "2026-10-05",
+      "acceptance_datetime": "2026-10-05T21:08:21.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826008239/doc4.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-008238",
+      "form": "4",
+      "filing_date": "2026-10-05",
+      "acceptance_datetime": "2026-10-05T21:08:19.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826008238/doc4.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-008237",
+      "form": "4",
+      "filing_date": "2026-10-05",
+      "acceptance_datetime": "2026-10-05T21:08:17.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826008237/doc4.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-008236",
+      "form": "4",
+      "filing_date": "2026-10-05",
+      "acceptance_datetime": "2026-10-05T21:08:16.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826008236/doc4.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-008235",
+      "form": "4",
+      "filing_date": "2026-10-05",
+      "acceptance_datetime": "2026-10-05T21:08:14.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826008235/doc4.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-008234",
+      "form": "4",
+      "filing_date": "2026-10-05",
+      "acceptance_datetime": "2026-10-05T21:08:12.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826008234/doc4.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-007772",
+      "form": "4",
+      "filing_date": "2026-09-11",
+      "acceptance_datetime": "2026-09-11T20:04:13.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826007772/doc4.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-007771",
+      "form": "4",
+      "filing_date": "2026-09-11",
+      "acceptance_datetime": "2026-09-11T20:04:11.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826007771/doc4.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-007770",
+      "form": "4",
+      "filing_date": "2026-09-11",
+      "acceptance_datetime": "2026-09-11T20:04:10.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826007770/doc4.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-007767",
+      "form": "4",
+      "filing_date": "2026-09-11",
+      "acceptance_datetime": "2026-09-11T20:04:09.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826007767/doc4.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-007769",
+      "form": "4",
+      "filing_date": "2026-09-11",
+      "acceptance_datetime": "2026-09-11T20:04:08.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826007769/doc4.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-007768",
+      "form": "4",
+      "filing_date": "2026-09-11",
+      "acceptance_datetime": "2026-09-11T20:04:07.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826007768/doc4.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-007766",
+      "form": "4",
+      "filing_date": "2026-09-11",
+      "acceptance_datetime": "2026-09-11T20:04:07.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826007766/doc4.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-007765",
+      "form": "4",
+      "filing_date": "2026-09-11",
+      "acceptance_datetime": "2026-09-11T20:04:06.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826007765/doc4.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-007764",
+      "form": "4",
+      "filing_date": "2026-09-11",
+      "acceptance_datetime": "2026-09-11T20:04:04.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826007764/doc4.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-007763",
+      "form": "4",
+      "filing_date": "2026-09-11",
+      "acceptance_datetime": "2026-09-11T20:04:03.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826007763/doc4.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-007762",
+      "form": "4",
+      "filing_date": "2026-09-11",
+      "acceptance_datetime": "2026-09-11T20:04:01.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826007762/doc4.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-007761",
+      "form": "4",
+      "filing_date": "2026-09-11",
+      "acceptance_datetime": "2026-09-11T20:04:00.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826007761/doc4.xml"
+    },
+    {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "accession_number": "0001225208-26-007729",
+      "form": "4",
+      "filing_date": "2026-09-10",
+      "acceptance_datetime": "2026-09-10T20:54:52.000Z",
+      "raw_xml_document": "doc4.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/7084/000122520826007729/doc4.xml"
+    },
+    {
+      "ticker": "AEP",
+      "cik": "0000004904",
+      "accession_number": "0001628280-26-072059",
+      "form": "4",
+      "filing_date": "2026-11-09",
+      "acceptance_datetime": "2026-11-09T19:56:41.000Z",
+      "raw_xml_document": "wk-form4_1794254198.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4904/000162828026072059/wk-form4_1794254198.xml"
+    },
+    {
+      "ticker": "AEP",
+      "cik": "0000004904",
+      "accession_number": "0001628280-26-066625",
+      "form": "4",
+      "filing_date": "2026-10-21",
+      "acceptance_datetime": "2026-10-21T13:48:04.000Z",
+      "raw_xml_document": "wk-form4_1792590482.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4904/000162828026066625/wk-form4_1792590482.xml"
+    },
+    {
+      "ticker": "AEP",
+      "cik": "0000004904",
+      "accession_number": "0001628280-26-066621",
+      "form": "4",
+      "filing_date": "2026-10-21",
+      "acceptance_datetime": "2026-10-21T13:42:17.000Z",
+      "raw_xml_document": "wk-form4_1792590134.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4904/000162828026066621/wk-form4_1792590134.xml"
+    },
+    {
+      "ticker": "AEP",
+      "cik": "0000004904",
+      "accession_number": "0001628280-26-064787",
+      "form": "4",
+      "filing_date": "2026-10-05",
+      "acceptance_datetime": "2026-10-05T14:55:48.000Z",
+      "raw_xml_document": "wk-form4_1791212146.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4904/000162828026064787/wk-form4_1791212146.xml"
+    },
+    {
+      "ticker": "AEP",
+      "cik": "0000004904",
+      "accession_number": "0001628280-26-064785",
+      "form": "4",
+      "filing_date": "2026-10-05",
+      "acceptance_datetime": "2026-10-05T14:54:41.000Z",
+      "raw_xml_document": "wk-form4_1791212079.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4904/000162828026064785/wk-form4_1791212079.xml"
+    },
+    {
+      "ticker": "AEP",
+      "cik": "0000004904",
+      "accession_number": "0001628280-26-064440",
+      "form": "4",
+      "filing_date": "2026-10-02",
+      "acceptance_datetime": "2026-10-02T16:07:36.000Z",
+      "raw_xml_document": "wk-form4_1790957253.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4904/000162828026064440/wk-form4_1790957253.xml"
+    },
+    {
+      "ticker": "AEP",
+      "cik": "0000004904",
+      "accession_number": "0001628280-26-064438",
+      "form": "4",
+      "filing_date": "2026-10-02",
+      "acceptance_datetime": "2026-10-02T16:06:29.000Z",
+      "raw_xml_document": "wk-form4_1790957187.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4904/000162828026064438/wk-form4_1790957187.xml"
+    },
+    {
+      "ticker": "AEP",
+      "cik": "0000004904",
+      "accession_number": "0001628280-26-064436",
+      "form": "4",
+      "filing_date": "2026-10-02",
+      "acceptance_datetime": "2026-10-02T16:05:43.000Z",
+      "raw_xml_document": "wk-form4_1790957140.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4904/000162828026064436/wk-form4_1790957140.xml"
+    },
+    {
+      "ticker": "AEP",
+      "cik": "0000004904",
+      "accession_number": "0001628280-26-064434",
+      "form": "4",
+      "filing_date": "2026-10-02",
+      "acceptance_datetime": "2026-10-02T16:04:24.000Z",
+      "raw_xml_document": "wk-form4_1790957062.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4904/000162828026064434/wk-form4_1790957062.xml"
+    },
+    {
+      "ticker": "AEP",
+      "cik": "0000004904",
+      "accession_number": "0001628280-26-064432",
+      "form": "4",
+      "filing_date": "2026-10-02",
+      "acceptance_datetime": "2026-10-02T16:03:37.000Z",
+      "raw_xml_document": "wk-form4_1790957014.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4904/000162828026064432/wk-form4_1790957014.xml"
+    },
+    {
+      "ticker": "AEP",
+      "cik": "0000004904",
+      "accession_number": "0001628280-26-064428",
+      "form": "4",
+      "filing_date": "2026-10-02",
+      "acceptance_datetime": "2026-10-02T16:02:43.000Z",
+      "raw_xml_document": "wk-form4_1790956960.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4904/000162828026064428/wk-form4_1790956960.xml"
+    },
+    {
+      "ticker": "AEP",
+      "cik": "0000004904",
+      "accession_number": "0001628280-26-064426",
+      "form": "4",
+      "filing_date": "2026-10-02",
+      "acceptance_datetime": "2026-10-02T16:01:00.000Z",
+      "raw_xml_document": "wk-form4_1790956857.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4904/000162828026064426/wk-form4_1790956857.xml"
+    },
+    {
+      "ticker": "AEP",
+      "cik": "0000004904",
+      "accession_number": "0001628280-26-064424",
+      "form": "4",
+      "filing_date": "2026-10-02",
+      "acceptance_datetime": "2026-10-02T15:53:37.000Z",
+      "raw_xml_document": "wk-form4_1790956414.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4904/000162828026064424/wk-form4_1790956414.xml"
+    },
+    {
+      "ticker": "AEP",
+      "cik": "0000004904",
+      "accession_number": "0001628280-26-064420",
+      "form": "4",
+      "filing_date": "2026-10-02",
+      "acceptance_datetime": "2026-10-02T15:40:22.000Z",
+      "raw_xml_document": "wk-form4_1790955620.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4904/000162828026064420/wk-form4_1790955620.xml"
+    },
+    {
+      "ticker": "AEP",
+      "cik": "0000004904",
+      "accession_number": "0001628280-26-064418",
+      "form": "4",
+      "filing_date": "2026-10-02",
+      "acceptance_datetime": "2026-10-02T15:38:30.000Z",
+      "raw_xml_document": "wk-form4_1790955507.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4904/000162828026064418/wk-form4_1790955507.xml"
+    },
+    {
+      "ticker": "AEP",
+      "cik": "0000004904",
+      "accession_number": "0001628280-26-064415",
+      "form": "4",
+      "filing_date": "2026-10-02",
+      "acceptance_datetime": "2026-10-02T15:28:46.000Z",
+      "raw_xml_document": "wk-form4_1790954923.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4904/000162828026064415/wk-form4_1790954923.xml"
+    },
+    {
+      "ticker": "AEP",
+      "cik": "0000004904",
+      "accession_number": "0001628280-26-061067",
+      "form": "4",
+      "filing_date": "2026-09-09",
+      "acceptance_datetime": "2026-09-09T16:42:39.000Z",
+      "raw_xml_document": "wk-form4_1788972156.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4904/000162828026061067/wk-form4_1788972156.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-134601",
+      "form": "4",
+      "filing_date": "2026-12-04",
+      "acceptance_datetime": "2026-12-04T13:14:30.000Z",
+      "raw_xml_document": "tm2630929-3_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926134601/tm2630929-3_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-134141",
+      "form": "4",
+      "filing_date": "2026-12-03",
+      "acceptance_datetime": "2026-12-03T14:34:09.000Z",
+      "raw_xml_document": "tm2630929-2_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926134141/tm2630929-2_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-133617",
+      "form": "4",
+      "filing_date": "2026-12-02",
+      "acceptance_datetime": "2026-12-02T13:11:04.000Z",
+      "raw_xml_document": "tm2630929-1_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926133617/tm2630929-1_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-133106",
+      "form": "4",
+      "filing_date": "2026-12-01",
+      "acceptance_datetime": "2026-12-01T13:30:21.000Z",
+      "raw_xml_document": "tm2628499-15_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926133106/tm2628499-15_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-132806",
+      "form": "4",
+      "filing_date": "2026-11-30",
+      "acceptance_datetime": "2026-11-30T21:05:19.000Z",
+      "raw_xml_document": "tm2628499-14_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926132806/tm2628499-14_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-132480",
+      "form": "4",
+      "filing_date": "2026-11-27",
+      "acceptance_datetime": "2026-11-27T21:05:12.000Z",
+      "raw_xml_document": "tm2628499-13_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926132480/tm2628499-13_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-132138",
+      "form": "4",
+      "filing_date": "2026-11-25",
+      "acceptance_datetime": "2026-11-25T21:46:50.000Z",
+      "raw_xml_document": "tm2628499-12_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926132138/tm2628499-12_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-131642",
+      "form": "4",
+      "filing_date": "2026-11-24",
+      "acceptance_datetime": "2026-11-24T21:37:59.000Z",
+      "raw_xml_document": "tm2628499-11_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926131642/tm2628499-11_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-130860",
+      "form": "4",
+      "filing_date": "2026-11-23",
+      "acceptance_datetime": "2026-11-23T13:00:10.000Z",
+      "raw_xml_document": "tm2628499-10_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926130860/tm2628499-10_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-130427",
+      "form": "4",
+      "filing_date": "2026-11-20",
+      "acceptance_datetime": "2026-11-20T13:11:08.000Z",
+      "raw_xml_document": "tm2628499-9_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926130427/tm2628499-9_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-129961",
+      "form": "4",
+      "filing_date": "2026-11-19",
+      "acceptance_datetime": "2026-11-19T14:22:21.000Z",
+      "raw_xml_document": "tm2628499-8_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926129961/tm2628499-8_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-129390",
+      "form": "4",
+      "filing_date": "2026-11-18",
+      "acceptance_datetime": "2026-11-18T14:00:08.000Z",
+      "raw_xml_document": "tm2628499-7_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926129390/tm2628499-7_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-128854",
+      "form": "4",
+      "filing_date": "2026-11-17",
+      "acceptance_datetime": "2026-11-17T14:00:11.000Z",
+      "raw_xml_document": "tm2628499-6_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926128854/tm2628499-6_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-128252",
+      "form": "4",
+      "filing_date": "2026-11-16",
+      "acceptance_datetime": "2026-11-16T21:05:09.000Z",
+      "raw_xml_document": "tm2628499-5_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926128252/tm2628499-5_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-127035",
+      "form": "4",
+      "filing_date": "2026-11-13",
+      "acceptance_datetime": "2026-11-13T21:05:05.000Z",
+      "raw_xml_document": "tm2628499-4_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926127035/tm2628499-4_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0000004977-26-000107",
+      "form": "4",
+      "filing_date": "2026-11-12",
+      "acceptance_datetime": "2026-11-12T13:33:45.000Z",
+      "raw_xml_document": "wk-form4_1794490422.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000000497726000107/wk-form4_1794490422.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-125899",
+      "form": "4",
+      "filing_date": "2026-11-12",
+      "acceptance_datetime": "2026-11-12T13:01:12.000Z",
+      "raw_xml_document": "tm2628499-3_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926125899/tm2628499-3_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-116752",
+      "form": "4",
+      "filing_date": "2026-10-19",
+      "acceptance_datetime": "2026-10-19T13:00:11.000Z",
+      "raw_xml_document": "tm2626872-11_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926116752/tm2626872-11_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-116445",
+      "form": "4",
+      "filing_date": "2026-10-16",
+      "acceptance_datetime": "2026-10-16T13:00:27.000Z",
+      "raw_xml_document": "tm2626872-10_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926116445/tm2626872-10_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-116015",
+      "form": "4",
+      "filing_date": "2026-10-15",
+      "acceptance_datetime": "2026-10-15T13:24:13.000Z",
+      "raw_xml_document": "tm2626872-9_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926116015/tm2626872-9_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-115764",
+      "form": "4",
+      "filing_date": "2026-10-14",
+      "acceptance_datetime": "2026-10-14T13:00:15.000Z",
+      "raw_xml_document": "tm2626872-7_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926115764/tm2626872-7_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-115763",
+      "form": "4",
+      "filing_date": "2026-10-14",
+      "acceptance_datetime": "2026-10-14T13:00:04.000Z",
+      "raw_xml_document": "tm2626872-8_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926115763/tm2626872-8_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-115303",
+      "form": "4",
+      "filing_date": "2026-10-13",
+      "acceptance_datetime": "2026-10-13T13:00:07.000Z",
+      "raw_xml_document": "tm2626872-6_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926115303/tm2626872-6_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-115038",
+      "form": "4",
+      "filing_date": "2026-10-09",
+      "acceptance_datetime": "2026-10-09T20:05:10.000Z",
+      "raw_xml_document": "tm2626872-5_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926115038/tm2626872-5_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-114788",
+      "form": "4",
+      "filing_date": "2026-10-08",
+      "acceptance_datetime": "2026-10-09T00:29:07.000Z",
+      "raw_xml_document": "tm2626872-4_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926114788/tm2626872-4_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-114221",
+      "form": "4",
+      "filing_date": "2026-10-07",
+      "acceptance_datetime": "2026-10-07T13:00:17.000Z",
+      "raw_xml_document": "tm2626872-3_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926114221/tm2626872-3_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-113911",
+      "form": "4",
+      "filing_date": "2026-10-06",
+      "acceptance_datetime": "2026-10-06T13:00:30.000Z",
+      "raw_xml_document": "tm2626872-2_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926113911/tm2626872-2_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-113693",
+      "form": "4",
+      "filing_date": "2026-10-05",
+      "acceptance_datetime": "2026-10-05T20:05:17.000Z",
+      "raw_xml_document": "tm2626872-1_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926113693/tm2626872-1_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-112614",
+      "form": "4",
+      "filing_date": "2026-10-01",
+      "acceptance_datetime": "2026-10-01T13:00:16.000Z",
+      "raw_xml_document": "tm2624595-20_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926112614/tm2624595-20_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-112133",
+      "form": "4",
+      "filing_date": "2026-09-30",
+      "acceptance_datetime": "2026-09-30T13:00:10.000Z",
+      "raw_xml_document": "tm2624595-19_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926112133/tm2624595-19_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-111922",
+      "form": "4",
+      "filing_date": "2026-09-29",
+      "acceptance_datetime": "2026-09-29T20:05:10.000Z",
+      "raw_xml_document": "tm2624595-18_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926111922/tm2624595-18_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-111344",
+      "form": "4",
+      "filing_date": "2026-09-28",
+      "acceptance_datetime": "2026-09-28T20:05:17.000Z",
+      "raw_xml_document": "tm2624595-17_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926111344/tm2624595-17_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-110660",
+      "form": "4",
+      "filing_date": "2026-09-25",
+      "acceptance_datetime": "2026-09-25T13:00:16.000Z",
+      "raw_xml_document": "tm2624595-16_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926110660/tm2624595-16_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-110391",
+      "form": "4",
+      "filing_date": "2026-09-24",
+      "acceptance_datetime": "2026-09-24T20:05:07.000Z",
+      "raw_xml_document": "tm2624595d15_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926110391/tm2624595d15_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-109827",
+      "form": "4",
+      "filing_date": "2026-09-23",
+      "acceptance_datetime": "2026-09-23T13:00:07.000Z",
+      "raw_xml_document": "tm2624595-14_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926109827/tm2624595-14_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-109651",
+      "form": "4",
+      "filing_date": "2026-09-22",
+      "acceptance_datetime": "2026-09-22T20:27:06.000Z",
+      "raw_xml_document": "tm2624595-13_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926109651/tm2624595-13_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-109135",
+      "form": "4",
+      "filing_date": "2026-09-21",
+      "acceptance_datetime": "2026-09-21T12:59:54.000Z",
+      "raw_xml_document": "tm2624595-12_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926109135/tm2624595-12_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0000004977-26-000104",
+      "form": "4",
+      "filing_date": "2026-09-18",
+      "acceptance_datetime": "2026-09-18T20:45:42.000Z",
+      "raw_xml_document": "wk-form4_1789764340.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000000497726000104/wk-form4_1789764340.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-108798",
+      "form": "4",
+      "filing_date": "2026-09-18",
+      "acceptance_datetime": "2026-09-18T14:44:44.000Z",
+      "raw_xml_document": "tm2624595-11_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926108798/tm2624595-11_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0000004977-26-000102",
+      "form": "4",
+      "filing_date": "2026-09-17",
+      "acceptance_datetime": "2026-09-17T20:22:54.000Z",
+      "raw_xml_document": "wk-form4_1789676572.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000000497726000102/wk-form4_1789676572.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-108452",
+      "form": "4",
+      "filing_date": "2026-09-17",
+      "acceptance_datetime": "2026-09-17T13:00:29.000Z",
+      "raw_xml_document": "tm2624595-10_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926108452/tm2624595-10_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-108107",
+      "form": "4",
+      "filing_date": "2026-09-16",
+      "acceptance_datetime": "2026-09-16T13:00:19.000Z",
+      "raw_xml_document": "tm2624595-9_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926108107/tm2624595-9_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-107732",
+      "form": "4",
+      "filing_date": "2026-09-15",
+      "acceptance_datetime": "2026-09-15T13:00:16.000Z",
+      "raw_xml_document": "tm2624595-8_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926107732/tm2624595-8_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-107303",
+      "form": "4",
+      "filing_date": "2026-09-14",
+      "acceptance_datetime": "2026-09-14T13:00:14.000Z",
+      "raw_xml_document": "tm2624595-7_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926107303/tm2624595-7_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-107065",
+      "form": "4",
+      "filing_date": "2026-09-11",
+      "acceptance_datetime": "2026-09-11T20:15:10.000Z",
+      "raw_xml_document": "tm2624595-6_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926107065/tm2624595-6_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-106570",
+      "form": "4",
+      "filing_date": "2026-09-10",
+      "acceptance_datetime": "2026-09-10T13:15:29.000Z",
+      "raw_xml_document": "tm2624595-5_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926106570/tm2624595-5_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-106155",
+      "form": "4",
+      "filing_date": "2026-09-09",
+      "acceptance_datetime": "2026-09-09T13:00:06.000Z",
+      "raw_xml_document": "tm2624595-4_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926106155/tm2624595-4_4seq1.xml"
+    },
+    {
+      "ticker": "AFL",
+      "cik": "0000004977",
+      "accession_number": "0001104659-26-105721",
+      "form": "4",
+      "filing_date": "2026-09-08",
+      "acceptance_datetime": "2026-09-08T13:00:24.000Z",
+      "raw_xml_document": "tm2624595-3_4seq1.xml",
+      "url": "https://www.sec.gov/Archives/edgar/data/4977/000110465926105721/tm2624595-3_4seq1.xml"
+    }
+  ]
+}
