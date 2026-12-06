@@ -1,7 +1,7 @@
 {
   "release_candidate_commit": "693ea46d53c151cda20fd526253ef64d5fcee09b",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 178,
+  "total_files": 179,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -169,11 +169,11 @@
     },
     "analyst_dashboard/smart_money/continuous_authorization.py": {
       "operation": "M",
-      "originating_pr_number": 383,
+      "originating_pr_number": 384,
       "originating_commit": "f1508fcf",
-      "governing_requirement": "PR #383: Batch 2 manifest post-holdback replay with separate auditable budget (#165)",
-      "sha256": "e62ee9ad7999df16c83544f49169c699f3f1f7f245ee17e5123a90e87b7bd8b5",
-      "size_bytes": 25311
+      "governing_requirement": "PR #384: Batch 2 243-target retrieval manifest, 268 ceiling, and ADM 4/A hold (#165)",
+      "sha256": "9bff7a1c9f66772b8e1d42001043b64d4259e99941081ba353bf3bdb1ed7300d",
+      "size_bytes": 27133
     },
     "analyst_dashboard/smart_money/continuous_pipeline.py": {
       "operation": "M",
@@ -217,11 +217,11 @@
     },
     "analyst_dashboard/smart_money/storage/postgres_repository.py": {
       "operation": "M",
-      "originating_pr_number": 383,
+      "originating_pr_number": 384,
       "originating_commit": "f1508fcf",
-      "governing_requirement": "PR #383: Batch 2 manifest post-holdback replay with separate auditable budget (#165)",
-      "sha256": "2f2e5b55b2cb0157463741dfbfb53008e61fb266c2c863997fa17e858146a417",
-      "size_bytes": 179915
+      "governing_requirement": "PR #384: Batch 2 243-target retrieval manifest, 268 ceiling, and ADM 4/A hold (#165)",
+      "sha256": "081d712aff17479bd1afec2b4cfd90c5864084f4ed1d2b027087f865f70f74ae",
+      "size_bytes": 180260
     },
     "analyst_dashboard/smart_money/worker.py": {
       "operation": "M",
@@ -1217,10 +1217,10 @@
       "governing_requirement": "PR #377: mocked SEC tests for 24h holdback, ledger preservation, and cutoff stability (#165)"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "sha256": "7e331ebcd858feb47bf3824a8b221c4a6e4eb1ceab49e85a9a793a598a4580bc",
+      "sha256": "4bb98fb042509e62a8ac938d156c52046362656aac46417c2374cf0b13df2e0b",
       "status": "modified",
-      "pr": 383,
-      "note": "PR #383 Batch 2 manifest post-holdback replay (#165)"
+      "pr": 384,
+      "note": "PR #384 Batch 2 243-target retrieval manifest (#165)"
     },
     "tests/test_nvda_retained_window_pg16.py": {
       "sha256": "9c048959636f4d37030d8169f856a471b7b8a7a939dbc8b7e480ddac430ccba3",
@@ -1230,17 +1230,17 @@
     },
     "analyst_dashboard/smart_money/expansion_manifest_retrieval.py": {
       "operation": "M",
-      "sha256": "1fc52105911ff3a35629d15dbd8db46480d61203c012af06fa50436a1a16fcd9",
-      "size_bytes": 20198,
-      "originating_pr_number": 380,
-      "governing_requirement": "PR #380: enforce verify_form4_xml_issuer_cik before persistence (#165)"
+      "sha256": "50c5194ca2af11a2274dc76a46bc240d0953735c4aa6b2d160f8e364431a462a",
+      "size_bytes": 24230,
+      "originating_pr_number": 384,
+      "governing_requirement": "PR #384: Batch 2 243-target retrieval manifest, 268 ceiling, and ADM 4/A hold (#165)"
     },
     "tests/test_expansion_manifest_retrieval.py": {
       "operation": "A",
-      "sha256": "9644ce1391fc5afa41e4572f4d63f12749b3d8e21c395c08eeb78aafacced093",
-      "size_bytes": 13116,
-      "originating_pr_number": 373,
-      "governing_requirement": "PR #373: PG16 retrieval, resume, holding-only, and missing-tx regression tests (#165)"
+      "sha256": "6f99e1a36c082e55f7b3deaa60e27b21af9d65578909725ce742598e8b984eeb",
+      "size_bytes": 21251,
+      "originating_pr_number": 384,
+      "governing_requirement": "PR #384: Batch 2 243-target retrieval manifest, 268 ceiling, and ADM 4/A hold (#165)"
     },
     "analyst_dashboard/data/market_db.py": {
       "operation": "M",
@@ -1381,6 +1381,13 @@
       "governing_requirement": "PR #382: manifest-bound BRK-B holdback re-enumeration helper (#165)",
       "sha256": "57394eef713868fab0bdbefd57fbba6472e183b46fe23845cd0d1e60d432e7a0",
       "size_bytes": 1233
+    },
+    "docs/research/UB-ARX-EXPANSION-BATCH2-243-RETRIEVAL-MANIFEST.json": {
+      "operation": "A",
+      "originating_pr_number": 384,
+      "governing_requirement": "PR #384: Batch 2 243-target retrieval manifest, 268 ceiling, and ADM 4/A hold (#165)",
+      "sha256": "dd0be14c531304239800f786ea38f8a0853fa76fa6f91bd19a89d080c3b3c020",
+      "size_bytes": 90998
     }
   },
   "qualification_framework_files": {
@@ -1391,8 +1398,8 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "description": "Hardened diff integrity validation with approved PR registry through PR #380 (incl. #364, #369..#379)",
-      "sha256": "7e331ebcd858feb47bf3824a8b221c4a6e4eb1ceab49e85a9a793a598a4580bc",
-      "size_bytes": 58451
+      "sha256": "4bb98fb042509e62a8ac938d156c52046362656aac46417c2374cf0b13df2e0b",
+      "size_bytes": 58456
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",

@@ -18,12 +18,16 @@ from urllib.parse import urlsplit
 
 from analyst_dashboard.data.sec_edgar_fetcher import SecRateLimiter, get_sec_user_agent
 from analyst_dashboard.smart_money.continuous_authorization import (
+    EXPANSION_BATCH_2_RETRIEVAL_CIKS,
+    EXPANSION_BATCH_2_RETRIEVAL_MANIFEST_SHA256,
+    EXPANSION_BATCH_2_RETRIEVAL_MAX_TOTAL_ATTEMPTS,
     EXPANSION_DISCOVERY_CIKS,
     EXPANSION_DISCOVERY_UNIVERSE_ID,
     EXPANSION_RETRIEVAL_MANIFEST_SHA256,
     EXPANSION_RETRIEVAL_MAX_TOTAL_ATTEMPTS,
     EXPANSION_RETRIEVAL_PER_CIK_CAPS,
     SCOPE_EXPANSION_FILING_RETRIEVAL,
+    SCOPE_EXPANSION_MANIFEST_FILING_RETRIEVAL,
     require_continuous_authorization,
     resolve_release_identity,
 )
@@ -38,8 +42,37 @@ EXPANSION_RETRIEVAL_BUDGET_KEY = (
 _COMPANY_NAMES: Dict[str, str] = {
     "0001754301": "FOX CORP",
     "0001564708": "NEWS CORP",
+    "0001090872": "AGILENT TECHNOLOGIES, INC.",
+    "0001551152": "AbbVie Inc.",
+    "0001559720": "Airbnb, Inc.",
+    "0000001800": "ABBOTT LABORATORIES",
+    "0001467373": "Accenture plc",
+    "0000796343": "ADOBE INC.",
+    "0000006281": "ANALOG DEVICES INC",
+    "0000007084": "Archer-Daniels-Midland Co",
+    "0000004904": "AMERICAN ELECTRIC POWER CO INC",
+    "0000004977": "AFLAC INC",
 }
 _RETRYABLE_STATUSES = frozenset({429, 500, 502, 503, 504})
+_RETRIEVAL_CONFIG_BY_SHA256: Dict[str, Dict[str, Any]] = {
+    EXPANSION_RETRIEVAL_MANIFEST_SHA256: {
+        "scope": SCOPE_EXPANSION_FILING_RETRIEVAL,
+        "provenance": EXPANSION_RETRIEVAL_PROVENANCE,
+        "ciks": EXPANSION_DISCOVERY_CIKS,
+        "per_cik_caps": EXPANSION_RETRIEVAL_PER_CIK_CAPS,
+        "total_cap": EXPANSION_RETRIEVAL_MAX_TOTAL_ATTEMPTS,
+    },
+    EXPANSION_BATCH_2_RETRIEVAL_MANIFEST_SHA256: {
+        "scope": SCOPE_EXPANSION_MANIFEST_FILING_RETRIEVAL,
+        "provenance": "EXPANSION_BATCH_2_RETRIEVAL",
+        "ciks": EXPANSION_BATCH_2_RETRIEVAL_CIKS,
+        "per_cik_caps": {
+            t: EXPANSION_BATCH_2_RETRIEVAL_MAX_TOTAL_ATTEMPTS
+            for t in EXPANSION_BATCH_2_RETRIEVAL_CIKS
+        },
+        "total_cap": EXPANSION_BATCH_2_RETRIEVAL_MAX_TOTAL_ATTEMPTS,
+    },
+}
 
 
 def _compute_manifest_sha256(targets: Sequence[Dict[str, Any]]) -> str:
@@ -71,25 +104,54 @@ def _compute_manifest_sha256(targets: Sequence[Dict[str, Any]]) -> str:
     ).hexdigest()
 
 
+def _inspect_form4a_amendment(
+    xml: str,
+    *,
+    accession: str,
+    approved_accessions: frozenset[str],
+) -> Optional[str]:
+    """Return an unresolved reason if a Form 4/A's base filing cannot be resolved within the manifest."""
+    import re
+
+    candidates = [
+        m for m in re.findall(r"\b\d{10}-\d{2}-\d{6}\b", xml or "")
+        if m != accession
+    ]
+    if not candidates:
+        return "BASE_FILING_UNIDENTIFIED"
+    if not any(c in approved_accessions for c in candidates):
+        return "BASE_FILING_OUTSIDE_APPROVED_MANIFEST"
+    return None
+
+
 def load_and_verify_retrieval_manifest(manifest_path: str | Path) -> Dict[str, Any]:
     """Load retrieval manifest JSON and fail closed if SHA-256 or target bindings mismatch."""
     raw = json.loads(Path(manifest_path).read_text())
     targets = raw.get("targets") or []
     computed = _compute_manifest_sha256(targets)
-    if computed != EXPANSION_RETRIEVAL_MANIFEST_SHA256 or raw.get("manifest_sha256") != EXPANSION_RETRIEVAL_MANIFEST_SHA256:
+    declared = str(raw.get("manifest_sha256") or "").strip().lower()
+    cfg = _RETRIEVAL_CONFIG_BY_SHA256.get(computed)
+    if cfg is None or declared != computed:
         raise RuntimeError("RETRIEVAL_MANIFEST_TAMPERED")
 
+    allowed_ciks = set(cfg["ciks"].values())
     expected_urls: Dict[str, str] = {}
     for t in targets:
         cik = str(t["cik"]).zfill(10)
         acc = str(t["accession_number"]).strip()
         doc = str(t["raw_xml_document"]).strip()
         expected_url = f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{acc.replace('-', '')}/{doc}"
-        if t.get("url") != expected_url or cik not in EXPANSION_DISCOVERY_CIKS.values():
+        if t.get("url") != expected_url or cik not in allowed_ciks:
             raise RuntimeError(f"RETRIEVAL_TARGET_OUT_OF_SCOPE: {cik} {acc}")
         expected_urls[acc] = expected_url
 
-    return {"manifest": raw, "targets": targets, "expected_urls": expected_urls}
+    return {
+        "manifest": raw,
+        "manifest_sha256": computed,
+        "config": cfg,
+        "targets": targets,
+        "expected_urls": expected_urls,
+    }
 
 
 def _validate_archive_url(url: str, *, allowed_urls: frozenset[str], expected_cik: str) -> None:
@@ -110,37 +172,48 @@ def run_expansion_manifest_retrieval(
     allow_test_mode: bool = False,
     max_retries_per_accession: int = 1,
 ) -> Dict[str, Any]:
-    """Execute bounded manifest-driven Form 4 retrieval for FOX/NWS without receipts or scoring."""
+    """Execute bounded manifest-driven Form 4 retrieval without receipts or scoring."""
     if os.environ.get("ARX_EMERGENCY_STOP_ACTIVE", "").strip().upper() in ("TRUE", "1", "YES"):
         raise RuntimeError("EMERGENCY_STOP_ACTIVE")
+    if int(max_retries_per_accession) < 0 or int(max_retries_per_accession) > 1:
+        raise RuntimeError("RETRIEVAL_RETRY_CAP_EXCEEDED")
 
-    issuers = [{"ticker": t, "cik": c} for t, c in EXPANSION_DISCOVERY_CIKS.items()]
+    loaded = load_and_verify_retrieval_manifest(manifest_path)
+    cfg = loaded["config"]
+    active_scope: str = cfg["scope"]
+    manifest_sha: str = loaded["manifest_sha256"]
+    active_ciks: Dict[str, str] = cfg["ciks"]
+    per_cik_caps: Dict[str, int] = cfg["per_cik_caps"]
+    total_cap: int = cfg["total_cap"]
+    provenance: str = cfg["provenance"]
+
+    issuers = [{"ticker": t, "cik": c} for t, c in active_ciks.items()]
     require_continuous_authorization(issuers=issuers)
 
     ua = get_sec_user_agent()
     if not ua:
         raise RuntimeError("SEC_USER_AGENT_INVALID")
 
-    loaded = load_and_verify_retrieval_manifest(manifest_path)
     targets: List[Dict[str, Any]] = loaded["targets"]
     expected_urls: Dict[str, str] = loaded["expected_urls"]
     allowed_urls = frozenset(expected_urls.values())
+    approved_accessions = frozenset(expected_urls.keys())
 
     repo = repository or PostgresSmartMoneyRepository(dsn=dsn)
     grant_id = os.environ.get("ARX_CONTINUOUS_AUTH_ID", "")
     release_sha = resolve_release_identity()
-    budget_key = EXPANSION_RETRIEVAL_BUDGET_KEY
+    budget_key = f"{active_scope}:{EXPANSION_DISCOVERY_UNIVERSE_ID}:{manifest_sha}"
 
     prior_by_issuer = dict(repo.count_expansion_retrieval_attempts_by_issuer(budget_key))
     prior_total = max(
         int(repo.count_expansion_retrieval_attempts(budget_key)),
         sum(prior_by_issuer.values()),
     )
-    remaining_total = max(0, EXPANSION_RETRIEVAL_MAX_TOTAL_ATTEMPTS - prior_total)
+    remaining_total = max(0, total_cap - prior_total)
 
     completed_by_cik: Dict[str, set[str]] = {}
     stored_states_by_cik: Dict[str, Dict[str, Dict[str, Any]]] = {}
-    for _ticker, cik in EXPANSION_DISCOVERY_CIKS.items():
+    for _ticker, cik in active_ciks.items():
         cik_accs = [t["accession_number"] for t in targets if str(t["cik"]).zfill(10) == cik]
         states = repo.get_expansion_filing_states(cik, cik_accs)
         stored_states_by_cik[cik] = states
@@ -174,11 +247,11 @@ def run_expansion_manifest_retrieval(
 
     def _reserve_attempt(ev: Dict[str, Any]) -> None:
         active_ticker = str(session.current_issuer or "").upper().strip()
-        active_cik = EXPANSION_DISCOVERY_CIKS.get(active_ticker, "")
+        active_cik = active_ciks.get(active_ticker, "")
         _validate_archive_url(str(ev.get("url") or ""), allowed_urls=allowed_urls, expected_cik=active_cik)
         enriched = {
             **ev,
-            "scope": SCOPE_EXPANSION_FILING_RETRIEVAL,
+            "scope": active_scope,
             "universe_id": EXPANSION_DISCOVERY_UNIVERSE_ID,
             "grant_id": grant_id,
             "release_sha": release_sha,
@@ -187,39 +260,69 @@ def run_expansion_manifest_retrieval(
         repo.reserve_expansion_retrieval_attempt(
             budget_key=budget_key,
             grant_id=grant_id,
-            max_attempts=EXPANSION_RETRIEVAL_MAX_TOTAL_ATTEMPTS,
+            max_attempts=total_cap,
             payload=enriched,
         )
 
     session = ContinuousOutboundSession(
         rate_limiter=limiter,
         max_total_requests=remaining_total,
-        max_per_issuer_requests=max(EXPANSION_RETRIEVAL_PER_CIK_CAPS.values()),
+        max_per_issuer_requests=max(per_cik_caps.values()),
         issuers=issuers,
         allow_test_mode=allow_test_mode,
         cohort_send_guard=_guard_send,
         pre_send_reserve_hook=_reserve_attempt,
     )
     session.current_trial_id = grant_id
-    session.current_slot_id = SCOPE_EXPANSION_FILING_RETRIEVAL
+    session.current_slot_id = active_scope
     session.headers.update({"User-Agent": ua, "Accept": "application/xml, text/xml, text/plain"})
 
-    for ticker in EXPANSION_DISCOVERY_CIKS:
+    for ticker in active_ciks:
         session.issuer_transmissions[ticker] = int(prior_by_issuer.get(ticker, 0))
 
     skipped_completed: List[str] = []
     ingested: List[Dict[str, Any]] = []
     holding_only_accessions: List[str] = []
     incomplete_accessions: List[Dict[str, Any]] = []
+    unresolved_amendments: List[Dict[str, Any]] = []
+    held_receipt_issuers: Dict[str, Dict[str, Any]] = {}
+
+    def _record_if_unresolved_4a(xml_text: str, *, t_cik: str, t_ticker: str, t_acc: str, t_form: str) -> None:
+        if str(t_form).upper() != "4/A":
+            return
+        reason = _inspect_form4a_amendment(
+            xml_text, accession=t_acc, approved_accessions=approved_accessions
+        )
+        if reason:
+            unresolved_amendments.append({
+                "cik": t_cik,
+                "ticker": t_ticker,
+                "accession_number": t_acc,
+                "reason": reason,
+                "hold_receipt_certification": True,
+            })
+            held = held_receipt_issuers.setdefault(
+                t_ticker,
+                {"hold_receipt_certification": True, "reason": "UNRESOLVED_FORM_4A_AMENDMENT", "amendment_accessions": []},
+            )
+            held["amendment_accessions"].append(t_acc)
 
     for target in targets:
         cik = str(target["cik"]).zfill(10)
-        ticker = str(target["primary_ticker"]).upper().strip()
+        ticker = str(target.get("primary_ticker") or target.get("ticker") or "").upper().strip()
         accession = str(target["accession_number"]).strip()
         url = expected_urls[accession]
 
         if accession in completed_by_cik.get(cik, set()):
             skipped_completed.append(accession)
+            stored_done = stored_states_by_cik.get(cik, {}).get(accession) or {}
+            _record_if_unresolved_4a(
+                str(stored_done.get("xml_content") or ""),
+                t_cik=cik,
+                t_ticker=ticker,
+                t_acc=accession,
+                t_form=str(target.get("form") or "4"),
+            )
             continue
 
         stored_st = stored_states_by_cik.get(cik, {}).get(accession)
@@ -281,7 +384,7 @@ def run_expansion_manifest_retrieval(
                 continue
 
         session.set_current_issuer(ticker)
-        per_cik_cap = EXPANSION_RETRIEVAL_PER_CIK_CAPS[ticker]
+        per_cik_cap = per_cik_caps[ticker]
         if (
             session.issuer_transmissions.get(ticker, 0) >= per_cik_cap
             or session.total_transmissions >= remaining_total
@@ -395,12 +498,20 @@ def run_expansion_manifest_retrieval(
             repo.save_availability(
                 accession,
                 target["acceptance_datetime"],
-                source=EXPANSION_RETRIEVAL_PROVENANCE,
+                source=provenance,
                 source_reference=fetched_resp.url,
                 conn=tx_conn,
             )
             if raw_tx_dicts:
                 repo.save_parsed_transactions(raw_tx_dicts, conn=tx_conn)
+
+        _record_if_unresolved_4a(
+            xml,
+            t_cik=cik,
+            t_ticker=ticker,
+            t_acc=accession,
+            t_form=str(target.get("form") or "4"),
+        )
 
         if not raw_tx_dicts:
             holding_only_accessions.append(accession)
@@ -419,18 +530,18 @@ def run_expansion_manifest_retrieval(
         })
 
     return {
-        "scope": SCOPE_EXPANSION_FILING_RETRIEVAL,
+        "scope": active_scope,
         "universe_id": EXPANSION_DISCOVERY_UNIVERSE_ID,
-        "manifest_sha256": EXPANSION_RETRIEVAL_MANIFEST_SHA256,
+        "manifest_sha256": manifest_sha,
         "budget_key": budget_key,
-        "per_cik_caps": EXPANSION_RETRIEVAL_PER_CIK_CAPS,
-        "total_cap": EXPANSION_RETRIEVAL_MAX_TOTAL_ATTEMPTS,
+        "per_cik_caps": per_cik_caps,
+        "total_cap": total_cap,
         "prior_attempts_total": prior_total,
         "prior_attempts_by_issuer": prior_by_issuer,
         "wire_requests_this_run": session.total_transmissions,
         "cumulative_wire_requests": prior_total + session.total_transmissions,
         "cumulative_by_issuer": {
-            t: session.issuer_transmissions.get(t, 0) for t in EXPANSION_DISCOVERY_CIKS
+            t: session.issuer_transmissions.get(t, 0) for t in active_ciks
         },
         "skipped_completed_count": len(skipped_completed),
         "skipped_completed": skipped_completed,
@@ -439,5 +550,8 @@ def run_expansion_manifest_retrieval(
         "holding_only_accessions": holding_only_accessions,
         "incomplete_count": len(incomplete_accessions),
         "incomplete_accessions": incomplete_accessions,
+        "unresolved_amendments_count": len(unresolved_amendments),
+        "unresolved_amendments": unresolved_amendments,
+        "held_receipt_issuers": held_receipt_issuers,
         "ingested": ingested,
     }
