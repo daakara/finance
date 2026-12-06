@@ -344,11 +344,14 @@ def test_nvda_form4_insider_net_flow_and_separate_filing_tx_counts(tmp_path, mon
     sm_pillar = next(p for p in payload["confluence"]["pillars"] if p["pillar"] == "SMART_MONEY_FLOW")
     assert sm_pillar["score"] == 35.0
     assert sm_pillar["status"] == "warning"
-    assert "-$972.1M insider net flow" in sm_pillar["detail"]
+    assert "Insider distribution (-$972.1M insider net flow" in sm_pillar["detail"]
+    assert "Aggregate insider net flow" not in sm_pillar["detail"]
     assert "-$0.0M" not in sm_pillar["detail"]
     assert "16 certified filings" in sm_pillar["detail"]
     assert "47 parsed transactions" in sm_pillar["detail"]
+    assert sm_pillar["scoreDriver"]
     assert sm_pillar["insiderNetFlowUsd"] == -972142094.95
+    assert sm_pillar["aggregateInsiderNetFlowUsd"] == -972142094.95
     assert sm_pillar["certifiedFilingsCount"] == 16
     assert sm_pillar["cachedFilingsCount"] == 17
     assert sm_pillar["filingsCount"] == 17
@@ -652,6 +655,150 @@ def test_fox_26_filing_case_avoids_preview_limit_and_matches_3_of_4(tmp_path, mo
     assert rp["FUNDAMENTAL_SOLVENCY"]["verified"] is dp["FUNDAMENTAL_SOLVENCY"]["verified"] is False
     assert dp["SMART_MONEY_FLOW"]["certifiedFilingsCount"] == 26
     assert dp["SMART_MONEY_FLOW"]["filingsCount"] == 26
+
+
+def test_fox_positive_purchase_driver_with_negative_aggregate_net_flow(tmp_path, monkeypatch):
+    """FOX regression: $10.3M open-market purchase drives score=90 positive while separating -$0.4M aggregate net flow."""
+    db, ohlcv, last_date = _seed_disposable_nvda_db(tmp_path)
+    db.save_daily_candles("FOX", ohlcv)
+    fox_accs = [f"0001754301-26-{i:06d}" for i in range(1, 27)]
+
+    # 1 Code P ($10.3M), 2 Code S ($10,650,609.44 total -> net -$350,609.44 = -$0.4M), 43 Code M = 46 parsed txs across 26 filings
+    extra_txs_first = [
+        {
+            "transaction_id": f"{fox_accs[0]}:P:0",
+            "transaction_date": "2026-11-18",
+            "transaction_code": "P",
+            "transaction_type": "Purchase (Code P)",
+            "total_value_usd": 10_300_000.0,
+            "reporting_owner_name": "Lachlan Murdoch",
+            "is_derivative": False,
+            "is_effective": True,
+        },
+        {
+            "transaction_id": f"{fox_accs[0]}:S:1",
+            "transaction_date": "2026-11-19",
+            "transaction_code": "S",
+            "transaction_type": "Sale (Code S)",
+            "total_value_usd": 5_650_609.44,
+            "reporting_owner_name": "Insider Seller",
+            "is_derivative": False,
+            "is_effective": True,
+        },
+        {
+            "transaction_id": f"{fox_accs[0]}:S:2",
+            "transaction_date": "2026-11-19",
+            "transaction_code": "S",
+            "transaction_type": "Sale (Code S)",
+            "total_value_usd": 5_000_000.0,
+            "reporting_owner_name": "Insider Seller",
+            "is_derivative": False,
+            "is_effective": True,
+        },
+    ] + [
+        {
+            "transaction_id": f"{fox_accs[0]}:M:{k}",
+            "transaction_date": "2026-11-20",
+            "transaction_code": "M",
+            "transaction_type": "Exercise / Conversion (Code M)",
+            "total_value_usd": 0.0,
+            "reporting_owner_name": "Lachlan Murdoch",
+            "is_derivative": False,
+            "is_effective": True,
+        }
+        for k in range(18)
+    ]
+
+    fox_items_26 = [
+        {
+            "accession_number": fox_accs[0],
+            "form": "4",
+            "filing_date": "2026-11-20",
+            "acceptance_datetime": "2026-11-20T16:30:00+00:00",
+            "public_availability_at": "2026-11-20T16:30:00+00:00",
+            "has_ledger_public_availability": True,
+            "has_parsed_transaction": True,
+            "transactions": extra_txs_first,
+        }
+    ] + [
+        {
+            "accession_number": acc,
+            "form": "4",
+            "filing_date": "2026-11-18",
+            "acceptance_datetime": "2026-11-18T16:30:00+00:00",
+            "public_availability_at": "2026-11-18T16:30:00+00:00",
+            "has_ledger_public_availability": True,
+            "has_parsed_transaction": True,
+            "transactions": [
+                {
+                    "transaction_id": f"{acc}:M:0",
+                    "transaction_date": "2026-11-18",
+                    "transaction_code": "M",
+                    "transaction_type": "Exercise / Conversion (Code M)",
+                    "total_value_usd": 0.0,
+                    "reporting_owner_name": "Lachlan Murdoch",
+                    "is_derivative": False,
+                    "is_effective": True,
+                }
+            ],
+        }
+        for acc in fox_accs[1:]
+    ]
+
+    cached_preview_25 = {
+        "status": "AVAILABLE_WITH_RESULTS",
+        "coverage_status": "COMPLETE",
+        "certified_watermark": "2026-12-05T00:12:38Z",
+        "is_pipeline_held": True,
+        "filings_count": 25,
+        "receipt_inventory_count": 26,
+        "receipt_accession_inventory": fox_accs,
+        "items": fox_items_26[:25],
+    }
+    shadow_env_26 = {
+        "status": "AVAILABLE_WITH_RESULTS",
+        "coverage_status": "COMPLETE",
+        "certified_watermark": "2026-12-05T00:12:38Z",
+        "is_pipeline_held": False,
+        "filings_count": 26,
+        "receipt_inventory_count": 26,
+        "receipt_accession_inventory": fox_accs,
+        "items": fox_items_26,
+    }
+
+    monkeypatch.setenv("ARX_CONFLUENCE_INTEGRITY_HOLD", "1")
+    monkeypatch.setenv("ARX_NVDA_FORM4_PUBLIC_SCORING", "false")
+    monkeypatch.setenv("ARX_FORM4_PUBLIC_SCORING_ALLOWLIST", "FOX")
+
+    close_state = MarketPriceState(
+        symbol="FOX",
+        live_spot_price=None,
+        live_observed_at=None,
+        live_source="NONE",
+        live_freshness="UNAVAILABLE",
+        analysis_reference_price=61.31,
+        analysis_reference_date=last_date,
+        analysis_reference_source="COMPLETED_SESSION",
+        market_session="CLOSED",
+    )
+    a_fox = _invoke_analytics(
+        db, ohlcv, cached_preview_25, symbol="FOX", shadow_envelope=shadow_env_26, price_state=close_state, macro_date=last_date
+    )
+    sm_pillar = next(p for p in a_fox["confluence"]["pillars"] if p["pillar"] == "SMART_MONEY_FLOW")
+    assert sm_pillar["score"] == 90.0
+    assert sm_pillar["status"] == "positive"
+    assert "$10.3M" in sm_pillar["scoreDriver"]
+    assert sm_pillar["aggregateInsiderNetFlowUsd"] == -350609.44
+    assert sm_pillar["certifiedFilingsCount"] == 26
+    assert sm_pillar["cachedFilingsCount"] == 25
+    assert sm_pillar["parsedTransactionsCount"] == 46
+    assert "$10.3M" in sm_pillar["detail"]
+    assert "Aggregate insider net flow: -$0.4M" in sm_pillar["detail"]
+    assert "26 certified filings / 46 parsed transactions" in sm_pillar["detail"]
+    assert "Insider distribution" not in sm_pillar["detail"]
+    assert "Heavy insider selling" not in sm_pillar["plainDetail"]
+    assert "$10.3M" in sm_pillar["plainDetail"]
+    assert "Aggregate insider net flow is -$0.4M" in sm_pillar["plainDetail"]
 
 
 def test_live_and_daily_close_views_expose_price_basis_and_stop_denominator(tmp_path, monkeypatch):

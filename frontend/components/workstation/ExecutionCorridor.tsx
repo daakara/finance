@@ -6,6 +6,7 @@ import { ExperienceMode } from "../../types/insight";
 import ExecutionStateBadge from "../command-strip/ExecutionStateBadge";
 import { trackTelemetryEvent } from "../../telemetry/tracker";
 import { useExperienceStore } from "../../state/experience-store";
+import { formatStopDistanceLabel } from "../../lib/api";
 
 export interface ExecutionCorridorProps {
   ticker: string;
@@ -21,6 +22,8 @@ export interface ExecutionCorridorProps {
   onOpenPositionSizer: () => void;
   mode?: ExperienceMode;
   className?: string;
+  stopLossPct?: number | null;
+  stopDistanceDenominator?: string | null;
 }
 
 export default function ExecutionCorridor({
@@ -37,6 +40,8 @@ export default function ExecutionCorridor({
   onOpenPositionSizer,
   mode: propMode,
   className = "",
+  stopLossPct: apiStopLossPct,
+  stopDistanceDenominator,
 }: ExecutionCorridorProps) {
   const storeMode = useExperienceStore((state) => state.mode);
   const activeMode = propMode || storeMode || "STANDARD";
@@ -45,7 +50,12 @@ export default function ExecutionCorridor({
   const entryMid = (entryLow + entryHigh) / 2;
   const target1Pct = ((target1 - spotPrice) / spotPrice) * 100;
   const target2Pct = ((target2 - spotPrice) / spotPrice) * 100;
-  const stopLossPct = ((stopLoss - spotPrice) / spotPrice) * 100;
+  const effectiveStopLossPct =
+    typeof apiStopLossPct === "number" && Number.isFinite(apiStopLossPct)
+      ? apiStopLossPct
+      : ((stopLoss - spotPrice) / spotPrice) * 100;
+  const effectiveStopDenom =
+    stopDistanceDenominator ?? (typeof apiStopLossPct === "number" && Number.isFinite(apiStopLossPct) ? "PLANNED_ENTRY" : "LIVE_SPOT");
 
   const isInBuyZone = spotPrice >= entryLow && spotPrice <= entryHigh;
 
@@ -199,7 +209,7 @@ export default function ExecutionCorridor({
               ${stopLoss.toFixed(2)}
             </span>
             <span className="text-rose-400 font-bold tabular-nums">
-              {stopLossPct.toFixed(1)}%
+              {formatStopDistanceLabel(Number(effectiveStopLossPct.toFixed(1)), effectiveStopDenom)}
             </span>
           </div>
         </div>

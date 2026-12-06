@@ -656,13 +656,21 @@ def format_sec_confluence_pillar(
             f_count = int(smart_data.get("certified_filings_count") or smart_data.get("filings_count") or 0)
             cached_count = int(smart_data.get("cached_filings_count") or smart_data.get("filings_count") or f_count)
             tx_count = int(smart_data.get("parsed_transactions_count") or sec_sub.get("observation_count") or 0)
+            score_driver = str(target_pillar.get("verificationReason") or target_pillar.get("detail") or "").strip()
             target_pillar["filingsCount"] = cached_count
             target_pillar["cachedFilingsCount"] = cached_count
             target_pillar["certifiedFilingsCount"] = f_count
             target_pillar["parsedTransactionsCount"] = tx_count
             target_pillar["insiderNetFlowUsd"] = round(net_val_usd, 2)
+            target_pillar["aggregateInsiderNetFlowUsd"] = round(net_val_usd, 2)
+            target_pillar["scoreDriver"] = score_driver
             net_mil = abs(net_val_usd) / 1e6
-            if net_val_usd < 0:
+            pillar_status = str(target_pillar.get("status") or "").lower()
+            if pillar_status == "positive":
+                net_sign = "+" if net_val_usd >= 0 else "-"
+                target_pillar["detail"] = f"{score_driver} Aggregate insider net flow: {net_sign}${net_mil:.1f}M ({buys} buys, {sells} sales across {f_count} certified filings / {tx_count} parsed transactions)."
+                target_pillar["plainDetail"] = f"{score_driver} Aggregate insider net flow is {net_sign}${net_mil:.1f}M across {f_count} certified filings ({tx_count} parsed transactions)."
+            elif net_val_usd < 0:
                 target_pillar["detail"] = f"Insider distribution (-${net_mil:.1f}M insider net flow, {sells} Form 4 sales across {f_count} certified filings / {tx_count} parsed transactions)."
                 target_pillar["plainDetail"] = f"Heavy insider selling: -${net_mil:.1f}M insider net flow across {sells} Form 4 sales ({f_count} certified filings, {tx_count} parsed transactions)."
             elif net_val_usd > 0:
