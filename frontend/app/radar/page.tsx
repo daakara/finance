@@ -83,6 +83,7 @@ function RadarContent({ onActiveAssetChange, onHeroAssetChange }: RadarContentPr
     capabilities: RadarCapabilities;
   } | null>(null);
   const [autoRetryNotice, setAutoRetryNotice] = useState<string | null>(null);
+  const [snapshotAsOfDate, setSnapshotAsOfDate] = useState<string | null>(null);
   const abortControllerRef = React.useRef<AbortController | null>(null);
   const retainedVerifiedSnapshotRef = React.useRef<{
     snapshotId: string;
@@ -93,6 +94,13 @@ function RadarContent({ onActiveAssetChange, onHeroAssetChange }: RadarContentPr
     capabilities: RadarCapabilities;
   } | null>(null);
   const latestRequestIdRef = React.useRef(0);
+  const onDemandAssetsRef = React.useRef<Map<string, RadarAsset>>(new Map());
+  const urlQueryParam = (searchParams?.get('q') || searchParams?.get('symbol') || searchParams?.get('ticker') || '').trim().toUpperCase();
+  const urlSymbolParam = (searchParams?.get('symbol') || searchParams?.get('ticker') || '').trim().toUpperCase();
+  const prevUrlParamsRef = React.useRef<{ q: string; sym: string }>({
+    q: urlQueryParam,
+    sym: urlSymbolParam,
+  });
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -133,18 +141,28 @@ function RadarContent({ onActiveAssetChange, onHeroAssetChange }: RadarContentPr
     }
   };
 
+  // Synchronize URL query/symbol params without wiping user-typed search or on-demand assets when allAssets updates.
   useEffect(() => {
-    const q = (searchParams?.get('q') || searchParams?.get('symbol') || searchParams?.get('ticker') || '').trim().toUpperCase();
-    setSearchQuery((prev) => (prev.trim().toUpperCase() !== q ? q : prev));
-    const sym = searchParams?.get('symbol') || searchParams?.get('ticker');
-    if (sym) {
-      setSelectedAssetTicker(resolveCanonicalSecurity(sym, allAssets));
-    } else if (q && isCanonicalSecurityIdentifier(q, allAssets)) {
-      setSelectedAssetTicker(resolveCanonicalSecurity(q, allAssets));
-    } else {
+    const prev = prevUrlParamsRef.current;
+    const urlChanged = prev.q !== urlQueryParam || prev.sym !== urlSymbolParam;
+    prevUrlParamsRef.current = { q: urlQueryParam, sym: urlSymbolParam };
+
+    if (urlQueryParam) {
+      setSearchQuery((curr) => (curr.trim().toUpperCase() !== urlQueryParam ? urlQueryParam : curr));
+    } else if (urlChanged) {
+      setSearchQuery('');
       setSelectedAssetTicker(null);
     }
-  }, [searchParams, allAssets]);
+  }, [urlQueryParam, urlSymbolParam]);
+
+  useEffect(() => {
+    const rawTarget = urlSymbolParam || urlQueryParam;
+    if (!rawTarget) return;
+    const resolved = resolveCanonicalSecurity(rawTarget, allAssets);
+    if (resolved) {
+      setSelectedAssetTicker(resolved);
+    }
+  }, [urlQueryParam, urlSymbolParam, allAssets]);
 
   useEffect(() => {
     let isMounted = true;
@@ -253,13 +271,18 @@ function RadarContent({ onActiveAssetChange, onHeroAssetChange }: RadarContentPr
         const normCaps = normalizeRadarCapabilities(res.capabilities);
         setCapabilities(normCaps);
         setPopulation(res.population || null);
+        setSnapshotAsOfDate((res as any).snapshotAsOfDate || res.marketDataAsOf || normCaps.VCP?.dataAsOf || null);
 
         const mapped: RadarAsset[] = (res.results || []).map((gem: any) => mapRadarCandidate(gem));
+        const onDemandExtras = Array.from(onDemandAssetsRef.current.values()).filter(
+          (extra) => !mapped.some((m) => m.ticker === extra.ticker)
+        );
+        const mergedAssets = [...onDemandExtras, ...mapped];
 
-        setAllAssets(mapped);
+        setAllAssets(mergedAssets);
         setSelectedAssetTicker((prev) => {
           if (!prev) return null;
-          return mapped.some((a) => a.ticker === prev) ? prev : null;
+          return mergedAssets.some((a) => a.ticker === prev) ? prev : null;
         });
 
         // Retain verified snapshot for resilient recovery
@@ -581,6 +604,18 @@ function RadarContent({ onActiveAssetChange, onHeroAssetChange }: RadarContentPr
       if (smartPillar && smartPillar.status === "positive") {
         cat.push("SMART_MONEY");
       }
+      const isSmartMoneyVerified = Boolean(
+        smartPillar?.verified === true &&
+        String(smartPillar?.verificationStatus || "").toUpperCase() === "VERIFIED"
+      );
+      const rawPriceBasis = String(data.priceBasis || "").toUpperCase();
+      const normalizedPriceBasis: "DAILY_CLOSE" | null =
+        rawPriceBasis === "DAILY_CLOSE" ||
+        rawPriceBasis === "COMPLETED_SESSION_CLOSE" ||
+        data.marketPriceState?.analysisReferenceSource?.includes("COMPLETED_SESSION") ||
+        data.marketPriceState?.analysisReferenceSource?.includes("DAILY")
+          ? "DAILY_CLOSE"
+          : null;
       const fundPillar = data.confluence?.pillars?.find((p) => p.pillar.toLowerCase().includes("fundamental") || p.pillar.toLowerCase().includes("solvency"));
       if (fundPillar && fundPillar.status === "positive") {
         cat.push("VALUE_GARP");
@@ -620,7 +655,22 @@ function RadarContent({ onActiveAssetChange, onHeroAssetChange }: RadarContentPr
         confluenceBadgeColor: data.confluence?.badgeColor || null,
         gemScore: null,
         verifiedPillarCount: validPillars,
-        smartMoneyEvidenceState: null,
+        smartMoneyEvidenceState: isSmartMoneyVerified
+          ? "VERIFIED"
+          : (smartPillar?.verificationStatus ?? null),
+        smartMoneyCoverageStatus: smartPillar?.coverageStatus ?? null,
+        smartMoneyEvidenceSource: isSmartMoneyVerified ? "SEC Form 4" : null,
+        smartMoneyEvidenceCutoff: smartPillar?.evidenceCutoff ?? smartPillar?.certifiedWatermark ?? null,
+        smartMoneyCertifiedFilingsCount: typeof smartPillar?.certifiedFilingsCount === "number"
+          ? smartPillar.certifiedFilingsCount
+          : null,
+        smartMoneyParsedTransactionsCount: typeof smartPillar?.parsedTransactionsCount === "number"
+          ? smartPillar.parsedTransactionsCount
+          : null,
+        smartMoneyScoreDriver: smartPillar?.scoreDriver ?? smartPillar?.verificationReason ?? null,
+        smartMoneyAggregateNetFlowUsd: typeof smartPillar?.aggregateInsiderNetFlowUsd === "number"
+          ? smartPillar.aggregateInsiderNetFlowUsd
+          : (typeof smartPillar?.insiderNetFlowUsd === "number" ? smartPillar.insiderNetFlowUsd : null),
         catalyst: opt?.entry_thesis || "Catalyst disclosures unavailable.",
         categories: cat,
         sector: resolvedSector,
@@ -635,13 +685,20 @@ function RadarContent({ onActiveAssetChange, onHeroAssetChange }: RadarContentPr
         decisionContextId: data.decisionId,
         allowedActions: executionStatus === 'DELISTED_SECURITY' ? [] : ["RESEARCH_PROFILE", "ADD_WATCHLIST", "SET_ALERT"],
         screeningEligible: false, // On-demand lookup does not confer universe screening eligibility
-        priceBasis: data.marketPriceState?.analysisReferenceSource?.includes("DAILY") ? "DAILY_CLOSE" : null,
+        priceBasis: normalizedPriceBasis,
         priceDate: data.marketPriceState?.analysisReferenceDate || (data as any)?.tradeDate || null,
         opportunityExplanation: validOppExplanation,
         stageClassification: opt?.stage_phase ? `Stage ${opt.stage_phase}` : undefined,
       };
 
+      onDemandAssetsRef.current.set(clean, newAsset);
       setAllAssets((prev) => [newAsset, ...prev.filter((a) => a.ticker !== clean)]);
+      if (activeFilter !== 'ALL' && !cat.includes(activeFilter)) {
+        setActiveFilter('ALL');
+      }
+      if (ownershipFilter !== 'ALL') {
+        setOwnershipFilter('ALL');
+      }
       setSearchQuery(clean);
       setSelectedAssetTicker(clean);
       setOnDemandError(null);
@@ -958,6 +1015,12 @@ function RadarContent({ onActiveAssetChange, onHeroAssetChange }: RadarContentPr
                     riskRewardRatio: heroAsset.riskRewardRatio,
                     verifiedPillarCount: heroAsset.verifiedPillarCount,
                     smartMoneyEvidenceState: heroAsset.smartMoneyEvidenceState,
+                    smartMoneyEvidenceSource: heroAsset.smartMoneyEvidenceSource,
+                    smartMoneyEvidenceCutoff: heroAsset.smartMoneyEvidenceCutoff,
+                    smartMoneyCertifiedFilingsCount: heroAsset.smartMoneyCertifiedFilingsCount,
+                    smartMoneyParsedTransactionsCount: heroAsset.smartMoneyParsedTransactionsCount,
+                    smartMoneyScoreDriver: heroAsset.smartMoneyScoreDriver,
+                    smartMoneyAggregateNetFlowUsd: heroAsset.smartMoneyAggregateNetFlowUsd,
                   });
                   return (
                     <div className="space-y-2">
@@ -1629,11 +1692,11 @@ function RadarContent({ onActiveAssetChange, onHeroAssetChange }: RadarContentPr
                   </span>
                 </>
               )}
-              {capabilities.VCP?.dataAsOf && (
+              {(capabilities.VCP?.dataAsOf || snapshotAsOfDate) && (
                 <>
                   <span className="text-slate-600">•</span>
-                  <span className="text-[var(--text-2)]">
-                    Data As Of: <strong className="text-[var(--text-1)]">{capabilities.VCP.dataAsOf}</strong>
+                  <span className="text-[var(--text-2)]" data-testid="radar-snapshot-as-of">
+                    Snapshot As Of: <strong className="text-[var(--text-1)]">{capabilities.VCP?.dataAsOf || snapshotAsOfDate}</strong>
                   </span>
                 </>
               )}
@@ -2106,6 +2169,12 @@ function RadarContent({ onActiveAssetChange, onHeroAssetChange }: RadarContentPr
                               riskRewardRatio: asset.riskRewardRatio,
                               verifiedPillarCount: asset.verifiedPillarCount,
                               smartMoneyEvidenceState: asset.smartMoneyEvidenceState,
+                              smartMoneyEvidenceSource: asset.smartMoneyEvidenceSource,
+                              smartMoneyEvidenceCutoff: asset.smartMoneyEvidenceCutoff,
+                              smartMoneyCertifiedFilingsCount: asset.smartMoneyCertifiedFilingsCount,
+                              smartMoneyParsedTransactionsCount: asset.smartMoneyParsedTransactionsCount,
+                              smartMoneyScoreDriver: asset.smartMoneyScoreDriver,
+                              smartMoneyAggregateNetFlowUsd: asset.smartMoneyAggregateNetFlowUsd,
                             });
                             return (
                               <div className="space-y-1">
@@ -2368,6 +2437,12 @@ function RadarContent({ onActiveAssetChange, onHeroAssetChange }: RadarContentPr
                           riskRewardRatio: asset.riskRewardRatio,
                           verifiedPillarCount: asset.verifiedPillarCount,
                           smartMoneyEvidenceState: asset.smartMoneyEvidenceState,
+                          smartMoneyEvidenceSource: asset.smartMoneyEvidenceSource,
+                          smartMoneyEvidenceCutoff: asset.smartMoneyEvidenceCutoff,
+                          smartMoneyCertifiedFilingsCount: asset.smartMoneyCertifiedFilingsCount,
+                          smartMoneyParsedTransactionsCount: asset.smartMoneyParsedTransactionsCount,
+                          smartMoneyScoreDriver: asset.smartMoneyScoreDriver,
+                          smartMoneyAggregateNetFlowUsd: asset.smartMoneyAggregateNetFlowUsd,
                         });
                         return (
                           <div className="space-y-1.5 pt-1">

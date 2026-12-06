@@ -18,6 +18,12 @@ export interface RadarAsset {
   verifiedPillarCount?: number | null;
   smartMoneyEvidenceState?: string | null;
   smartMoneyCoverageStatus?: string | null;
+  smartMoneyEvidenceSource?: string | null;
+  smartMoneyEvidenceCutoff?: string | null;
+  smartMoneyCertifiedFilingsCount?: number | null;
+  smartMoneyParsedTransactionsCount?: number | null;
+  smartMoneyScoreDriver?: string | null;
+  smartMoneyAggregateNetFlowUsd?: number | null;
   catalyst: string;
   categories: CanonicalRadarCategory[];
   sector: string | null;
@@ -144,6 +150,18 @@ export function mapRadarCandidate(gem: any, catalogEntry?: MasterAssetEntry | nu
     verifiedPillarCount: validPillars,
     smartMoneyEvidenceState: rawSmEvidence,
     smartMoneyCoverageStatus: gem.smartMoneyCoverageStatus ?? gem.smart_money_coverage_status ?? null,
+    smartMoneyEvidenceSource: gem.smartMoneyEvidenceSource ?? gem.smart_money_evidence_source ?? null,
+    smartMoneyEvidenceCutoff: gem.smartMoneyEvidenceCutoff ?? gem.smart_money_evidence_cutoff ?? null,
+    smartMoneyCertifiedFilingsCount: typeof (gem.smartMoneyCertifiedFilingsCount ?? gem.smart_money_certified_filings_count) === "number"
+      ? (gem.smartMoneyCertifiedFilingsCount ?? gem.smart_money_certified_filings_count)
+      : null,
+    smartMoneyParsedTransactionsCount: typeof (gem.smartMoneyParsedTransactionsCount ?? gem.smart_money_parsed_transactions_count) === "number"
+      ? (gem.smartMoneyParsedTransactionsCount ?? gem.smart_money_parsed_transactions_count)
+      : null,
+    smartMoneyScoreDriver: gem.smartMoneyScoreDriver ?? gem.smart_money_score_driver ?? null,
+    smartMoneyAggregateNetFlowUsd: typeof (gem.smartMoneyAggregateNetFlowUsd ?? gem.smart_money_aggregate_net_flow_usd) === "number"
+      ? (gem.smartMoneyAggregateNetFlowUsd ?? gem.smart_money_aggregate_net_flow_usd)
+      : null,
     catalyst: resolvedCatalyst,
     categories: cat,
     sector: gem.sector || catEntry?.sector || null,

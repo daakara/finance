@@ -140,7 +140,7 @@ class TestTenIntegratedFailureScenarios:
             "company_name": "NVIDIA CORP",
             "filing_date": "2026-10-26",
             "accepted_datetime": "2026-10-26T10:00:00Z",
-            "xml_content": "<xml>filing 1</xml>",
+            "xml_content": "<ownershipDocument><issuer><issuerCik>0001045810</issuerCik></issuer></ownershipDocument>",
             "content_hash": "hash_interrupted_01",
             "source_url": "https://sec.gov/501",
         })

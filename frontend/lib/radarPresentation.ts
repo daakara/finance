@@ -120,6 +120,46 @@ export interface RadarCandidateInput {
   riskRewardRatio?: number | null;
   verifiedPillarCount?: number | null;
   smartMoneyEvidenceState?: string | null;
+  smartMoneyEvidenceSource?: string | null;
+  smartMoneyEvidenceCutoff?: string | null;
+  smartMoneyCertifiedFilingsCount?: number | null;
+  smartMoneyParsedTransactionsCount?: number | null;
+  smartMoneyScoreDriver?: string | null;
+  smartMoneyAggregateNetFlowUsd?: number | null;
+}
+
+function buildVerifiedSmartMoneyClause(candidate: RadarCandidateInput): string {
+  const source = candidate.smartMoneyEvidenceSource?.trim() || 'SEC Form 4';
+  const rawDriver = candidate.smartMoneyScoreDriver?.trim().replace(/\.$/, '');
+  const metaParts: string[] = [];
+
+  if (
+    typeof candidate.smartMoneyAggregateNetFlowUsd === 'number' &&
+    Number.isFinite(candidate.smartMoneyAggregateNetFlowUsd)
+  ) {
+    const netVal = candidate.smartMoneyAggregateNetFlowUsd;
+    const sign = netVal >= 0 ? '+' : '-';
+    const absMil = (Math.abs(netVal) / 1e6).toFixed(1);
+    metaParts.push(`${sign}$${absMil}M aggregate insider net flow`);
+  }
+
+  const certCount = candidate.smartMoneyCertifiedFilingsCount;
+  const txCount = candidate.smartMoneyParsedTransactionsCount;
+  if (typeof certCount === 'number' && Number.isInteger(certCount) && certCount >= 0) {
+    const txSuffix =
+      typeof txCount === 'number' && Number.isInteger(txCount) && txCount >= 0
+        ? ` / ${txCount} parsed transactions`
+        : '';
+    metaParts.push(`${certCount} certified filings${txSuffix}`);
+  }
+
+  if (candidate.smartMoneyEvidenceCutoff?.trim()) {
+    metaParts.push(`cutoff ${candidate.smartMoneyEvidenceCutoff.trim()}`);
+  }
+
+  const driverLead = rawDriver ? `: ${rawDriver}` : '';
+  const parenthetical = metaParts.length > 0 ? ` (${metaParts.join('; ')})` : '';
+  return `verified ${source} flow${driverLead}${parenthetical}`;
 }
 
 export interface RadarLearnLink {
@@ -264,6 +304,8 @@ export function resolveRadarCandidateRationale(candidate: RadarCandidateInput): 
       ? candidate.opportunityExplanation.trim()
       : null;
 
+  const hasSmartMoneyVerified = candidate.smartMoneyEvidenceState === 'VERIFIED';
+
   if (explicitExplanation) {
     headline = `${ticker} · Discovery Candidate`;
     summary = explicitExplanation;
@@ -272,6 +314,10 @@ export function resolveRadarCandidateRationale(candidate: RadarCandidateInput): 
     headline = `${ticker} · VCP & Value GARP Screener Qualification`;
     summary = `${ticker} screened under Volatility Contraction (${stageDisplay}${dryUpText}) and Value GARP criteria${sectorText}.`;
     technicalContext = 'Screener qualification reflects rule-based filter screening; single-asset DecisionTrace clearance required for execution parameters; discovery ranking is not an automatic buy signal.';
+  } else if (hasVcp && hasSm && hasSmartMoneyVerified) {
+    headline = `${ticker} · VCP & Verified Smart Money Qualification`;
+    summary = `${ticker} qualifies under VCP screening criteria (${stageDisplay}${dryUpText}) with ${buildVerifiedSmartMoneyClause(candidate)}${rvolText}${sectorText}.`;
+    technicalContext = 'Grounded in verified SEC Form 4 filing evidence through the stated cutoff; single-asset DecisionTrace clearance required for execution parameters.';
   } else if (hasVcp && hasSm) {
     headline = `${ticker} · VCP & Smart Money Screener Qualification`;
     summary = `${ticker} qualifies under VCP screening criteria (${stageDisplay}${dryUpText}) and Smart Money screener snapshot; Form 4 filing transactions unverified${rvolText}${sectorText}.`;
@@ -284,6 +330,10 @@ export function resolveRadarCandidateRationale(candidate: RadarCandidateInput): 
     headline = `${ticker} · Value GARP Screener Qualification`;
     summary = `${ticker} qualifies under Value GARP screening criteria${sectorText ? ` within ${sector}` : ''}.`;
     technicalContext = 'Category membership reflects fundamental metric filtering; single-asset verification required to evaluate balance sheet resilience.';
+  } else if (hasSm && hasSmartMoneyVerified) {
+    headline = `${ticker} · Verified Smart Money Signal`;
+    summary = `${ticker} Smart Money signal backed by ${buildVerifiedSmartMoneyClause(candidate)}${rvolText}${sectorText}.`;
+    technicalContext = 'Grounded in verified SEC Form 4 filing evidence through the stated cutoff; single-asset DecisionTrace clearance required for execution parameters.';
   } else if (hasSm) {
     headline = `${ticker} · Smart Money Observation`;
     summary = `${ticker} classified under Smart Money screener snapshot; Form 4 filing transactions unverified${rvolText}${sectorText}.`;

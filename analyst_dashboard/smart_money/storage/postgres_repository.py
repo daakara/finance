@@ -972,15 +972,27 @@ class PostgresSmartMoneyRepository:
         payload: Dict[str, Any],
     ) -> int:
         """Atomically check remaining catalog discovery budget and commit a pre-send charge."""
-        from analyst_dashboard.smart_money.continuous_authorization import EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS
+        from analyst_dashboard.smart_money.continuous_authorization import (
+            EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS,
+            EXPANSION_MANIFEST_DISCOVERY_MAX_TOTAL_ATTEMPTS,
+            SCOPE_EXPANSION_MANIFEST_DISCOVERY,
+            SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION,
+        )
 
+        ceiling = (
+            EXPANSION_MANIFEST_DISCOVERY_MAX_TOTAL_ATTEMPTS
+            if str(budget_key).startswith(
+                (f"{SCOPE_EXPANSION_MANIFEST_DISCOVERY}:", f"{SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION}:")
+            )
+            else EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS
+        )
         return self._reserve_budget_attempt(
             event_type="SEC_CATALOG_DISCOVERY_ATTEMPT",
             lock_prefix="CATALOG_DISCOVERY",
             key_field="discovery_budget_key",
             budget_key=budget_key,
             grant_id=grant_id,
-            effective_max=min(int(max_attempts), EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS),
+            effective_max=min(int(max_attempts), ceiling),
             error_code="CATALOG_DISCOVERY_BUDGET_EXHAUSTED",
             payload=payload,
         )
@@ -1019,15 +1031,24 @@ class PostgresSmartMoneyRepository:
         payload: Dict[str, Any],
     ) -> int:
         """Atomically check remaining expansion retrieval budget and commit a pre-send charge."""
-        from analyst_dashboard.smart_money.continuous_authorization import EXPANSION_RETRIEVAL_MAX_TOTAL_ATTEMPTS
+        from analyst_dashboard.smart_money.continuous_authorization import (
+            EXPANSION_BATCH_2_RETRIEVAL_MAX_TOTAL_ATTEMPTS,
+            EXPANSION_RETRIEVAL_MAX_TOTAL_ATTEMPTS,
+            SCOPE_EXPANSION_MANIFEST_FILING_RETRIEVAL,
+        )
 
+        ceiling = (
+            EXPANSION_BATCH_2_RETRIEVAL_MAX_TOTAL_ATTEMPTS
+            if str(budget_key).startswith(f"{SCOPE_EXPANSION_MANIFEST_FILING_RETRIEVAL}:")
+            else EXPANSION_RETRIEVAL_MAX_TOTAL_ATTEMPTS
+        )
         return self._reserve_budget_attempt(
             event_type="SEC_EXPANSION_RETRIEVAL_ATTEMPT",
             lock_prefix="EXPANSION_RETRIEVAL",
             key_field="retrieval_budget_key",
             budget_key=budget_key,
             grant_id=grant_id,
-            effective_max=min(int(max_attempts), EXPANSION_RETRIEVAL_MAX_TOTAL_ATTEMPTS),
+            effective_max=min(int(max_attempts), ceiling),
             error_code="EXPANSION_RETRIEVAL_BUDGET_EXHAUSTED",
             payload=payload,
         )
@@ -1107,16 +1128,24 @@ class PostgresSmartMoneyRepository:
         filing: Dict[str, Any],
         conn: Optional[PgConnection] = None,
         containment_gate: Optional[Any] = None,
+        enforce_issuer_cik_guard: bool = True,
     ) -> bool:
         """
         Persists a raw filing idempotently.
         If filing already exists with identical content hash, returns False (no-op).
         If filing already exists with conflicting content hash, raises SOURCE_INTEGRITY_CONFLICT.
-        Fails closed if backup age containment is breached.
+        Fails closed if backup age containment is breached or (when guarded) XML issuerCik mismatches target cik.
         """
         gate = containment_gate or self.containment_gate
         if gate is not None:
             gate.enforce_ingestion_gate()
+        if enforce_issuer_cik_guard:
+            from analyst_dashboard.smart_money.form4_parser import verify_form4_xml_issuer_cik
+            verify_form4_xml_issuer_cik(
+                filing.get("xml_content"),
+                filing.get("cik"),
+                accession_number=filing.get("accession_number"),
+            )
         def _exec(cur):
             # Check existing
             cur.execute(
@@ -2610,11 +2639,22 @@ class PostgresSmartMoneyRepository:
             )
             cur.execute(effective_query, params)
             rows = cur.fetchall()
+            cik_to_excluded: Dict[str, Set[str]] = {}
+            candidate_ciks = set(resolved_ciks)
+            for r in rows:
+                rc = r.get("issuer_cik")
+                if rc:
+                    candidate_ciks.add(str(rc).strip().zfill(10))
+            for cand_cik in sorted(candidate_ciks):
+                if cand_cik:
+                    cik_to_excluded[cand_cik] = load_scope_excluded_accessions(cur, issuer_cik=cand_cik)
+
             out: Dict[str, List[Dict[str, Any]]] = {s: [] for s in clean_symbols}
             for r in rows:
                 row_dict = dict(r)
                 row_sym = str(row_dict.get("symbol") or "").upper().strip()
                 row_cik = str(row_dict.get("issuer_cik") or "").strip().zfill(10) if row_dict.get("issuer_cik") else None
+                row_acc = str(row_dict.get("accession_number") or "").strip()
                 matched_syms = [
                     s for s in clean_symbols
                     if s == row_sym or (row_cik is not None and sym_to_cik.get(s) == row_cik)
@@ -2622,6 +2662,9 @@ class PostgresSmartMoneyRepository:
                 if not matched_syms and row_sym:
                     matched_syms = [row_sym]
                 for target_sym in matched_syms:
+                    bound_cik = sym_to_cik.get(target_sym) or row_cik
+                    if bound_cik and row_acc in cik_to_excluded.get(bound_cik, ()):
+                        continue
                     out.setdefault(target_sym, []).append(row_dict)
             return out
 

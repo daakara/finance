@@ -2,6 +2,7 @@
 
 import React from "react";
 import { QuantitativeInsight } from "../../types/insight";
+import { formatStopDistanceLabel } from "../../lib/api";
 
 export interface SharedExecutionLadderProps {
   insight: QuantitativeInsight;
@@ -184,14 +185,18 @@ export function SharedExecutionLadder({
             {typeof kl.stopLoss === "number" && !isNaN(kl.stopLoss) && kl.stopLoss > 0 ? (
               <span className="flex flex-wrap items-baseline gap-1">
                 <span className="tabular-nums whitespace-nowrap">${kl.stopLoss.toFixed(2)}</span>
-                {pivotPrice != null && pivotPrice > 0 ? (
+                {typeof kl.stopLossPct === "number" && Number.isFinite(kl.stopLossPct) && kl.stopLossPct !== 0 && kl.stopDistanceDenominator ? (
+                  <span className="text-rose-400 font-normal text-[10px] whitespace-nowrap">
+                    ({formatStopDistanceLabel(kl.stopLossPct, kl.stopDistanceDenominator)})
+                  </span>
+                ) : pivotPrice != null && pivotPrice > 0 ? (
                   kl.stopLoss >= pivotPrice ? (
                     <span className="text-amber-400 font-normal text-[10px] whitespace-nowrap">
                       (Inverted Stop ≥ Pivot)
                     </span>
                   ) : (
                     <span className="text-rose-400 font-normal text-[10px] whitespace-nowrap">
-                      (-{(((pivotPrice - kl.stopLoss) / pivotPrice) * 100).toFixed(1)}% base)
+                      (-{(((pivotPrice - kl.stopLoss) / pivotPrice) * 100).toFixed(1)}% from planned entry)
                     </span>
                   )
                 ) : null}

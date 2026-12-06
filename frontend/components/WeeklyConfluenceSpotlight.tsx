@@ -1044,7 +1044,7 @@ export default function WeeklyConfluenceSpotlight({
                     <div className="flex items-center justify-between gap-1 text-[11px] min-w-0">
                       <span className="text-rose-400 font-bold truncate">{isPlain ? "Safety Exit Stop:" : "Hard Stop Floor:"}</span>
                       <strong className="text-rose-400 tabular-nums shrink-0">
-                        ${cand.stopPrice.toFixed(2)} <span className="text-rose-500 text-[10px] font-normal">(-{cand.stopLossPct}%)</span>
+                        ${cand.stopPrice.toFixed(2)} <span className="text-rose-500 text-[10px] font-normal">(-{cand.stopLossPct}% {cand.isLiveQuoteFresh ? "from live spot" : "from daily close"})</span>
                       </strong>
                     </div>
                   </div>

@@ -648,6 +648,8 @@ class TenIssuerPilotRunner:
             filing_obj.document_type = form_type
 
             self.check_deadline()
+            from analyst_dashboard.smart_money.form4_parser import verify_form4_xml_issuer_cik
+            verify_form4_xml_issuer_cik(raw_xml, cik, accession_number=acc_num)
             # Step 4: Persist
             persisted_tx = 0
             if conn:

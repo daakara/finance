@@ -417,16 +417,37 @@ def _validate_issuer_reconciliation_receipt(
                             (contract_cik, int_start, int_end, *acc_inv),
                         )
                     else:
-                        cur.execute(
-                            """
-                            SELECT count(*) AS cnt FROM form4_raw_filings
-                            WHERE cik = %s
-                              AND accepted_datetime >= %s::timestamptz
-                              AND accepted_datetime <= %s::timestamptz
-                              AND accession_number != ALL(%s);
-                            """,
-                            (contract_cik, int_start, int_end, acc_inv),
-                        )
+                        excl_accs: List[str] = []
+                        try:
+                            from analyst_dashboard.smart_money.storage.postgres_repository import (
+                                load_scope_excluded_accessions,
+                            )
+                            excl_accs = sorted(load_scope_excluded_accessions(cur, issuer_cik=contract_cik))
+                        except Exception:
+                            excl_accs = []
+                        if excl_accs:
+                            cur.execute(
+                                """
+                                SELECT count(*) AS cnt FROM form4_raw_filings
+                                WHERE cik = %s
+                                  AND accepted_datetime >= %s::timestamptz
+                                  AND accepted_datetime <= %s::timestamptz
+                                  AND accession_number != ALL(%s)
+                                  AND accession_number != ALL(%s);
+                                """,
+                                (contract_cik, int_start, int_end, acc_inv, excl_accs),
+                            )
+                        else:
+                            cur.execute(
+                                """
+                                SELECT count(*) AS cnt FROM form4_raw_filings
+                                WHERE cik = %s
+                                  AND accepted_datetime >= %s::timestamptz
+                                  AND accepted_datetime <= %s::timestamptz
+                                  AND accession_number != ALL(%s);
+                                """,
+                                (contract_cik, int_start, int_end, acc_inv),
+                            )
                     cnt_row = cur.fetchone()
                     if cnt_row and cnt_row["cnt"] > 0:
                         return False, None, f"UNINVENTORIED_FILINGS_PRESENT: {cnt_row['cnt']} uninventoried filings in interval for COMPLETE coverage"
@@ -728,18 +749,40 @@ def is_sec_egress_authorized() -> bool:
     return get_sec_egress_role() == "OWNER"
 
 
+def _parse_ticker_allowlist(env_var: str) -> set[str]:
+    """Parse a comma-separated uppercase ticker allowlist from an environment variable."""
+    raw = os.environ.get(env_var, "")
+    return {tok.strip().upper() for tok in raw.split(",") if tok and tok.strip()}
+
+
+def get_form4_shadow_scoring_allowlist() -> set[str]:
+    """Return tickers enabled for shadow Form 4 scoring (preserving NVDA legacy flag)."""
+    allowlist = _parse_ticker_allowlist("ARX_FORM4_SHADOW_SCORING_ALLOWLIST")
+    if os.environ.get("ARX_NVDA_FORM4_SHADOW_SCORING", "false").strip().lower() == "true":
+        allowlist.add("NVDA")
+    return allowlist
+
+
+def get_form4_public_scoring_allowlist() -> set[str]:
+    """Return tickers enabled for receipt-gated public Form 4 scoring (preserving NVDA legacy flag)."""
+    allowlist = _parse_ticker_allowlist("ARX_FORM4_PUBLIC_SCORING_ALLOWLIST")
+    if os.environ.get("ARX_NVDA_FORM4_PUBLIC_SCORING", "false").strip().lower() == "true":
+        allowlist.add("NVDA")
+    return allowlist
+
+
 def is_nvda_form4_shadow_scoring_enabled(symbol: str) -> bool:
-    """Default-off feature flag enabling offline/shadow Form 4 scoring strictly for NVDA."""
-    if not symbol or symbol.upper().strip() != "NVDA":
+    """Feature gate enabling offline/shadow Form 4 scoring for allowlisted tickers (NVDA legacy flag preserved)."""
+    if not symbol:
         return False
-    return os.environ.get("ARX_NVDA_FORM4_SHADOW_SCORING", "false").strip().lower() == "true"
+    return symbol.upper().strip() in get_form4_shadow_scoring_allowlist()
 
 
 def is_nvda_form4_public_scoring_enabled(symbol: str) -> bool:
-    """Default-off feature flag enabling receipt-gated public Form 4 scoring strictly for NVDA."""
-    if not symbol or symbol.upper().strip() != "NVDA":
+    """Feature gate enabling receipt-gated public Form 4 scoring for allowlisted tickers (NVDA legacy flag preserved)."""
+    if not symbol:
         return False
-    return os.environ.get("ARX_NVDA_FORM4_PUBLIC_SCORING", "false").strip().lower() == "true"
+    return symbol.upper().strip() in get_form4_public_scoring_allowlist()
 
 
 class SecRateLimiter:

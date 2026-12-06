@@ -13,13 +13,18 @@ import requests
 from analyst_dashboard.smart_money.continuous_authorization import (
     EXPANSION_DISCOVERY_ALLOWLIST_SHA256,
     EXPANSION_DISCOVERY_UNIVERSE_ID,
+    EXPANSION_HOLDBACK_CUTOFFS,
+    EXPANSION_RETRIEVAL_MANIFEST_SHA256,
     SCOPE_EXPANSION_CATALOG_DISCOVERY,
+    SCOPE_EXPANSION_HOLDBACK_REENUMERATION,
     require_continuous_authorization,
 )
 from analyst_dashboard.smart_money.expansion_catalog_discovery import (
     EXPANSION_DISCOVERY_BUDGET_KEY,
+    EXPANSION_HOLDBACK_BUDGET_KEY,
     build_90d_form4_inventory,
     run_expansion_catalog_discovery,
+    run_expansion_holdback_reenumeration,
 )
 from analyst_dashboard.smart_money.storage.postgres_repository import PostgresSmartMoneyRepository
 
@@ -480,3 +485,222 @@ def test_pg16_rehearsal_persists_only_audit_and_enforces_cap_across_restarts(
         assert cur.fetchone()[0] == raw_before
         cur.execute("SELECT COUNT(*) FROM scanner_snapshots")
         assert cur.fetchone()[0] == snap_before
+
+
+def _holdback_env(now_dt: datetime, sha: str = "a" * 40, window_mins: int = 10) -> Dict[str, str]:
+    return {
+        "ARX_CONTINUOUS_INGESTION_AUTHORIZED": "true",
+        "ARX_SEC_EGRESS_ROLE": "OWNER",
+        "ARX_CONTINUOUS_AUTH_SCOPE": SCOPE_EXPANSION_HOLDBACK_REENUMERATION,
+        "ARX_CONTINUOUS_AUTH_UNIVERSE_ID": EXPANSION_DISCOVERY_UNIVERSE_ID,
+        "ARX_CONTINUOUS_AUTH_ID": "0123456789abcdef0123456789abcdef",
+        "ARX_CONTINUOUS_AUTH_RELEASE_SHA": sha,
+        "ARX_RELEASE_SHA": sha,
+        "ARX_DISCOVERY_ALLOWLIST_SHA256": EXPANSION_DISCOVERY_ALLOWLIST_SHA256,
+        "ARX_RETRIEVAL_MANIFEST_SHA256": EXPANSION_RETRIEVAL_MANIFEST_SHA256,
+        "ARX_DISCOVERY_MAX_PER_CIK": "4",
+        "ARX_DISCOVERY_MAX_TOTAL": "8",
+        "ARX_CONTINUOUS_AUTH_ISSUED_AT": (now_dt - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "ARX_CONTINUOUS_AUTH_EXPIRES_AT": (now_dt + timedelta(minutes=window_mins)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "SEC_USER_AGENT": "ARX-Terminal Test (ops@arxterminal.com)",
+    }
+
+
+class _HoldbackFakeRepo:
+    def __init__(self, initial_attempts: Dict[str, Dict[str, int]] | None = None) -> None:
+        self.counts: Dict[str, Dict[str, int]] = dict(initial_attempts or {})
+
+    def count_catalog_discovery_attempts(self, budget_key: str) -> int:
+        return sum(self.counts.get(budget_key, {}).values())
+
+    def count_catalog_discovery_attempts_by_issuer(self, budget_key: str) -> Dict[str, int]:
+        return dict(self.counts.get(budget_key, {}))
+
+    def reserve_catalog_discovery_attempt(
+        self, *, budget_key: str, grant_id: str, max_attempts: int, payload: Dict[str, Any]
+    ) -> int:
+        by_issuer = self.counts.setdefault(budget_key, {})
+        total = sum(by_issuer.values())
+        if total >= max_attempts:
+            raise RuntimeError("DISCOVERY_BUDGET_EXHAUSTED")
+        issuer = str(payload.get("issuer") or "UNKNOWN")
+        by_issuer[issuer] = by_issuer.get(issuer, 0) + 1
+        return total + 1
+
+
+def _fake_manifest_loader(targets: List[Dict[str, Any]]) -> Dict[str, Any]:
+    return {"manifest": {"targets": targets}, "targets": targets, "expected_urls": {}}
+
+
+def test_holdback_reenumeration_enforces_24h_holdback_and_15m_grant(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    too_early = datetime(2026, 12, 6, 0, 12, 40, tzinfo=timezone.utc)
+    for k, v in _holdback_env(too_early).items():
+        monkeypatch.setenv(k, v)
+
+    called = False
+
+    def fail_send(self: requests.Session, request: requests.PreparedRequest, **kwargs: Any) -> requests.Response:
+        nonlocal called
+        called = True
+        raise AssertionError("SEC request must not fire before 24h holdback")
+
+    monkeypatch.setattr(requests.Session, "send", fail_send)
+    with pytest.raises(RuntimeError, match="HOLDBACK_WINDOW_NOT_ELAPSED"):
+        run_expansion_holdback_reenumeration(
+            manifest_path="unused.json",
+            repository=_HoldbackFakeRepo(),
+            now=too_early,
+        )
+    assert called is False
+
+    after_hb = datetime(2026, 12, 6, 0, 13, 0, tzinfo=timezone.utc)
+    for k, v in _holdback_env(after_hb, window_mins=20).items():
+        monkeypatch.setenv(k, v)
+    with pytest.raises(RuntimeError, match="DISCOVERY_WINDOW_EXCEEDED"):
+        run_expansion_holdback_reenumeration(
+            manifest_path="unused.json",
+            repository=_HoldbackFakeRepo(),
+            now=after_hb,
+        )
+
+
+def test_holdback_reenumeration_preserves_discovery_ledger_and_compares_at_original_cutoffs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    after_hb = datetime(2026, 12, 6, 0, 13, 0, tzinfo=timezone.utc)
+    for k, v in _holdback_env(after_hb).items():
+        monkeypatch.setenv(k, v)
+
+    reviewed_targets = [
+        {"cik": "0001754301", "accession_number": "0001754301-26-000001"},
+        {"cik": "0001564708", "accession_number": "0001564708-26-000010"},
+    ]
+    monkeypatch.setattr(
+        "analyst_dashboard.smart_money.expansion_manifest_retrieval.load_and_verify_retrieval_manifest",
+        lambda _p: _fake_manifest_loader(reviewed_targets),
+    )
+
+    repo = _HoldbackFakeRepo({EXPANSION_DISCOVERY_BUDGET_KEY: {"FOX": 2, "NWS": 4}})
+
+    def fake_send(self: requests.Session, request: requests.PreparedRequest, **kwargs: Any) -> requests.Response:
+        url = str(request.url)
+        if "CIK0001754301.json" in url:
+            return _make_response(200, {
+                "filings": {
+                    "recent": {
+                        "form": ["4", "4"],
+                        "accessionNumber": ["0001754301-26-000001", "0001754301-26-999999"],
+                        "filingDate": ["2026-11-20", "2026-12-05"],
+                        "acceptanceDateTime": ["2026-11-20T20:00:00.000Z", "2026-12-05T15:00:00.000Z"],
+                        "primaryDocument": ["doc1.xml", "post_cutoff.xml"],
+                    },
+                    "files": [],
+                }
+            })
+        if "CIK0001564708.json" in url:
+            return _make_response(200, {
+                "filings": {
+                    "recent": {
+                        "form": ["4"],
+                        "accessionNumber": ["0001564708-26-000010"],
+                        "filingDate": ["2026-11-18"],
+                        "acceptanceDateTime": ["2026-11-18T21:00:00.000Z"],
+                        "primaryDocument": ["nws1.xml"],
+                    },
+                    "files": [{"name": "CIK0001564708-submissions-001.json"}],
+                }
+            })
+        if "CIK0001564708-submissions-001.json" in url:
+            return _make_response(200, {
+                "form": ["4"],
+                "accessionNumber": ["0001564708-25-000001"],
+                "filingDate": ["2025-12-01"],
+                "acceptanceDateTime": ["2025-12-01T18:00:00.000Z"],
+                "primaryDocument": ["old.xml"],
+            })
+        raise AssertionError(f"Unexpected URL: {url}")
+
+    monkeypatch.setattr(
+        "analyst_dashboard.smart_money.continuous_pipeline.require_continuous_authorization",
+        lambda **kw: require_continuous_authorization(**{**kw, "now": after_hb}),
+    )
+    monkeypatch.setattr(requests.Session, "send", fake_send)
+    res = run_expansion_holdback_reenumeration(
+        manifest_path="reviewed.json",
+        repository=repo,
+        now=after_hb,
+    )
+    assert res["certification_status"] == "ELIGIBLE"
+    assert res["eligible_for_certification"] is True
+    assert res["issuer_comparisons"]["FOX"]["certification_status"] == "ELIGIBLE"
+    assert res["issuer_comparisons"]["FOX"]["cutoff_utc"] == EXPANSION_HOLDBACK_CUTOFFS["0001754301"]
+    assert res["issuer_comparisons"]["NWS"]["certification_status"] == "ELIGIBLE"
+    assert repo.count_catalog_discovery_attempts_by_issuer(EXPANSION_DISCOVERY_BUDGET_KEY) == {"FOX": 2, "NWS": 4}
+    assert repo.count_catalog_discovery_attempts_by_issuer(EXPANSION_HOLDBACK_BUDGET_KEY) == {"FOX": 1, "NWS": 2}
+
+
+def test_holdback_reenumeration_changed_set_and_incomplete_pagination_leave_certification_pending(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    after_hb = datetime(2026, 12, 6, 0, 13, 0, tzinfo=timezone.utc)
+    for k, v in _holdback_env(after_hb).items():
+        monkeypatch.setenv(k, v)
+
+    reviewed_targets = [
+        {"cik": "0001754301", "accession_number": "0001754301-26-000001"},
+        {"cik": "0001564708", "accession_number": "0001564708-26-000010"},
+    ]
+    monkeypatch.setattr(
+        "analyst_dashboard.smart_money.expansion_manifest_retrieval.load_and_verify_retrieval_manifest",
+        lambda _p: _fake_manifest_loader(reviewed_targets),
+    )
+
+    def fake_send_changed(self: requests.Session, request: requests.PreparedRequest, **kwargs: Any) -> requests.Response:
+        url = str(request.url)
+        if "CIK0001754301.json" in url:
+            return _make_response(200, {
+                "filings": {
+                    "recent": {
+                        "form": ["4", "4"],
+                        "accessionNumber": ["0001754301-26-000001", "0001754301-26-000002"],
+                        "filingDate": ["2026-11-20", "2026-12-04"],
+                        "acceptanceDateTime": ["2026-11-20T20:00:00.000Z", "2026-12-04T20:00:00.000Z"],
+                        "primaryDocument": ["doc1.xml", "late_in_window.xml"],
+                    },
+                    "files": [],
+                }
+            })
+        if "CIK0001564708.json" in url:
+            return _make_response(200, {
+                "filings": {
+                    "recent": {
+                        "form": ["4"],
+                        "accessionNumber": ["0001564708-26-000010"],
+                        "filingDate": ["2026-11-18"],
+                        "acceptanceDateTime": ["2026-11-18T21:00:00.000Z"],
+                        "primaryDocument": ["nws1.xml"],
+                    },
+                    "files": [{"name": f"CIK0001564708-submissions-00{i}.json"} for i in range(1, 5)],
+                }
+            })
+        return _make_response(200, {"form": [], "accessionNumber": [], "filingDate": []})
+
+    monkeypatch.setattr(
+        "analyst_dashboard.smart_money.continuous_pipeline.require_continuous_authorization",
+        lambda **kw: require_continuous_authorization(**{**kw, "now": after_hb}),
+    )
+    monkeypatch.setattr(requests.Session, "send", fake_send_changed)
+    res = run_expansion_holdback_reenumeration(
+        manifest_path="reviewed.json",
+        repository=_HoldbackFakeRepo(),
+        now=after_hb,
+    )
+    assert res["certification_status"] == "PENDING"
+    assert res["eligible_for_certification"] is False
+    assert res["issuer_comparisons"]["FOX"]["certification_status"] == "PENDING"
+    assert res["issuer_comparisons"]["FOX"]["added_accessions"] == ["0001754301-26-000002"]
+    assert "INVENTORY_CHANGED" in res["issuer_comparisons"]["FOX"]["pending_reasons"]
+    assert res["issuer_comparisons"]["NWS"]["certification_status"] == "PENDING"
+    assert "PAGINATION_INCOMPLETE" in res["issuer_comparisons"]["NWS"]["pending_reasons"]

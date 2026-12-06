@@ -432,6 +432,8 @@ function TerminalContent() {
       optimalEntryMax: data?.optimalExecution?.optimal_entry_max ?? undefined,
       breakoutPivot: data?.optimalExecution?.breakout_pivot ?? undefined,
       vix: typeof resolvedVix === "number" && !isNaN(resolvedVix) && resolvedVix > 0 ? resolvedVix : undefined,
+      apiStopLossPct: data?.optimalExecution?.stop_loss_pct ?? null,
+      stopDistanceDenominator: data?.stopDistanceDenominator ?? null,
       macroEvidence: freshMacroEvidence,
       hasImminentEarnings: ((rawCorporate?.days_to_earnings != null && rawCorporate?.days_to_earnings <= 7.0 && rawCorporate?.days_to_earnings >= 0) || rawCorporate?.preflight_state === "WARN"),
       catalystState: rawCorporate?.preflight_state,
@@ -748,6 +750,7 @@ function TerminalContent() {
               preflightChecksPassed={preflightEvaluation.passedCount}
               macroData={macroData}
               smartMoney={data?.smartMoney}
+              stopDistanceDenominator={data?.stopDistanceDenominator}
               chartSlot={
                 <div id="market-workspace-chart" className="w-full min-h-[380px] sm:min-h-[420px]">
                   {data && (
@@ -834,7 +837,7 @@ function TerminalContent() {
                         }
                         return String(raw);
                       };
-                      return `Readiness input: $${canonicalPreflightInputs.currentPrice.toFixed(2)}. Setup reference: ${data?.analysisReferencePrice ?? "unavailable"} (${data?.analysisReferenceSource ?? "source unavailable"}; ${data?.analysisReferenceDate ?? "timestamp unavailable"}). Market observation: ${data?.liveSpotPrice ?? "unavailable"} (${data?.liveFreshness ?? "unavailable"}; observed ${formatObservedAt(data?.liveObservedAt)}). Plan evaluation: ${data?.optimalExecution?.eval_price ?? "unavailable"}. Prices can have different observation times; no shared snapshot is certified here.`;
+                      return `Readiness input: $${canonicalPreflightInputs.currentPrice.toFixed(2)}. Price basis: ${data?.priceBasis ?? "unavailable"}. Setup reference: ${data?.analysisReferencePrice ?? "unavailable"} (${data?.analysisReferenceSource ?? "source unavailable"}; ${data?.analysisReferenceDate ?? "timestamp unavailable"}). Market observation: ${data?.liveSpotPrice ?? "unavailable"} (${data?.liveFreshness ?? "unavailable"}; observed ${formatObservedAt(data?.liveObservedAt)}). Plan evaluation: ${data?.optimalExecution?.eval_price ?? "unavailable"}. Prices can have different observation times; no shared snapshot is certified here.`;
                     })()}
                     isDrawerExpanded={isPreflightDrawerExpanded}
                     onToggleDrawer={setIsPreflightDrawerExpanded}
@@ -888,6 +891,7 @@ function TerminalContent() {
                     corporateEvent={data?.corporateEvent}
                     preflightCleared={preflightEvaluation.isCleared}
                     activeBlocker={preflightEvaluation.activeBlocker}
+                    stopDistanceDenominator={data?.stopDistanceDenominator}
                   />
                 ) : (
                   <div className="bg-[#111722] border border-[#243044] rounded-xl p-5 shadow-xl space-y-2 font-mono text-slate-300">

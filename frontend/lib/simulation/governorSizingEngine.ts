@@ -168,6 +168,8 @@ export interface TradeSetupSpec {
   entryPivot: number;
   entryMin?: number;    // Lower bound of buy zone (optimal_entry_min); optional, non-breaking
   stopLoss: number;
+  stopLossPct?: number | null;
+  stopDistanceDenominator?: string | null;
   target1?: number;
   target2?: number;
   confluenceScore?: number | null;

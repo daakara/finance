@@ -26,6 +26,10 @@ SCOPE_HISTORICAL_BACKFILL = "HISTORICAL_BACKFILL"
 SCOPE_BRKB_DOC_VERIFY = "BRKB_DOC_VERIFICATION_READ_ONLY"
 SCOPE_EXPANSION_CATALOG_DISCOVERY = "EXPANSION_2_CIK_CATALOG_DISCOVERY"
 SCOPE_EXPANSION_FILING_RETRIEVAL = "EXPANSION_2_CIK_FILING_RETRIEVAL"
+SCOPE_EXPANSION_MANIFEST_FILING_RETRIEVAL = "EXPANSION_MANIFEST_FILING_RETRIEVAL"
+SCOPE_EXPANSION_HOLDBACK_REENUMERATION = "EXPANSION_2_CIK_HOLDBACK_REENUMERATION"
+SCOPE_EXPANSION_MANIFEST_DISCOVERY = "EXPANSION_MANIFEST_CATALOG_DISCOVERY"
+SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION = "EXPANSION_MANIFEST_HOLDBACK_REENUMERATION"
 HISTORICAL_BACKFILL_MAX_WINDOW_SECONDS = 15 * 60
 HISTORICAL_BACKFILL_MAX_ATTEMPTS = 12
 BRKB_DOC_VERIFY_MAX_WINDOW_SECONDS = 15 * 60
@@ -34,10 +38,49 @@ EXPANSION_DISCOVERY_UNIVERSE_ID = "UB-ARX-EXPANSION-500-20261108"
 EXPANSION_DISCOVERY_MAX_WINDOW_SECONDS = 15 * 60
 EXPANSION_DISCOVERY_MAX_PER_CIK_ATTEMPTS = 4
 EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS = 8
+EXPANSION_MANIFEST_DISCOVERY_MAX_PER_CIK_ATTEMPTS = 4
+EXPANSION_MANIFEST_DISCOVERY_MAX_TOTAL_ATTEMPTS = 40
+EXPANSION_BATCH_2_ALLOWLIST_SHA256 = "620356279ea839d4d34cddc007b1eaa43d67927d1ae18855796f4d22ca5d8134"
+BRKB_CATALOG_REFRESH_ALLOWLIST_SHA256 = "b6d3d99a45449af37f3371543f6481769be3b788b45e75c76f6eac91e74d621a"
+BRKB_CATALOG_REFRESH_MAX_TOTAL_ATTEMPTS = 4
+EXPANSION_MANIFEST_MAX_TOTAL_BY_SHA256: dict[str, int] = {
+    EXPANSION_BATCH_2_ALLOWLIST_SHA256: EXPANSION_MANIFEST_DISCOVERY_MAX_TOTAL_ATTEMPTS,
+    BRKB_CATALOG_REFRESH_ALLOWLIST_SHA256: BRKB_CATALOG_REFRESH_MAX_TOTAL_ATTEMPTS,
+}
+EXPANSION_APPROVED_MANIFEST_ALLOWLIST_SHA256S: frozenset[str] = frozenset(
+    EXPANSION_MANIFEST_MAX_TOTAL_BY_SHA256
+)
+
+
+def manifest_discovery_max_total(allowlist_sha256: str) -> int:
+    """Return the fail-closed total wire-request cap for an approved discovery manifest."""
+    norm = str(allowlist_sha256 or "").strip().lower()
+    if norm not in EXPANSION_MANIFEST_MAX_TOTAL_BY_SHA256:
+        raise RuntimeError("DISCOVERY_ALLOWLIST_MISMATCH")
+    return EXPANSION_MANIFEST_MAX_TOTAL_BY_SHA256[norm]
 EXPANSION_RETRIEVAL_MAX_WINDOW_SECONDS = 15 * 60
 EXPANSION_RETRIEVAL_PER_CIK_CAPS: dict[str, int] = {"FOX": 36, "NWS": 24}
 EXPANSION_RETRIEVAL_MAX_TOTAL_ATTEMPTS = 60
 EXPANSION_RETRIEVAL_MANIFEST_SHA256 = "139a8105f0efa96bfd8ac995e90647808ce9e463c62cce436b65196b4cf3d4d8"
+EXPANSION_BATCH_2_RETRIEVAL_MANIFEST_SHA256 = "e0f3b1463d39a964ae4f413e11266702d47354361ab8ed1014cb77656a20d600"
+EXPANSION_BATCH_2_RETRIEVAL_MAX_TOTAL_ATTEMPTS = 268
+EXPANSION_BATCH_2_RETRIEVAL_CIKS: dict[str, str] = {
+    "A": "0001090872",
+    "ABBV": "0001551152",
+    "ABNB": "0001559720",
+    "ABT": "0000001800",
+    "ACN": "0001467373",
+    "ADBE": "0000796343",
+    "ADI": "0000006281",
+    "ADM": "0000007084",
+    "AEP": "0000004904",
+    "AFL": "0000004977",
+}
+EXPANSION_HOLDBACK_SECONDS = 86400
+EXPANSION_HOLDBACK_CUTOFFS: dict[str, str] = {
+    "0001754301": "2026-12-05T00:12:38.979404+00:00",
+    "0001564708": "2026-12-05T00:12:41.828237+00:00",
+}
 EXPANSION_DISCOVERY_CIKS: dict[str, str] = {
     "FOX": "0001754301",
     "NWS": "0001564708",
@@ -49,6 +92,17 @@ EXPANSION_DISCOVERY_ALIAS_PAIRS: dict[str, tuple[str, ...]] = {
 EXPANSION_DISCOVERY_ALLOWLIST_SHA256 = hashlib.sha256(
     json.dumps(
         [{"cik": "0001564708", "ticker": "NWS"}, {"cik": "0001754301", "ticker": "FOX"}],
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+).hexdigest()
+EXPANSION_HOLDBACK_REENUMERATION_BINDING_SHA256 = hashlib.sha256(
+    json.dumps(
+        {
+            "allowlist_sha256": EXPANSION_DISCOVERY_ALLOWLIST_SHA256,
+            "manifest_sha256": EXPANSION_RETRIEVAL_MANIFEST_SHA256,
+            "cutoffs": EXPANSION_HOLDBACK_CUTOFFS,
+        },
         sort_keys=True,
         separators=(",", ":"),
     ).encode("utf-8")
@@ -141,19 +195,24 @@ def parse_backfill_allowlist(env: Mapping[str, str] | None = None) -> tuple[str,
     return tuple(accessions)
 
 
-def parse_discovery_caps(env: Mapping[str, str] | None = None) -> tuple[int, int]:
+def parse_discovery_caps(
+    env: Mapping[str, str] | None = None,
+    *,
+    max_per_cik: int = EXPANSION_DISCOVERY_MAX_PER_CIK_ATTEMPTS,
+    max_total: int = EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS,
+) -> tuple[int, int]:
     """Validate optional per-CIK and total wire-request caps for expansion catalog discovery."""
     values = os.environ if env is None else env
-    raw_per_cik = (values.get("ARX_DISCOVERY_MAX_PER_CIK") or str(EXPANSION_DISCOVERY_MAX_PER_CIK_ATTEMPTS)).strip()
-    raw_total = (values.get("ARX_DISCOVERY_MAX_TOTAL") or str(EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS)).strip()
+    raw_per_cik = (values.get("ARX_DISCOVERY_MAX_PER_CIK") or str(max_per_cik)).strip()
+    raw_total = (values.get("ARX_DISCOVERY_MAX_TOTAL") or str(max_total)).strip()
     try:
         per_cik = int(raw_per_cik)
         total = int(raw_total)
     except ValueError as exc:
         raise RuntimeError("DISCOVERY_CAP_INVALID") from exc
-    if per_cik <= 0 or per_cik > EXPANSION_DISCOVERY_MAX_PER_CIK_ATTEMPTS:
+    if per_cik <= 0 or per_cik > max_per_cik:
         raise RuntimeError("DISCOVERY_PER_CIK_CAP_EXCEEDED")
-    if total <= 0 or total > EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS or per_cik > total:
+    if total <= 0 or total > max_total or per_cik > total:
         raise RuntimeError("DISCOVERY_TOTAL_CAP_EXCEEDED")
     return per_cik, total
 
@@ -245,12 +304,24 @@ def require_continuous_authorization(
         SCOPE_BRKB_DOC_VERIFY,
         SCOPE_EXPANSION_CATALOG_DISCOVERY,
         SCOPE_EXPANSION_FILING_RETRIEVAL,
+        SCOPE_EXPANSION_MANIFEST_FILING_RETRIEVAL,
+        SCOPE_EXPANSION_HOLDBACK_REENUMERATION,
+        SCOPE_EXPANSION_MANIFEST_DISCOVERY,
+        SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION,
     ):
         raise RuntimeError("CONTINUOUS_AUTH_SCOPE_MISMATCH")
 
     expected_universe = (
         EXPANSION_DISCOVERY_UNIVERSE_ID
-        if scope in (SCOPE_EXPANSION_CATALOG_DISCOVERY, SCOPE_EXPANSION_FILING_RETRIEVAL)
+        if scope
+        in (
+            SCOPE_EXPANSION_CATALOG_DISCOVERY,
+            SCOPE_EXPANSION_FILING_RETRIEVAL,
+            SCOPE_EXPANSION_MANIFEST_FILING_RETRIEVAL,
+            SCOPE_EXPANSION_HOLDBACK_REENUMERATION,
+            SCOPE_EXPANSION_MANIFEST_DISCOVERY,
+            SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION,
+        )
         else _UNIVERSE
     )
     if values.get("ARX_CONTINUOUS_AUTH_UNIVERSE_ID") != expected_universe:
@@ -337,6 +408,36 @@ def require_continuous_authorization(
         parse_discovery_caps(values)
         issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
         expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
+    elif scope in (SCOPE_EXPANSION_MANIFEST_DISCOVERY, SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION):
+        allowlist_sha = (values.get("ARX_DISCOVERY_ALLOWLIST_SHA256") or "").strip().lower()
+        if allowlist_sha not in EXPANSION_APPROVED_MANIFEST_ALLOWLIST_SHA256S:
+            raise RuntimeError("DISCOVERY_ALLOWLIST_MISMATCH")
+        if not issuers:
+            raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+        norm_issuers: list[dict[str, str]] = []
+        seen_ciks: set[str] = set()
+        for item in issuers:
+            t = (item.get("ticker") or "").strip().upper()
+            raw_c = str(item.get("cik", "")).strip()
+            if not t or not raw_c.isdigit():
+                raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+            c = raw_c.zfill(10)
+            if c in seen_ciks:
+                raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+            seen_ciks.add(c)
+            norm_issuers.append({"cik": c, "ticker": t})
+        computed_sha = hashlib.sha256(
+            json.dumps(norm_issuers, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+        if computed_sha != allowlist_sha:
+            raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+        parse_discovery_caps(
+            values,
+            max_per_cik=EXPANSION_MANIFEST_DISCOVERY_MAX_PER_CIK_ATTEMPTS,
+            max_total=manifest_discovery_max_total(allowlist_sha),
+        )
+        issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
+        expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
     elif scope == SCOPE_EXPANSION_FILING_RETRIEVAL:
         if not issuers or len(issuers) != len(EXPANSION_DISCOVERY_CIKS):
             raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
@@ -354,6 +455,74 @@ def require_continuous_authorization(
             raise RuntimeError("RETRIEVAL_MANIFEST_MISMATCH")
         issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
         expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
+    elif scope == SCOPE_EXPANSION_MANIFEST_FILING_RETRIEVAL:
+        if not issuers or len(issuers) != len(EXPANSION_BATCH_2_RETRIEVAL_CIKS):
+            raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+        seen_b2_ciks: dict[str, str] = {}
+        for item in issuers:
+            t = (item.get("ticker") or "").strip().upper()
+            c = str(item.get("cik", "")).strip().zfill(10)
+            if t not in EXPANSION_BATCH_2_RETRIEVAL_CIKS or EXPANSION_BATCH_2_RETRIEVAL_CIKS[t] != c:
+                raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+            seen_b2_ciks[t] = c
+        if seen_b2_ciks != EXPANSION_BATCH_2_RETRIEVAL_CIKS:
+            raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+        manifest_sha = (values.get("ARX_RETRIEVAL_MANIFEST_SHA256") or "").strip().lower()
+        if manifest_sha != EXPANSION_BATCH_2_RETRIEVAL_MANIFEST_SHA256:
+            raise RuntimeError("RETRIEVAL_MANIFEST_MISMATCH")
+        issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
+        expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
+    elif scope == SCOPE_EXPANSION_HOLDBACK_REENUMERATION:
+        if not issuers or len(issuers) != len(EXPANSION_DISCOVERY_CIKS):
+            raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+        seen_hb_ciks: dict[str, str] = {}
+        for item in issuers:
+            t = (item.get("ticker") or "").strip().upper()
+            c = str(item.get("cik", "")).strip().zfill(10)
+            if t not in EXPANSION_DISCOVERY_CIKS or EXPANSION_DISCOVERY_CIKS[t] != c:
+                raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+            seen_hb_ciks[t] = c
+        if seen_hb_ciks != EXPANSION_DISCOVERY_CIKS:
+            raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+        allowlist_sha = (values.get("ARX_DISCOVERY_ALLOWLIST_SHA256") or "").strip().lower()
+        if allowlist_sha != EXPANSION_DISCOVERY_ALLOWLIST_SHA256:
+            raise RuntimeError("DISCOVERY_ALLOWLIST_MISMATCH")
+        manifest_sha = (values.get("ARX_RETRIEVAL_MANIFEST_SHA256") or "").strip().lower()
+        if manifest_sha != EXPANSION_RETRIEVAL_MANIFEST_SHA256:
+            raise RuntimeError("RETRIEVAL_MANIFEST_MISMATCH")
+        parse_discovery_caps(values)
+        issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
+        expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
+    elif scope in (SCOPE_EXPANSION_MANIFEST_DISCOVERY, SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION):
+        allowlist_sha = (values.get("ARX_DISCOVERY_ALLOWLIST_SHA256") or "").strip().lower()
+        if allowlist_sha not in EXPANSION_APPROVED_MANIFEST_ALLOWLIST_SHA256S:
+            raise RuntimeError("DISCOVERY_ALLOWLIST_MISMATCH")
+        if not issuers:
+            raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+        norm_issuers: list[dict[str, str]] = []
+        seen_ciks: set[str] = set()
+        for item in issuers:
+            t = (item.get("ticker") or "").strip().upper()
+            raw_c = str(item.get("cik", "")).strip()
+            if not t or not raw_c.isdigit():
+                raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+            c = raw_c.zfill(10)
+            if c in seen_ciks:
+                raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+            seen_ciks.add(c)
+            norm_issuers.append({"cik": c, "ticker": t})
+        computed_sha = hashlib.sha256(
+            json.dumps(norm_issuers, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+        if computed_sha != allowlist_sha:
+            raise RuntimeError("CONTINUOUS_AUTH_ISSUER_MISMATCH")
+        parse_discovery_caps(
+            values,
+            max_per_cik=EXPANSION_MANIFEST_DISCOVERY_MAX_PER_CIK_ATTEMPTS,
+            max_total=manifest_discovery_max_total(allowlist_sha),
+        )
+        issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
+        expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
     else:
         issued = _time_utc(values.get("ARX_CONTINUOUS_AUTH_ISSUED_AT"))
         expires = _time_utc(values.get("ARX_CONTINUOUS_AUTH_EXPIRES_AT"))
@@ -369,7 +538,15 @@ def require_continuous_authorization(
             if scope == SCOPE_BRKB_DOC_VERIFY
             else (
                 EXPANSION_DISCOVERY_MAX_WINDOW_SECONDS
-                if scope in (SCOPE_EXPANSION_CATALOG_DISCOVERY, SCOPE_EXPANSION_FILING_RETRIEVAL)
+                if scope
+                in (
+                    SCOPE_EXPANSION_CATALOG_DISCOVERY,
+                    SCOPE_EXPANSION_FILING_RETRIEVAL,
+                    SCOPE_EXPANSION_MANIFEST_FILING_RETRIEVAL,
+                    SCOPE_EXPANSION_HOLDBACK_REENUMERATION,
+                    SCOPE_EXPANSION_MANIFEST_DISCOVERY,
+                    SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION,
+                )
                 else _MAX_SECONDS
             )
         )
@@ -383,7 +560,14 @@ def require_continuous_authorization(
                 if scope == SCOPE_BRKB_DOC_VERIFY and window > max_window
                 else (
                     "DISCOVERY_WINDOW_EXCEEDED"
-                    if scope == SCOPE_EXPANSION_CATALOG_DISCOVERY and window > max_window
+                    if scope
+                    in (
+                        SCOPE_EXPANSION_CATALOG_DISCOVERY,
+                        SCOPE_EXPANSION_HOLDBACK_REENUMERATION,
+                        SCOPE_EXPANSION_MANIFEST_DISCOVERY,
+                        SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION,
+                    )
+                    and window > max_window
                     else "CONTINUOUS_AUTH_WINDOW_INVALID"
                 )
             )

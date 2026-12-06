@@ -162,6 +162,8 @@ def promote_verified_cohort_filings(
                     if existing_hashes[acc] != incoming_hash:
                         raise CanonicalTransferConflictError(f"CANONICAL_CONTENT_HASH_CONFLICT:{acc}")
                     continue
+                from analyst_dashboard.smart_money.form4_parser import verify_form4_xml_issuer_cik
+                verify_form4_xml_issuer_cik(row[6], row[1], accession_number=acc)
                 cur_can.execute(
                     """
                     INSERT INTO form4_raw_filings (

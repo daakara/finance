@@ -705,11 +705,19 @@ export interface ConfluencePillar {
   filingsCount?: number;
   certifiedFilingsCount?: number;
   cachedFilingsCount?: number;
+  parsedTransactionsCount?: number;
+  insiderNetFlowUsd?: number;
+  aggregateInsiderNetFlowUsd?: number;
+  scoreDriver?: string | null;
   pointContribution?: number;
   certifiedWatermark?: string | null;
   latestFilingDate?: string | null;
   coverageStatus?: string;
   issuerSupportStatus?: string | null;
+  verified?: boolean;
+  verificationStatus?: string;
+  verificationReason?: string;
+  evidenceCutoff?: string | null;
 }
 
 export interface ConfluenceData {
@@ -766,6 +774,8 @@ export interface AnalyticsResponse {
   marketSession?: string;
   marketPriceState?: MarketPriceState;
   priceState?: "AVAILABLE" | "DATA_UNAVAILABLE";
+  priceBasis?: string | null;
+  stopDistanceDenominator?: string | null;
   analysisReferencePrice?: number | null;
   analysisReferenceDate?: string | null;
   analysisReferenceSource?: string;
@@ -993,6 +1003,43 @@ export function formatPriceObservationDate(
     return "Daily Close · Invalid Date";
   }
   return "Price · Invalid Date";
+}
+
+export function formatStopDistanceDenominator(denominator?: string | null): string {
+  const norm = String(denominator || "").toUpperCase().trim();
+  if (norm === "PLANNED_ENTRY") return "from planned entry";
+  if (norm === "DAILY_CLOSE" || norm === "COMPLETED_SESSION_CLOSE") return "from daily close";
+  if (norm === "LIVE_SPOT") return "from live spot";
+  return "from reference price";
+}
+
+export function formatStopDistanceLabel(
+  stopLossPct?: number | string | null,
+  denominator?: string | null
+): string {
+  if (stopLossPct === null || stopLossPct === undefined || stopLossPct === "") {
+    return "Stop distance unavailable";
+  }
+  const num = typeof stopLossPct === "number" ? stopLossPct : Number(String(stopLossPct).replace("%", "").trim());
+  const pctStr = Number.isFinite(num)
+    ? (Number.isInteger(num) ? `${num.toFixed(1)}%` : `${num}%`)
+    : String(stopLossPct);
+  const formattedPct = pctStr.endsWith("%") ? pctStr : `${pctStr}%`;
+  return `${formattedPct} ${formatStopDistanceDenominator(denominator)}`;
+}
+
+export function formatSetupBracketStopDistance(
+  apiStopLossPct?: number | null,
+  denominator?: string | null,
+  sizingStopDistancePct?: number | null
+): string {
+  if (typeof apiStopLossPct === "number" && Number.isFinite(apiStopLossPct) && apiStopLossPct !== 0) {
+    return formatStopDistanceLabel(apiStopLossPct, denominator ?? "PLANNED_ENTRY");
+  }
+  if (typeof sizingStopDistancePct === "number" && Number.isFinite(sizingStopDistancePct) && sizingStopDistancePct > 0) {
+    return `-${sizingStopDistancePct.toFixed(1)}% from planned entry`;
+  }
+  return "--";
 }
 
 export function normalizeRadarCapabilities(
@@ -1237,6 +1284,7 @@ export interface CandidatePopulationModel {
   stage4RecordCount?: number;
   stageUnresolvedRecordCount?: number;
   marketDataAsOf?: string | null;
+  snapshotAsOfDate?: string | null;
   marketDataOldestAsOf?: string | null;
   marketDataDistinctDateCount?: number;
   marketDataMixedDates?: boolean;
@@ -1268,6 +1316,7 @@ export interface ScreenerResponse {
   nonStage2DiagnosticCount?: number;
   totalEvaluated?: number;
   marketDataAsOf?: string | null;
+  snapshotAsOfDate?: string | null;
   marketDataOldestAsOf?: string | null;
   marketDataMixedDates?: boolean;
   marketDataTimestamp?: string | null;

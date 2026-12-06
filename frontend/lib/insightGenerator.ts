@@ -32,7 +32,8 @@ export function generateQuantitativeInsight(
   optimalExecution?: OptimalExecutionPlan,
   freshnessStatusOrInfo?: string | FreshnessInfo,
   exchange?: string,
-  marketSession?: string
+  marketSession?: string,
+  stopDistanceDenominator?: string | null
 ): QuantitativeInsight {
   const catalogEntry = getMasterAsset(symbol);
   const resolvedExchange =
@@ -832,9 +833,12 @@ export function generateQuantitativeInsight(
         entryMax: (optimalExecution?.optimal_entry_max != null && !isExecutionSuppressed) ? optimalExecution.optimal_entry_max : undefined,
         sma50,
         stopLoss: !isExecutionSuppressed ? stopLoss : 0,
-        stopLossPct: (isPriceValid && !isExecutionSuppressed && stopLoss > 0)
-          ? Number((((stopLoss - safePrice) / safePrice) * 100).toFixed(1))
-          : 0,
+        stopLossPct: (!isExecutionSuppressed && typeof optimalExecution?.stop_loss_pct === "number" && Number.isFinite(optimalExecution.stop_loss_pct))
+          ? Number(optimalExecution.stop_loss_pct.toFixed(2))
+          : null,
+        stopDistanceDenominator: (!isExecutionSuppressed && typeof optimalExecution?.stop_loss_pct === "number" && Number.isFinite(optimalExecution.stop_loss_pct))
+          ? (stopDistanceDenominator ?? "PLANNED_ENTRY")
+          : null,
         target1: isTrendAvailable ? target1 : undefined,
         target1Pct: (isPriceValid && !isExecutionSuppressed && target1 !== undefined && target1 > 0)
           ? Number((((target1 - safePrice) / safePrice) * 100).toFixed(1))

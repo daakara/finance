@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { ShieldCheck, Scale, Bell, Briefcase } from "lucide-react";
 import { isUxReviewOnly } from "../lib/uxReviewBoundary";
 import { useUxReviewOnly } from "../hooks/useUxReviewOnly";
-import { OptimalExecutionPlan } from "../lib/api";
+import { OptimalExecutionPlan, formatStopDistanceLabel } from "../lib/api";
 import InsightProvenanceModal from "./InsightProvenanceModal";
 import PositionSizerModal from "./PositionSizerModal";
 import AlertTriggerModal from "./AlertTriggerModal";
@@ -41,6 +41,7 @@ interface OptimalEntryExitCardProps {
   corporateEvent?: any;
   preflightCleared?: boolean;
   activeBlocker?: string | null;
+  stopDistanceDenominator?: string | null;
 }
 
 export default function OptimalEntryExitCard({
@@ -66,6 +67,7 @@ export default function OptimalEntryExitCard({
   corporateEvent,
   preflightCleared,
   activeBlocker,
+  stopDistanceDenominator,
 }: OptimalEntryExitCardProps) {
   const reviewOnly = useUxReviewOnly();
   const [isSizerOpen, setIsSizerOpen] = useState<boolean>(false);
@@ -874,7 +876,7 @@ export default function OptimalEntryExitCard({
               ${stop_loss.toFixed(2)}
             </strong>
             <span className={`text-xs ml-1.5 font-mono tabular-nums ${isStopVisible ? "text-rose-500" : "text-[var(--text-muted)]"}`}>
-              ({stop_loss_pct}%{isStopVisible ? "" : " from base"})
+              ({formatStopDistanceLabel(stop_loss_pct, stopDistanceDenominator ?? "PLANNED_ENTRY")})
             </span>
           </div>
         </div>

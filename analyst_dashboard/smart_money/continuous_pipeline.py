@@ -48,12 +48,14 @@ from analyst_dashboard.smart_money.continuous_authorization import (
     SCOPE_BRKB_DOC_VERIFY,
     SCOPE_EXPANSION_CATALOG_DISCOVERY,
     SCOPE_EXPANSION_FILING_RETRIEVAL,
+    SCOPE_EXPANSION_MANIFEST_FILING_RETRIEVAL,
     HISTORICAL_BACKFILL_MAX_ATTEMPTS,
     BRKB_DOC_VERIFY_MAX_ATTEMPTS,
     EXPANSION_DISCOVERY_MAX_PER_CIK_ATTEMPTS,
     EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS,
     EXPANSION_RETRIEVAL_MAX_TOTAL_ATTEMPTS,
     EXPANSION_RETRIEVAL_PER_CIK_CAPS,
+    EXPANSION_BATCH_2_RETRIEVAL_MAX_TOTAL_ATTEMPTS,
     COHORT_PILOT_REQUESTS_PER_ISSUER,
     COHORT_PILOT_REQUESTS_PER_SLOT,
     COHORT_CIKS,
@@ -352,11 +354,13 @@ class ContinuousOutboundSession(requests.Session):
         is_doc_verify = scope == SCOPE_BRKB_DOC_VERIFY
         is_expansion_discovery = scope == SCOPE_EXPANSION_CATALOG_DISCOVERY
         is_expansion_retrieval = scope == SCOPE_EXPANSION_FILING_RETRIEVAL
+        is_manifest_retrieval = scope == SCOPE_EXPANSION_MANIFEST_FILING_RETRIEVAL
         is_trial = (
             (not is_backfill)
             and (not is_doc_verify)
             and (not is_expansion_discovery)
             and (not is_expansion_retrieval)
+            and (not is_manifest_retrieval)
             and (
                 scope == "RECURRING_2_ISSUER_FORM4_TRIAL"
                 or (self.issuers is not None and len(self.issuers) <= 2)
@@ -366,12 +370,16 @@ class ContinuousOutboundSession(requests.Session):
             BRKB_DOC_VERIFY_MAX_ATTEMPTS
             if is_doc_verify
             else (
-                EXPANSION_RETRIEVAL_MAX_TOTAL_ATTEMPTS
-                if is_expansion_retrieval
+                EXPANSION_BATCH_2_RETRIEVAL_MAX_TOTAL_ATTEMPTS
+                if is_manifest_retrieval
                 else (
-                    EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS
-                    if is_expansion_discovery
-                    else (HISTORICAL_BACKFILL_MAX_ATTEMPTS if is_backfill else (8 if is_trial else 40))
+                    EXPANSION_RETRIEVAL_MAX_TOTAL_ATTEMPTS
+                    if is_expansion_retrieval
+                    else (
+                        EXPANSION_DISCOVERY_MAX_TOTAL_ATTEMPTS
+                        if is_expansion_discovery
+                        else (HISTORICAL_BACKFILL_MAX_ATTEMPTS if is_backfill else (8 if is_trial else 40))
+                    )
                 )
             )
         )
@@ -379,12 +387,16 @@ class ContinuousOutboundSession(requests.Session):
             BRKB_DOC_VERIFY_MAX_ATTEMPTS
             if is_doc_verify
             else (
-                max(EXPANSION_RETRIEVAL_PER_CIK_CAPS.values())
-                if is_expansion_retrieval
+                EXPANSION_BATCH_2_RETRIEVAL_MAX_TOTAL_ATTEMPTS
+                if is_manifest_retrieval
                 else (
-                    EXPANSION_DISCOVERY_MAX_PER_CIK_ATTEMPTS
-                    if is_expansion_discovery
-                    else (HISTORICAL_BACKFILL_MAX_ATTEMPTS if is_backfill else 4)
+                    max(EXPANSION_RETRIEVAL_PER_CIK_CAPS.values())
+                    if is_expansion_retrieval
+                    else (
+                        EXPANSION_DISCOVERY_MAX_PER_CIK_ATTEMPTS
+                        if is_expansion_discovery
+                        else (HISTORICAL_BACKFILL_MAX_ATTEMPTS if is_backfill else 4)
+                    )
                 )
             )
         )
@@ -2057,15 +2069,7 @@ class SmartMoneyContinuousPipeline:
         now_iso = datetime.now(timezone.utc).isoformat()
         watermark = as_of or now_iso
 
-        for f in raw_filings:
-            if self.repository:
-                if not f.get("accepted_datetime"):
-                    raise RuntimeError("SEC_PUBLIC_AVAILABILITY_MISSING")
-                self.repository.save_raw_filing(f, conn=conn)
-                self.repository.save_availability(
-                    f["accession_number"], f["accepted_datetime"], source="SEC_INDEX",
-                    source_reference=f.get("source_url"), conn=conn,
-                )
+        from analyst_dashboard.smart_money.form4_parser import verify_form4_xml_issuer_cik
 
         parsed_filings_info = []
         for f in raw_filings:
@@ -2082,11 +2086,24 @@ class SmartMoneyContinuousPipeline:
                 "FETCHED_AND_PARSED", "FETCHED_NO_RELEVANT_TRANSACTIONS"
             ):
                 raise RuntimeError("SEC_FORM4_PARSE_FAILED")
+            verify_form4_xml_issuer_cik(xml, f.get("cik"), accession_number=accession)
             if self.is_cohort_pilot and parsed_filing.document_type.replace("4A", "4/A") != f["document_type"]:
                 raise RuntimeError("SEC_FORM4_DOCUMENT_TYPE_MISMATCH")
             if parsed_filing.issuer_cik != str(f.get("cik", "")).zfill(10):
                 raise RuntimeError("SEC_FORM4_ISSUER_MISMATCH")
             parsed_filings_info.append((f, xml, accession, parsed_filing))
+
+        for f in raw_filings:
+            if self.repository:
+                if not f.get("accepted_datetime"):
+                    raise RuntimeError("SEC_PUBLIC_AVAILABILITY_MISSING")
+                self.repository.save_raw_filing(f, conn=conn, enforce_issuer_cik_guard=True)
+                self.repository.save_availability(
+                    f["accession_number"], f["accepted_datetime"], source="SEC_INDEX",
+                    source_reference=f.get("source_url"), conn=conn,
+                )
+
+        for f, xml, accession, parsed_filing in parsed_filings_info:
             if parsed_filing.transactions:
                 for tx in parsed_filing.transactions:
                     if not tx.issuer_symbol:

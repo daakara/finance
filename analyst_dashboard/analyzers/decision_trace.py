@@ -34,6 +34,7 @@ class DecisionTraceEngine:
         asset_class: Optional[Any] = None,
         has_fund_profile: bool = True,
         fundamental_provenance: Optional[Dict[str, Any]] = None,
+        verified_fundamental_data: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Construct the comprehensive Decision Trace tree."""
         clean_sym = symbol.upper().strip()
@@ -221,10 +222,10 @@ class DecisionTraceEngine:
                     "status": tech_pillar.get("status", "neutral"),
                 },
                 "fundamentals": {
-                    "piotroski": factor_scores.get("piotroskiFScore") if factor_scores else None,
-                    "qualityScore": factor_scores.get("qualityScore") if factor_scores else None,
-                    "growthScore": factor_scores.get("growthScore") if factor_scores else None,
-                    "valuationScore": factor_scores.get("valuationScore") if factor_scores else None,
+                    "piotroski": (verified_fundamental_data.get("piotroski_f") if verified_fundamental_data.get("piotroski_f") is not None else verified_fundamental_data.get("piotroskiFScore")) if (has_fundamentals and isinstance(verified_fundamental_data, dict)) else (factor_scores.get("piotroskiFScore") if factor_scores else None),
+                    "qualityScore": verified_fundamental_data.get("qualityScore") if (has_fundamentals and isinstance(verified_fundamental_data, dict)) else (factor_scores.get("qualityScore") if factor_scores else None),
+                    "growthScore": verified_fundamental_data.get("growthScore") if (has_fundamentals and isinstance(verified_fundamental_data, dict)) else (factor_scores.get("growthScore") if factor_scores else None),
+                    "valuationScore": verified_fundamental_data.get("valuationScore") if (has_fundamentals and isinstance(verified_fundamental_data, dict)) else (factor_scores.get("valuationScore") if factor_scores else None),
                     "score": fund_pillar.get("score"),
                     "status": fund_pillar.get("status", "unavailable"),
                 },
@@ -233,6 +234,8 @@ class DecisionTraceEngine:
                     "hasCongressBuy": smart_money.get("has_congress_buy", False) if smart_money else False,
                     "hasInsiderBuy": smart_money.get("has_insider_buy", False) if smart_money else False,
                     "hasOptionsFlow": smart_money.get("has_options_flow", False) if smart_money else False,
+                    "certifiedFilingsCount": smart_money.get("certified_filings_count", smart_money.get("filings_count", 0)) if smart_money else 0,
+                    "parsedTransactionsCount": smart_money.get("parsed_transactions_count", 0) if smart_money else 0,
                     "secForm4Count": len(smart_money.get("secForm4Trades", [])) if smart_money and isinstance(smart_money.get("secForm4Trades"), list) and len(smart_money.get("secForm4Trades", [])) > 0 else (len(smart_money.get("secInsiderTrades", [])) if smart_money and isinstance(smart_money.get("secInsiderTrades"), list) and len(smart_money.get("secInsiderTrades", [])) > 0 else (len(smart_money.get("sec_insider_trades", [])) if smart_money and isinstance(smart_money.get("sec_insider_trades"), list) and len(smart_money.get("sec_insider_trades", [])) > 0 else (smart_money.get("sec_form4_count", 0) if smart_money else 0))),
                     "optionsFlowCount": len(smart_money.get("optionsFlow", [])) if smart_money and isinstance(smart_money.get("optionsFlow"), list) else (len(smart_money.get("options_flow", [])) if smart_money and isinstance(smart_money.get("options_flow"), list) else 0),
                     "congressTradesCount": len(smart_money.get("congressTrades", [])) if smart_money and isinstance(smart_money.get("congressTrades"), list) else (len(smart_money.get("congress_trades", [])) if smart_money and isinstance(smart_money.get("congress_trades"), list) else 0),
