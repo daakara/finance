@@ -54,18 +54,45 @@ def test_load_manifest_rejects_noncanonical():
         temp_path.unlink(missing_ok=True)
 
 
-def test_max_completed_session_default_backward_compatible():
-    """Verify default max_completed_session preserves 2026-10-19."""
+def test_max_completed_session_resolves_dynamically_from_xnys():
+    """Verify default completed session resolves dynamically via XNYS + post-close buffer."""
+    from datetime import datetime, timezone
+    from unittest.mock import patch
+
     adapter = AlpacaHistoricalSipIngestionAdapter()
     assert adapter.max_completed_session is None
 
-    # Bars on 2026-11-06 must fail under default 2026-10-19 boundary
+    # Sunday 2026-12-06 -> latest completed XNYS session is Friday 2026-12-04
+    sunday_utc = datetime(2026, 12, 6, 17, 0, tzinfo=timezone.utc)
+    with patch("analyst_dashboard.vcp.session_guard.datetime") as _:
+        pass
+
+    from scripts.ingest_alpaca_historical import get_latest_completed_session
+
+    assert get_latest_completed_session(now_utc=sunday_utc) == date(2026, 12, 4)
+
+    # Bars on 2026-11-06 must succeed when completed session is dynamically resolved on 2026-12-06
+    with patch("scripts.ingest_alpaca_historical.get_latest_completed_session", return_value=date(2026, 12, 4)):
+        bars_nov = [{"t": "2026-11-06T05:00:00Z", "o": 100.0, "h": 105.0, "l": 98.0, "c": 102.0, "v": 1000}]
+        res_ok = AlpacaHistoricalSipIngestionAdapter.validate_bar_series(
+            "AAPL", bars_nov, "2026-11-06", "2026-11-06"
+        )
+        assert res_ok.is_valid
+
+        bars_future = [{"t": "2026-12-07T05:00:00Z", "o": 100.0, "h": 105.0, "l": 98.0, "c": 102.0, "v": 1000}]
+        res_future = AlpacaHistoricalSipIngestionAdapter.validate_bar_series(
+            "AAPL", bars_future, "2026-12-07", "2026-12-07"
+        )
+        assert not res_future.is_valid
+        assert "FUTURE_OR_INCOMPLETE_SESSION_BOUND" in (res_future.rejection_reason or "")
+
+    # Explicit legacy bound override still enforces the caller's cap
     bars_nov = [{"t": "2026-11-06T05:00:00Z", "o": 100.0, "h": 105.0, "l": 98.0, "c": 102.0, "v": 1000}]
-    res_def = AlpacaHistoricalSipIngestionAdapter.validate_bar_series(
-        "AAPL", bars_nov, "2026-11-06", "2026-11-06"
+    res_legacy_cap = AlpacaHistoricalSipIngestionAdapter.validate_bar_series(
+        "AAPL", bars_nov, "2026-11-06", "2026-11-06", max_completed_session=MAX_COMPLETED_SESSION
     )
-    assert not res_def.is_valid
-    assert "FUTURE_OR_INCOMPLETE_SESSION_BOUND" in (res_def.rejection_reason or "")
+    assert not res_legacy_cap.is_valid
+    assert "FUTURE_OR_INCOMPLETE_SESSION_BOUND" in (res_legacy_cap.rejection_reason or "")
 
 
 def test_max_completed_session_override_permits_november():

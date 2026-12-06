@@ -217,6 +217,45 @@ def get_settlement_buffer_minutes() -> int:
         return DEFAULT_SETTLEMENT_BUFFER_MINUTES
 
 
+def resolve_latest_completed_session(
+    now_utc: Optional[datetime] = None,
+    settlement_buffer_minutes: Optional[int] = None,
+    allow_rulebook_fallback: bool = False,
+) -> date:
+    """Resolve the newest XNYS trading session whose post-close settlement buffer has elapsed."""
+    if _NYSE_CAL is None and not allow_rulebook_fallback:
+        raise RuntimeError(
+            "CALENDAR_AUTHORITY_UNAVAILABLE: Authoritative exchange calendar dependency (XNYS) is unavailable."
+        )
+
+    if now_utc is None:
+        now_utc = datetime.now(timezone.utc)
+    elif now_utc.tzinfo is None:
+        now_utc = now_utc.replace(tzinfo=timezone.utc)
+    else:
+        now_utc = now_utc.astimezone(timezone.utc)
+
+    eff_buffer = (
+        settlement_buffer_minutes
+        if settlement_buffer_minutes is not None
+        else get_settlement_buffer_minutes()
+    )
+    anchor_et_date = now_utc.astimezone(US_EASTERN).date()
+
+    for offset in range(15):
+        cand_date = anchor_et_date - timedelta(days=offset)
+        cand_str = cand_date.isoformat()
+        if not is_us_equity_trading_session(cand_str, allow_rulebook_fallback=allow_rulebook_fallback):
+            continue
+        _, s_close_utc, _ = get_session_bounds(cand_str, allow_rulebook_fallback=allow_rulebook_fallback)
+        if s_close_utc + timedelta(minutes=eff_buffer) <= now_utc:
+            return cand_date
+
+    raise RuntimeError(
+        f"NO_COMPLETED_SESSION_FOUND: Unable to resolve a completed XNYS trading session on or before {anchor_et_date.isoformat()}."
+    )
+
+
 def evaluate_natural_session_eligibility(
     session_date: Optional[str] = None,
     now_utc: Optional[datetime] = None,
