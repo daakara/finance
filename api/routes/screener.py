@@ -2193,9 +2193,14 @@ def trigger_natural_vcp_scan(
         )
 
     from analyst_dashboard.vcp.natural_trigger import get_natural_vcp_trigger_service
-    from analyst_dashboard.vcp.session_guard import evaluate_natural_session_eligibility
+    from analyst_dashboard.vcp.session_guard import (
+        evaluate_natural_session_eligibility,
+        resolve_latest_completed_session,
+    )
+    from analyst_dashboard.vcp.tape_hydration import hydrate_vcp_universe_tape
 
     req_date = payload.scheduled_date if payload else None
+    eff_session_date = req_date.strip()[:10] if req_date and str(req_date).strip() else resolve_latest_completed_session().isoformat()
     req_build = payload.universe_build_id if payload else None
     eff_job = (payload.scheduler_job_id if payload and payload.scheduler_job_id else None) or x_scheduler_job_id
     eff_event = (payload.scheduler_event_id if payload and payload.scheduler_event_id else None) or x_scheduler_event_id
@@ -2203,26 +2208,77 @@ def trigger_natural_vcp_scan(
     # Step 3: Server-side exchange-session eligibility & settlement window enforcement
     # Evaluates against authorized published executable universe (INV-U01, INV-U02, INV-U04)
     universe_store = getattr(vcp_scanner_runner, "universe_store", None)
+    hydration_report = None
+
+    # Calendar + settlement check first so weekends/pre-buffer calls fail closed without network I/O
+    calendar_eligibility = evaluate_natural_session_eligibility(
+        session_date=eff_session_date,
+        check_data_freshness=False,
+        universe_symbols=None,
+        universe_build_id=req_build,
+        universe_store=universe_store,
+        market_db=vcp_scanner_runner.market_db,
+    )
+    if not calendar_eligibility.is_eligible:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "status": "REJECTED",
+                "reason": calendar_eligibility.reason,
+                "session_date": calendar_eligibility.session_date,
+                "earliest_execution_utc": calendar_eligibility.earliest_execution_utc,
+                "latest_execution_utc": calendar_eligibility.latest_execution_utc,
+                "coverage_ratio": calendar_eligibility.coverage_ratio,
+                "detail": calendar_eligibility.detail,
+            },
+        )
+
     eligibility = evaluate_natural_session_eligibility(
-        session_date=req_date,
+        session_date=eff_session_date,
         check_data_freshness=True,
         universe_symbols=None,
         universe_build_id=req_build,
         universe_store=universe_store,
         market_db=vcp_scanner_runner.market_db,
     )
+
+    if (
+        not eligibility.is_eligible
+        and eligibility.reason in ("INCOMPLETE_UNIVERSE_COVERAGE", "MISSING_MARKET_DATA")
+        and os.getenv("ALPACA_API_KEY_ID", "").strip()
+        and os.getenv("ALPACA_API_SECRET_KEY", "").strip()
+    ):
+        hydration_report = hydrate_vcp_universe_tape(
+            market_db=vcp_scanner_runner.market_db,
+            universe_store=universe_store,
+            universe_build_id=eligibility.universe_build_id or req_build,
+            symbols_override=eligibility.scannable_symbols,
+            target_session_date=eligibility.session_date,
+        )
+        eligibility = evaluate_natural_session_eligibility(
+            session_date=eligibility.session_date,
+            check_data_freshness=True,
+            universe_symbols=None,
+            universe_build_id=eligibility.universe_build_id or req_build,
+            universe_store=universe_store,
+            market_db=vcp_scanner_runner.market_db,
+        )
+
     if not eligibility.is_eligible:
+        detail_payload: Dict[str, Any] = {
+            "status": "REJECTED",
+            "reason": eligibility.reason,
+            "session_date": eligibility.session_date,
+            "earliest_execution_utc": eligibility.earliest_execution_utc,
+            "latest_execution_utc": eligibility.latest_execution_utc,
+            "coverage_ratio": eligibility.coverage_ratio,
+            "detail": eligibility.detail,
+        }
+        if hydration_report is not None:
+            detail_payload["tape_hydration"] = hydration_report.to_dict()
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={
-                "status": "REJECTED",
-                "reason": eligibility.reason,
-                "session_date": eligibility.session_date,
-                "earliest_execution_utc": eligibility.earliest_execution_utc,
-                "latest_execution_utc": eligibility.latest_execution_utc,
-                "coverage_ratio": eligibility.coverage_ratio,
-                "detail": eligibility.detail,
-            },
+            detail=detail_payload,
         )
 
     trigger_svc = get_natural_vcp_trigger_service()
@@ -2230,14 +2286,17 @@ def trigger_natural_vcp_scan(
     eff_operator_id = (payload.operator_request_id if payload and payload.operator_request_id else None) or x_operator_request_id
 
     try:
-        return trigger_svc.trigger_natural_scan(
-            scheduled_date=req_date,
+        scan_result = trigger_svc.trigger_natural_scan(
+            scheduled_date=eligibility.session_date or eff_session_date,
             universe_build_id=eligibility.universe_build_id or req_build,
             scheduler_job_id=eff_job,
             scheduler_event_id=eff_event,
             operator_request_id=eff_operator_id,
             is_canary=eff_canary,
         )
+        if hydration_report is not None and isinstance(scan_result, dict):
+            scan_result["tape_hydration"] = hydration_report.to_dict()
+        return scan_result
     except RuntimeError as e:
         if "OVERLAPPING_VCP_SCANS_PROHIBITED" in str(e):
             raise HTTPException(

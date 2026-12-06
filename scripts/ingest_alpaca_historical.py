@@ -79,8 +79,22 @@ try:
 except Exception:
     _NYSE_CALENDAR = None
 
-# Maximum authorized completed exchange session for Sprint 2 Bounded Expansion
+# Legacy default retained for backward-compatible imports; runtime defaults resolve dynamically via XNYS.
 MAX_COMPLETED_SESSION = date(2026, 10, 19)
+
+
+def get_latest_completed_session(
+    now_utc: Optional[datetime] = None,
+    settlement_buffer_minutes: Optional[int] = None,
+) -> date:
+    """Resolve the newest completed XNYS trading session with post-close settlement buffer elapsed."""
+    from analyst_dashboard.vcp.session_guard import resolve_latest_completed_session
+
+    return resolve_latest_completed_session(
+        now_utc=now_utc,
+        settlement_buffer_minutes=settlement_buffer_minutes,
+        allow_rulebook_fallback=False,
+    )
 
 
 def is_nyse_trading_session(session_date: date) -> Tuple[bool, Optional[str]]:
@@ -557,7 +571,7 @@ class AlpacaHistoricalSipIngestionAdapter:
                 structural_quality=StructuralQuality.CORRUPT,
             )
 
-        effective_max = max_completed_session or MAX_COMPLETED_SESSION
+        effective_max = max_completed_session or get_latest_completed_session()
         if end_d > effective_max:
             return BarValidationResult(
                 is_valid=False,
@@ -969,7 +983,7 @@ class AlpacaHistoricalSipIngestionAdapter:
         manifest_path: Path,
         symbols_override: Optional[List[str]] = None,
         start_date: str = "2025-09-15",
-        end_date: str = "2026-10-19",
+        end_date: Optional[str] = None,
         apply_writes: bool = False,
         db_path: Optional[str] = None,
         max_candidates: Optional[int] = None,
@@ -981,7 +995,8 @@ class AlpacaHistoricalSipIngestionAdapter:
         candidate symbol validation against manifest, adjustment compatibility inspection,
         and honest batch outcome calculation.
         """
-        effective_max = max_completed_session or self.max_completed_session or MAX_COMPLETED_SESSION
+        effective_max = max_completed_session or self.max_completed_session or get_latest_completed_session()
+        end_date = end_date or effective_max.isoformat()
 
         # Validate dates against maximum completed session
         try:
@@ -1524,8 +1539,8 @@ def parse_args(args: Optional[List[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--end-date",
         type=str,
-        default="2026-10-19",
-        help="Inclusive end date (YYYY-MM-DD, completed trading session).",
+        default=None,
+        help="Inclusive end date (YYYY-MM-DD, completed trading session). Defaults to latest completed XNYS session.",
     )
     parser.add_argument(
         "--max-candidates",
@@ -1555,7 +1570,7 @@ def parse_args(args: Optional[List[str]] = None) -> argparse.Namespace:
         "--max-completed-session",
         type=str,
         default=None,
-        help="Optional upper bound for completed session (YYYY-MM-DD). Defaults to 2026-10-19.",
+        help="Optional upper bound for completed session (YYYY-MM-DD). Defaults to latest completed XNYS session + post-close buffer.",
     )
     return parser.parse_args(args)
 
