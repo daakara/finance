@@ -177,11 +177,11 @@
     },
     "analyst_dashboard/smart_money/continuous_pipeline.py": {
       "operation": "M",
-      "originating_pr_number": 380,
+      "originating_pr_number": 385,
       "originating_commit": "823536ebe5e4b3e92b3382f3f3ec2d7a71e3642d",
-      "governing_requirement": "PR #380: verify XML issuerCik before DB writes in continuous pipeline (#165)",
-      "sha256": "531d2f276b7f6dfffe1057dfbf490f82b3905a80c6abedcb49f37c7f7040b27f",
-      "size_bytes": 132068
+      "governing_requirement": "PR #385: allow Batch 2 manifest retrieval 268 ceiling in ContinuousOutboundSession (#165)",
+      "sha256": "440459e1752471b3e444b8ac28d62be3e499ae0843bd8c6681d512751683af92",
+      "size_bytes": 132640
     },
     "analyst_dashboard/smart_money/historical_backfill.py": {
       "operation": "M",
@@ -1237,10 +1237,10 @@
     },
     "tests/test_expansion_manifest_retrieval.py": {
       "operation": "A",
-      "sha256": "6f99e1a36c082e55f7b3deaa60e27b21af9d65578909725ce742598e8b984eeb",
-      "size_bytes": 21251,
-      "originating_pr_number": 384,
-      "governing_requirement": "PR #384: Batch 2 243-target retrieval manifest, 268 ceiling, and ADM 4/A hold (#165)"
+      "sha256": "98f72627bd6c4a453a54394d6260a1c7027d5cf9c66f438cd171920fa2296a5e",
+      "size_bytes": 26543,
+      "originating_pr_number": 385,
+      "governing_requirement": "PR #385: allow Batch 2 manifest retrieval 268 ceiling in ContinuousOutboundSession (#165)"
     },
     "analyst_dashboard/data/market_db.py": {
       "operation": "M",
