@@ -1072,11 +1072,11 @@
       "size_bytes": 725
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "sha256": "e681bad8ad59cc0ef2d2b5ca8a31cbfe66b3b2be48bcade3427a1da9dd35dbe5",
+      "sha256": "81e18c6f0446feb9c15abafbb63f353e0af50b5b21bd51045144f0e52a96bfb9",
       "status": "modified",
-      "pr": 386,
+      "pr": 388,
       "note": "PR #386 APPROVED_PRS (#165)",
-      "size_bytes": 58471,
+      "size_bytes": 58476,
       "originating_pr_number": 387,
       "governing_requirement": "PR #386: NVDA evidence display fixes and Radar/Analytics parity (#165)"
     },
