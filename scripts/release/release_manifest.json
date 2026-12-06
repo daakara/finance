@@ -1217,10 +1217,13 @@
       "governing_requirement": "PR #377: mocked SEC tests for 24h holdback, ledger preservation, and cutoff stability (#165)"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "sha256": "4bb98fb042509e62a8ac938d156c52046362656aac46417c2374cf0b13df2e0b",
+      "sha256": "91b771555e7ea590edfaa3e0397a9737ad3b516329d6f7d2ad19e080cd2e42a2",
       "status": "modified",
       "pr": 384,
-      "note": "PR #384 Batch 2 243-target retrieval manifest (#165)"
+      "note": "PR #384 Batch 2 243-target retrieval manifest (#165)",
+      "size_bytes": 58461,
+      "originating_pr_number": 385,
+      "governing_requirement": "PR #385: allow Batch 2 manifest retrieval 268 ceiling in ContinuousOutboundSession (#165)"
     },
     "tests/test_nvda_retained_window_pg16.py": {
       "sha256": "9c048959636f4d37030d8169f856a471b7b8a7a939dbc8b7e480ddac430ccba3",
