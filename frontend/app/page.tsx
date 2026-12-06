@@ -834,7 +834,7 @@ function TerminalContent() {
                         }
                         return String(raw);
                       };
-                      return `Readiness input: $${canonicalPreflightInputs.currentPrice.toFixed(2)}. Setup reference: ${data?.analysisReferencePrice ?? "unavailable"} (${data?.analysisReferenceSource ?? "source unavailable"}; ${data?.analysisReferenceDate ?? "timestamp unavailable"}). Market observation: ${data?.liveSpotPrice ?? "unavailable"} (${data?.liveFreshness ?? "unavailable"}; observed ${formatObservedAt(data?.liveObservedAt)}). Plan evaluation: ${data?.optimalExecution?.eval_price ?? "unavailable"}. Prices can have different observation times; no shared snapshot is certified here.`;
+                      return `Readiness input: $${canonicalPreflightInputs.currentPrice.toFixed(2)}. Price basis: ${data?.priceBasis ?? "unavailable"}. Setup reference: ${data?.analysisReferencePrice ?? "unavailable"} (${data?.analysisReferenceSource ?? "source unavailable"}; ${data?.analysisReferenceDate ?? "timestamp unavailable"}). Market observation: ${data?.liveSpotPrice ?? "unavailable"} (${data?.liveFreshness ?? "unavailable"}; observed ${formatObservedAt(data?.liveObservedAt)}). Plan evaluation: ${data?.optimalExecution?.eval_price ?? "unavailable"}. Prices can have different observation times; no shared snapshot is certified here.`;
                     })()}
                     isDrawerExpanded={isPreflightDrawerExpanded}
                     onToggleDrawer={setIsPreflightDrawerExpanded}

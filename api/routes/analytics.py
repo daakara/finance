@@ -252,18 +252,170 @@ def _build_smart_money_confluence_inputs(
         return {"status": "neutral"}
 
     # Verified signal inputs for frozen ConfluenceEngine
-    sec_sub_txs = (res.get("subdomains", {}).get("sec_form_4", {}).get("effective_transactions"))
+    sec_sub = res.get("subdomains", {}).get("sec_form_4", {}) if isinstance(res.get("subdomains"), dict) else {}
+    sec_sub_txs = sec_sub.get("effective_transactions")
     sec_records = sec_sub_txs if isinstance(sec_sub_txs, list) else res.get("sec_insider_trades", [])
+    net_val_usd = float(sec_sub.get("net_value_usd") or 0.0)
+    cert_wm = (live_sec or {}).get("certified_watermark") or sec_sub.get("certified_watermark") or res.get("certified_watermark")
     return {
         "has_insider_buy": res.get("has_insider_buy", False),
         "has_insider_sell": res.get("has_insider_sell", False),
         "insider_value_usd": res.get("insider_value_usd", 0.0),
+        "net_institutional_flow_mil": round(net_val_usd / 1e6, 2),
         "has_congress_buy": res.get("has_congress_buy", False),
         "has_congress_sell": res.get("has_congress_sell", False),
         "has_options_flow": res.get("has_options_flow", False),
         "insider_buy_count_90d": sum(1 for t in sec_records if "PURCHASE" in (t.get("transaction_type") or "").upper() or str(t.get("transaction_code") or "").upper() == "P"),
         "insider_sell_count_90d": sum(1 for t in sec_records if "SALE" in (t.get("transaction_type") or "").upper() or str(t.get("transaction_code") or "").upper() == "S"),
+        "certified_watermark": cert_wm,
     }
+
+
+def resolve_shared_fund_data(
+    factor_snap: Optional[Dict[str, Any]],
+    fund_prov: Optional[Dict[str, Any]],
+) -> Optional[Dict[str, Any]]:
+    """Shared backend rule: populate fundamental_data only when factor provenance is verified."""
+    if not (fund_prov and fund_prov.get("isVerified") and factor_snap):
+        return None
+    return {
+        "qualityScore": factor_snap.get("quality_score"),
+        "piotroski_f": factor_snap.get("piotroski_f"),
+        "growthScore": factor_snap.get("growth_score"),
+        "valuationScore": factor_snap.get("valuation_score"),
+        "roic": factor_snap.get("roic"),
+        "peg": factor_snap.get("peg"),
+        "as_of_date": fund_prov.get("asOfDate") or factor_snap.get("as_of_date"),
+    }
+
+
+def resolve_shared_held_smart_money_inputs(
+    sym: str,
+    *,
+    live_sec: Optional[Dict[str, Any]] = None,
+    smart_data: Optional[Dict[str, Any]] = None,
+) -> Optional[Dict[str, Any]]:
+    """Return non-scoring HELD metadata when Smart Money public scoring is held."""
+    clean_sym = (sym or "").upper().strip()
+    env = live_sec
+    if env is None:
+        try:
+            env = sec_fetcher.get_recent_filings_envelope(clean_sym)
+        except Exception:
+            env = None
+    sec_sub = (smart_data or {}).get("subdomains", {}).get("sec_form_4", {}) if isinstance(smart_data, dict) else {}
+    cov_status = (env or {}).get("coverage_status") or sec_sub.get("coverage_status")
+    cert_wm = (env or {}).get("certified_watermark") or sec_sub.get("certified_watermark")
+    is_hold = (
+        os.environ.get("ARX_CONFLUENCE_INTEGRITY_HOLD", "1") == "1"
+        or bool((env or {}).get("is_pipeline_held"))
+        or bool(cert_wm)
+    )
+    if not is_hold:
+        return None
+    return {
+        "public_scoring_held": True,
+        "smart_money_evidence_state": "HELD",
+        "certified_coverage": bool(cov_status == "COMPLETE" and cert_wm),
+        "certified_watermark": cert_wm,
+    }
+
+
+def annotate_confluence_pillars(
+    confluence_output: Optional[Dict[str, Any]],
+    *,
+    technical_data: Optional[Dict[str, Any]] = None,
+    fundamental_data: Optional[Dict[str, Any]] = None,
+    fundamental_provenance: Optional[Dict[str, Any]] = None,
+    smart_money_data: Optional[Dict[str, Any]] = None,
+    held_smart_money_meta: Optional[Dict[str, Any]] = None,
+    macro_data: Optional[Dict[str, Any]] = None,
+    asset_class: str = "EQUITY",
+) -> Optional[Dict[str, Any]]:
+    """Post-annotate confluence pillars with verification status and cutoff without mutating frozen engine files."""
+    if not isinstance(confluence_output, dict) or not isinstance(confluence_output.get("pillars"), list):
+        return confluence_output
+
+    tech_cutoff = (technical_data or {}).get("observationDate") or (technical_data or {}).get("priceDate")
+    is_fund_exempt = str(asset_class or "EQUITY").upper().strip() == "ETF"
+    fund_cutoff = None if is_fund_exempt else ((fundamental_provenance or {}).get("asOfDate") or (fundamental_data or {}).get("as_of_date"))
+    smart_cutoff = (
+        (smart_money_data or {}).get("certified_watermark")
+        or (smart_money_data or {}).get("as_of_cutoff")
+        or (held_smart_money_meta or {}).get("certified_watermark")
+    )
+    macro_cutoff = (
+        (macro_data or {}).get("as_of_date")
+        or (macro_data or {}).get("macro_observation_available_at")
+        or (macro_data or {}).get("yield_observation_timestamp")
+        or (macro_data or {}).get("credit_observation_timestamp")
+        or (macro_data or {}).get("observationDate")
+        or (macro_data or {}).get("observedAt")
+    )
+
+    for pillar in confluence_output["pillars"]:
+        if not isinstance(pillar, dict):
+            continue
+        key = pillar.get("pillar")
+        status = str(pillar.get("status") or "").lower()
+        detail = str(pillar.get("detail") or "")
+        if key == "TECHNICAL_STRUCTURE":
+            tech_verified = status != "unavailable"
+            pillar["verified"] = tech_verified
+            pillar["verificationStatus"] = "VERIFIED" if tech_verified else "UNVERIFIED"
+            pillar["verificationReason"] = (
+                "Verified daily price and technical structure" if tech_verified else "Technical price bar unavailable"
+            )
+            pillar["evidenceCutoff"] = tech_cutoff
+        elif key == "FUNDAMENTAL_SOLVENCY":
+            exempt = is_fund_exempt or status == "not_applicable"
+            fund_verified = bool((fundamental_provenance or {}).get("isVerified") and fundamental_data is not None and not exempt)
+            pillar["verified"] = fund_verified
+            pillar["verificationStatus"] = "NOT_APPLICABLE" if exempt else ("VERIFIED" if fund_verified else "UNVERIFIED")
+            pillar["verificationReason"] = (
+                "Not applicable (ETF)"
+                if exempt
+                else (
+                    "Verified SEC filing-backed factor snapshot"
+                    if fund_verified
+                    else ((fundamental_provenance or {}).get("reason") or "Verified SEC fundamental filings unavailable for this asset.")
+                )
+            )
+            pillar["evidenceCutoff"] = None if exempt else fund_cutoff
+        elif key == "SMART_MONEY_FLOW":
+            smart_verified = bool(status in ("positive", "warning") or "Foreign ADR" in detail)
+            is_smart_held = bool(
+                not smart_verified
+                and held_smart_money_meta
+                and (
+                    held_smart_money_meta.get("public_scoring_held")
+                    or held_smart_money_meta.get("smart_money_evidence_state") == "HELD"
+                )
+            )
+            pillar["verified"] = smart_verified
+            pillar["verificationStatus"] = "VERIFIED" if smart_verified else ("HELD" if is_smart_held else "UNVERIFIED")
+            if smart_verified:
+                pillar["verificationReason"] = detail
+            elif is_smart_held:
+                pillar["verificationReason"] = (
+                    "Certified Smart Money coverage available; public scoring held"
+                    if held_smart_money_meta.get("certified_coverage")
+                    else "Public Smart Money scoring held"
+                )
+            else:
+                pillar["verificationReason"] = detail
+            pillar["evidenceCutoff"] = smart_cutoff or pillar.get("certifiedWatermark")
+        elif key == "MACRO_SAFETY_FLOOR":
+            macro_verified = bool(macro_data and status != "unavailable")
+            pillar["verified"] = macro_verified
+            pillar["verificationStatus"] = "VERIFIED" if macro_verified else "UNVERIFIED"
+            pillar["verificationReason"] = (
+                "Verified FRED macro telemetry"
+                if macro_verified
+                else "Macro yield curve and credit spread telemetry unavailable"
+            )
+            pillar["evidenceCutoff"] = macro_cutoff
+    return confluence_output
 
 
 def _validate_and_prepare_nvda_form4_envelope(
@@ -496,6 +648,26 @@ def format_sec_confluence_pillar(
         is_held = True
 
     if not is_held:
+        sec_sub = (smart_data.get("subdomains", {}).get("sec_form_4", {}) if (smart_data and isinstance(smart_data.get("subdomains"), dict)) else {})
+        if sec_sub.get("status") == "VERIFIED_SIGNAL":
+            net_val_usd = float(sec_sub.get("net_value_usd") or 0.0)
+            buys = int(sec_sub.get("insider_buy_count") or 0)
+            sells = int(sec_sub.get("insider_sell_count") or 0)
+            f_count = int(smart_data.get("certified_filings_count") or smart_data.get("filings_count") or 0)
+            cached_count = int(smart_data.get("cached_filings_count") or smart_data.get("filings_count") or f_count)
+            tx_count = int(smart_data.get("parsed_transactions_count") or sec_sub.get("observation_count") or 0)
+            target_pillar["filingsCount"] = cached_count
+            target_pillar["cachedFilingsCount"] = cached_count
+            target_pillar["certifiedFilingsCount"] = f_count
+            target_pillar["parsedTransactionsCount"] = tx_count
+            target_pillar["insiderNetFlowUsd"] = round(net_val_usd, 2)
+            net_mil = abs(net_val_usd) / 1e6
+            if net_val_usd < 0:
+                target_pillar["detail"] = f"Insider distribution (-${net_mil:.1f}M insider net flow, {sells} Form 4 sales across {f_count} certified filings / {tx_count} parsed transactions)."
+                target_pillar["plainDetail"] = f"Heavy insider selling: -${net_mil:.1f}M insider net flow across {sells} Form 4 sales ({f_count} certified filings, {tx_count} parsed transactions)."
+            elif net_val_usd > 0:
+                target_pillar["detail"] = f"Insider accumulation (+${net_mil:.1f}M insider net flow, {buys} Form 4 buys across {f_count} certified filings / {tx_count} parsed transactions)."
+                target_pillar["plainDetail"] = f"Insider buying: +${net_mil:.1f}M insider net flow across {buys} Form 4 buys ({f_count} certified filings, {tx_count} parsed transactions)."
         return confluence_output
 
     f_count = int(smart_data.get("filings_count", 0)) if smart_data else 0
@@ -672,12 +844,7 @@ def _build_tactical_setup(
     fund_prov = evaluate_factor_provenance(factor_snap, sym, asset_class=asset_class)
     has_fundamentals = bool(fund_prov.get("isVerified"))
 
-    fund_data = {
-        "qualityScore": factor_snap.get("quality_score"),
-        "piotroski_f": factor_snap.get("piotroski_f"),
-        "growthScore": factor_snap.get("growth_score"),
-        "valuationScore": factor_snap.get("valuation_score"),
-    } if (has_fundamentals and factor_snap) else None
+    fund_data = resolve_shared_fund_data(factor_snap, fund_prov)
 
     # Macro Environment & Difficulty Rating from FRED (Canonical Contract Normalization)
     if macro_inputs is None:
@@ -686,14 +853,25 @@ def _build_tactical_setup(
 
     catalyst_report = market_db.get_catalyst(sym)
 
+    tech_inputs = {**(technicals or {}), **plan, "current_price": cur_price, "observationDate": obs_date}
     conf_output = confluence_engine.calculate_confluence(
         symbol=sym,
-        technical_data={**(technicals or {}), **plan, "current_price": cur_price},
+        technical_data=tech_inputs,
         smart_money_data=smart_data,
         fundamental_data=fund_data,
         catalyst_data=catalyst_report,
         macro_data=macro_inputs,
         fundamental_provenance=fund_prov,
+        asset_class=asset_class,
+    )
+    annotate_confluence_pillars(
+        conf_output,
+        technical_data=tech_inputs,
+        fundamental_data=fund_data,
+        fundamental_provenance=fund_prov,
+        smart_money_data=smart_data,
+        held_smart_money_meta=(resolve_shared_held_smart_money_inputs(sym) if smart_data is None else None),
+        macro_data=macro_inputs,
         asset_class=asset_class,
     )
     conf_score = conf_output.get("confluenceScore", 0.0)
@@ -776,6 +954,7 @@ def _build_tactical_setup(
         "rawConfluenceScore": conf_output.get("rawConfluenceScore"),
         "confluenceCoverageCap": conf_output.get("coverageCap"),
         "confluenceVerifiedPillarCount": conf_output.get("verifiedPillarCount"),
+        "confluencePillars": conf_output.get("pillars"),
         "confluenceIncompleteCoverage": conf_output.get("incompleteCoverage"),
         "confluenceEvidenceConfidence": conf_output.get("evidenceConfidence"),
         "executionStatus": exec_status,
@@ -1919,19 +2098,35 @@ def get_asset_analytics(
                         live_sec=pub_env,
                     )
                     public_form4_active = True
-                    certified_in_window_count = len(pub_env.get("items") or [])
+                    receipt_inv = pub_env.get("receipt_accession_inventory")
+                    if pub_env.get("receipt_inventory_count") is not None:
+                        certified_in_window_count = int(pub_env["receipt_inventory_count"])
+                    elif isinstance(receipt_inv, list):
+                        certified_in_window_count = len(receipt_inv)
+                    else:
+                        certified_in_window_count = len(pub_env.get("items") or [])
+                    parsed_tx_count = len(eff_txs)
                     smart_data["filings_count"] = cached_filings_count
+                    smart_data["cached_filings_count"] = cached_filings_count
+                    smart_data["certified_filings_count"] = certified_in_window_count
                     smart_data["certified_in_window_filings_count"] = certified_in_window_count
+                    smart_data["parsed_transactions_count"] = parsed_tx_count
                     smart_data["certified_watermark"] = pub_env.get("certified_watermark")
                     sec_sub = smart_data.get("subdomains", {}).get("sec_form_4")
                     if isinstance(sec_sub, dict):
                         sec_sub["filings_count"] = cached_filings_count
+                        sec_sub["cached_filings_count"] = cached_filings_count
+                        sec_sub["certified_filings_count"] = certified_in_window_count
                         sec_sub["certified_in_window_filings_count"] = certified_in_window_count
+                        sec_sub["parsed_transactions_count"] = parsed_tx_count
                         sec_sub["certified_watermark"] = pub_env.get("certified_watermark")
                     sec_feed = smart_data.get("feeds", {}).get("sec_form4")
                     if isinstance(sec_feed, dict):
                         sec_feed["filings_count"] = cached_filings_count
+                        sec_feed["cached_filings_count"] = cached_filings_count
+                        sec_feed["certified_filings_count"] = certified_in_window_count
                         sec_feed["certified_in_window_filings_count"] = certified_in_window_count
+                        sec_feed["parsed_transactions_count"] = parsed_tx_count
                         sec_feed["certified_watermark"] = pub_env.get("certified_watermark")
             if not public_form4_active:
                 smart_data = smart_money_engine.assess_symbol(
@@ -1974,26 +2169,41 @@ def get_asset_analytics(
         fund_prov = evaluate_factor_provenance(factor_snap, upper_sym, asset_class=resolved_asset_class)
         has_verified_fundamentals = bool(fund_prov.get("isVerified"))
 
-        fund_data = {
-            "qualityScore": factor_snap.get("quality_score") if (has_verified_fundamentals and factor_snap) else factor_scores.get("qualityScore"),
-            "piotroski_f": factor_snap.get("piotroski_f") if (has_verified_fundamentals and factor_snap) else piotroski,
-            "growthScore": factor_snap.get("growth_score") if (has_verified_fundamentals and factor_snap) else factor_scores.get("growthScore"),
-            "valuationScore": factor_snap.get("valuation_score") if (has_verified_fundamentals and factor_snap) else factor_scores.get("valuationScore"),
-        } if (has_verified_fundamentals and factor_snap) or (resolved_asset_class == "ETF") else None
+        fund_data = resolve_shared_fund_data(factor_snap, fund_prov)
 
+        tech_inputs = {
+            **technicals,
+            **optimal_execution_plan,
+            "current_price": current_price,
+            "observationDate": last_trade_date_str,
+        }
         # Compute Canonical Multi-Factor Confluence (Single Source of Truth)
         confluence_output = confluence_engine.calculate_confluence(
             symbol=upper_sym,
-            technical_data={
-                **technicals,
-                **optimal_execution_plan,
-                "current_price": current_price,
-            },
+            technical_data=tech_inputs,
             smart_money_data=conf_smart_inputs,
             fundamental_data=fund_data,
             catalyst_data=catalyst_report,
             macro_data=macro_inputs,
             fundamental_provenance=fund_prov,
+            asset_class=resolved_asset_class,
+        )
+        annotate_confluence_pillars(
+            confluence_output,
+            technical_data=tech_inputs,
+            fundamental_data=fund_data,
+            fundamental_provenance=fund_prov,
+            smart_money_data=conf_smart_inputs,
+            held_smart_money_meta=(
+                resolve_shared_held_smart_money_inputs(
+                    upper_sym,
+                    live_sec=effective_sec_envelope,
+                    smart_data=smart_data,
+                )
+                if conf_smart_inputs is None
+                else None
+            ),
+            macro_data=macro_inputs,
             asset_class=resolved_asset_class,
         )
 
@@ -2011,6 +2221,7 @@ def get_asset_analytics(
                     _p["filingsCount"] = cached_filings_count
                     _p["certifiedFilingsCount"] = certified_in_window_count
                     _p["cachedFilingsCount"] = cached_filings_count
+                    _p["parsedTransactionsCount"] = int(smart_data.get("parsed_transactions_count") or 0)
                     _p["coverageStatus"] = "COMPLETE"
                     _p["certifiedWatermark"] = effective_sec_envelope.get("certified_watermark")
                     break
@@ -2060,6 +2271,7 @@ def get_asset_analytics(
             security_type=sec_type_val,
             asset_class=resolved_asset_class,
             fundamental_provenance=fund_prov,
+            verified_fundamental_data=fund_data if has_verified_fundamentals else None,
         )
 
         # Step 2: Passive Prospective Recommendation Capture (Zero execution mutation, Fail-closed)
@@ -2253,6 +2465,8 @@ def get_asset_analytics(
             "marketSession": market_price_state.market_session,
             "marketPriceState": market_price_state.to_dict(),
             "priceState": "AVAILABLE",
+            "priceBasis": "LIVE_SPOT" if (live_spot_price and market_price_state.live_freshness == "REALTIME") else "COMPLETED_SESSION_CLOSE",
+            "stopDistanceDenominator": "PLANNED_ENTRY",
             "analysisReferencePrice": current_price,
             "analysisReferenceDate": candles[-1]["time"] if candles else None,
             "analysisReferenceSource": "COMPLETED_SESSION",
@@ -2293,7 +2507,9 @@ def get_asset_analytics(
                     "sec_form4": (smart_data.get("subdomains", {}).get("sec_form_4") if smart_data else None) or {"status": "PIPELINE_PENDING"},
                     "congressional_disclosures": (smart_data.get("subdomains", {}).get("congressional_stock_act") if smart_data else None) or {"status": "PIPELINE_PENDING"},
                 },
-                "filingsCount": smart_data.get("filings_count", 0) if smart_data else 0,
+                "filingsCount": smart_data.get("cached_filings_count", smart_data.get("filings_count", 0)) if smart_data else 0,
+                "cachedFilingsCount": smart_data.get("cached_filings_count", smart_data.get("filings_count", 0)) if smart_data else 0,
+                "certifiedFilingsCount": smart_data.get("certified_filings_count", smart_data.get("filings_count", 0)) if smart_data else 0,
                 **({"certifiedInWindowFilingsCount": smart_data["certified_in_window_filings_count"]} if smart_data and smart_data.get("certified_in_window_filings_count") is not None else {}),
                 "parsedTransactionsCount": smart_data.get("parsed_transactions_count", 0) if smart_data else 0,
                 "congressTrades": smart_data.get("congress_trades", []) if smart_data else [],

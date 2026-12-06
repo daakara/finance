@@ -83,6 +83,7 @@ function RadarContent({ onActiveAssetChange, onHeroAssetChange }: RadarContentPr
     capabilities: RadarCapabilities;
   } | null>(null);
   const [autoRetryNotice, setAutoRetryNotice] = useState<string | null>(null);
+  const [snapshotAsOfDate, setSnapshotAsOfDate] = useState<string | null>(null);
   const abortControllerRef = React.useRef<AbortController | null>(null);
   const retainedVerifiedSnapshotRef = React.useRef<{
     snapshotId: string;
@@ -253,6 +254,7 @@ function RadarContent({ onActiveAssetChange, onHeroAssetChange }: RadarContentPr
         const normCaps = normalizeRadarCapabilities(res.capabilities);
         setCapabilities(normCaps);
         setPopulation(res.population || null);
+        setSnapshotAsOfDate((res as any).snapshotAsOfDate || res.marketDataAsOf || normCaps.VCP?.dataAsOf || null);
 
         const mapped: RadarAsset[] = (res.results || []).map((gem: any) => mapRadarCandidate(gem));
 
@@ -635,7 +637,7 @@ function RadarContent({ onActiveAssetChange, onHeroAssetChange }: RadarContentPr
         decisionContextId: data.decisionId,
         allowedActions: executionStatus === 'DELISTED_SECURITY' ? [] : ["RESEARCH_PROFILE", "ADD_WATCHLIST", "SET_ALERT"],
         screeningEligible: false, // On-demand lookup does not confer universe screening eligibility
-        priceBasis: data.marketPriceState?.analysisReferenceSource?.includes("DAILY") ? "DAILY_CLOSE" : null,
+        priceBasis: (data.priceBasis as any) ?? (data.marketPriceState?.analysisReferenceSource?.includes("DAILY") ? "DAILY_CLOSE" : null),
         priceDate: data.marketPriceState?.analysisReferenceDate || (data as any)?.tradeDate || null,
         opportunityExplanation: validOppExplanation,
         stageClassification: opt?.stage_phase ? `Stage ${opt.stage_phase}` : undefined,
@@ -1629,11 +1631,11 @@ function RadarContent({ onActiveAssetChange, onHeroAssetChange }: RadarContentPr
                   </span>
                 </>
               )}
-              {capabilities.VCP?.dataAsOf && (
+              {(capabilities.VCP?.dataAsOf || snapshotAsOfDate) && (
                 <>
                   <span className="text-slate-600">•</span>
-                  <span className="text-[var(--text-2)]">
-                    Data As Of: <strong className="text-[var(--text-1)]">{capabilities.VCP.dataAsOf}</strong>
+                  <span className="text-[var(--text-2)]" data-testid="radar-snapshot-as-of">
+                    Snapshot As Of: <strong className="text-[var(--text-1)]">{capabilities.VCP?.dataAsOf || snapshotAsOfDate}</strong>
                   </span>
                 </>
               )}

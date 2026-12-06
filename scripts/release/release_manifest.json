@@ -1,7 +1,7 @@
 {
   "release_candidate_commit": "693ea46d53c151cda20fd526253ef64d5fcee09b",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 179,
+  "total_files": 181,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -63,11 +63,10 @@
     },
     "analyst_dashboard/analyzers/smart_money.py": {
       "operation": "M",
-      "originating_pr_number": 379,
-      "originating_commit": "8f20b946",
-      "governing_requirement": "PR #379: bind load_scope_excluded_accessions to sec_cik in evaluate_smart_money_feeds (#165)",
-      "sha256": "9e23d952cce30696ead0eec5eee191c3eeb94d2e4a0eb4cb8e149a25f1232233",
-      "size_bytes": 203699
+      "originating_pr_number": 386,
+      "governing_requirement": "PR #386: separate receipt-certified, cached, and parsed counts across SmartMoneyEngine (#165)",
+      "sha256": "ccef3e3b82881b42c15e0e55149a5a361d7fdd8d872786a77fb27bf0c3d8d2be",
+      "size_bytes": 205559
     },
     "analyst_dashboard/corporate_events.py": {
       "operation": "M",
@@ -240,10 +239,11 @@
       "size_bytes": 15605
     },
     "api/routes/analytics.py": {
-      "sha256": "b01eeed8e1bb539c96d92783cf32b6b594d733f5026a58f1cd2506a4d5984705",
+      "sha256": "10fc2158e56312ba2f0cfc91cf3454e6cb454630687e424df4667f9e2e721771",
+      "size_bytes": 125260,
       "status": "modified",
-      "pr": 376,
-      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
+      "pr": 386,
+      "note": "PR #386 NVDA insider net flow, 16/17/47 receipt-certified count distinction, per-pillar metadata parity, and price/stop basis"
     },
     "api/routes/market.py": {
       "operation": "M",
@@ -263,11 +263,10 @@
     },
     "api/routes/screener.py": {
       "operation": "M",
-      "originating_pr_number": 345,
-      "originating_commit": "ad0108205ac78562a429c79b75842e0d1ba7df63",
-      "governing_requirement": "PR #348: Offline PARTIAL Smart Money preview snapshot, gap reconciliation, and activation/rollback (Issue #165)",
-      "sha256": "f6fd5cb8d64c536353eeaf0afb8bc536b9da00b3f2539b4a238ecc61b71c9b8d",
-      "size_bytes": 144014
+      "originating_pr_number": 386,
+      "governing_requirement": "PR #386: Radar/Analytics parity helpers, per-pillar metadata, snapshotAsOfDate, and FOX 26-filing support (#165)",
+      "sha256": "d9547401c17fcca895cc0e8cac58f5804d37ef4bfb21d4b98c3add6f0851704c",
+      "size_bytes": 144910
     },
     "data/research/sourced_fundamentals/raw/CIK0001045810/CIK0001045810_companyfacts.json": {
       "operation": "A",
@@ -351,19 +350,17 @@
     },
     "frontend/app/page.tsx": {
       "operation": "M",
-      "originating_pr_number": 329,
-      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
-      "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
-      "sha256": "2dad838473f858884b4637dc70878b1109524dd4166722ee8c36518dac22cf69",
-      "size_bytes": 58609
+      "originating_pr_number": 386,
+      "governing_requirement": "PR #386: expose API-supplied priceBasis in Asset Detail readiness bar",
+      "sha256": "9b34ee29fe48e58277bade8b458369b4efca3b41c5867b1b35559f8c19e35d64",
+      "size_bytes": 58660
     },
     "frontend/app/radar/page.tsx": {
       "operation": "M",
-      "originating_pr_number": 356,
-      "originating_commit": "ee12afa36f0fce5e24bbc45261e7e14bf4369e48",
-      "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
-      "sha256": "1cce261e002ba4e3ee77752cedd8ee96cd575eef86a0b4df7a284571b9df3852",
-      "size_bytes": 142578
+      "originating_pr_number": 386,
+      "governing_requirement": "PR #386: display snapshotAsOfDate and API-supplied priceBasis on Radar",
+      "sha256": "24be86d85cd049e41b97d6af7ce7a5ab4709e919adb9f79ff69e3c602d57ef68",
+      "size_bytes": 142887
     },
     "frontend/app/screener/page.tsx": {
       "operation": "M",
@@ -666,10 +663,11 @@
       "size_bytes": 2824
     },
     "frontend/lib/api.ts": {
-      "sha256": "c3962ae14a82cd9adc7ff89e6e909c1295075b20f27e43f85e40456795983292",
+      "sha256": "ce1141cbcce9a184f12b7bdbafe50b13db25b73420b1283d806a9b2fa30dd17f",
       "status": "modified",
-      "pr": 376,
-      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
+      "pr": 386,
+      "note": "PR #386 ConfluencePillar verification metadata, AnalyticsResponse priceBasis/stopDistanceDenominator, and ScreenerResponse snapshotAsOfDate",
+      "size_bytes": 205160
     },
     "frontend/lib/assessmentEngine.ts": {
       "operation": "M",
@@ -1217,13 +1215,13 @@
       "governing_requirement": "PR #377: mocked SEC tests for 24h holdback, ledger preservation, and cutoff stability (#165)"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "sha256": "91b771555e7ea590edfaa3e0397a9737ad3b516329d6f7d2ad19e080cd2e42a2",
+      "sha256": "b0b5f89ab389f5bbc1cdd81c50a02bb45a5525a044dccd32efadd3df2e1661a1",
       "status": "modified",
-      "pr": 384,
-      "note": "PR #384 Batch 2 243-target retrieval manifest (#165)",
-      "size_bytes": 58461,
-      "originating_pr_number": 385,
-      "governing_requirement": "PR #385: allow Batch 2 manifest retrieval 268 ceiling in ContinuousOutboundSession (#165)"
+      "pr": 386,
+      "note": "PR #386 APPROVED_PRS (#165)",
+      "size_bytes": 58466,
+      "originating_pr_number": 386,
+      "governing_requirement": "PR #386: NVDA evidence display fixes and Radar/Analytics parity (#165)"
     },
     "tests/test_nvda_retained_window_pg16.py": {
       "sha256": "9c048959636f4d37030d8169f856a471b7b8a7a939dbc8b7e480ddac430ccba3",
@@ -1268,10 +1266,10 @@
     },
     "analyst_dashboard/analyzers/decision_trace.py": {
       "operation": "M",
-      "sha256": "784ec1980b5e9030f4571f8c6134e5330bf49657537eaf69c0f0b7c2a0e43b1b",
-      "size_bytes": 18314,
-      "originating_pr_number": 375,
-      "governing_requirement": "PR #375: expose setupValid/setupValidity/stopOutScope and prevent delayed/hypothetical stop-out labels in decisionTrace (#165)"
+      "sha256": "8b779e80a48189f7fce79021d6182a96270ab48297a0314f3284aa93915c4141",
+      "size_bytes": 19256,
+      "originating_pr_number": 386,
+      "governing_requirement": "PR #386: verified-only 10-Q fundamentals and separate certified/parsed Smart Money counts in decisionTrace (#165)"
     },
     "tests/test_setup_validity_and_stop_out_context.py": {
       "operation": "A",
@@ -1391,6 +1389,20 @@
       "governing_requirement": "PR #384: Batch 2 243-target retrieval manifest, 268 ceiling, and ADM 4/A hold (#165)",
       "sha256": "dd0be14c531304239800f786ea38f8a0853fa76fa6f91bd19a89d080c3b3c020",
       "size_bytes": 90998
+    },
+    "tests/test_nvda_evidence_display_and_radar_parity.py": {
+      "operation": "A",
+      "sha256": "42b21f28ddce1fe1abd398334ffd9d6aa40e21b197a9bfea306ce42fe4719567",
+      "size_bytes": 30034,
+      "originating_pr_number": 386,
+      "governing_requirement": "PR #386: NVDA 16/17/47 receipt-inventory fixture, verified 10-Q trace/scoring, Radar/Analytics parity, FOX 26-filing case, and price/stop basis regressions (#165)"
+    },
+    "frontend/components/__tests__/NvdaEvidenceDisplayContract.test.tsx": {
+      "operation": "A",
+      "originating_pr_number": 386,
+      "governing_requirement": "PR #386: Vitest regression verifying API-supplied insider net flow label, 16/17/47 counts, priceBasis, and snapshotAsOfDate",
+      "sha256": "43eeb04e38a5181813f2dc1958cb14218af84c245ce295e88db9ce97da7836ab",
+      "size_bytes": 5590
     }
   },
   "qualification_framework_files": {
@@ -1400,9 +1412,9 @@
       "description": "Release qualification module: rq01_candidate_identity.py"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "description": "Hardened diff integrity validation with approved PR registry through PR #380 (incl. #364, #369..#379)",
-      "sha256": "91b771555e7ea590edfaa3e0397a9737ad3b516329d6f7d2ad19e080cd2e42a2",
-      "size_bytes": 58461
+      "description": "Hardened diff integrity validation with approved PR registry through PR #386 (incl. #364, #369..#385)",
+      "sha256": "b0b5f89ab389f5bbc1cdd81c50a02bb45a5525a044dccd32efadd3df2e1661a1",
+      "size_bytes": 58466
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",

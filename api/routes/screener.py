@@ -1501,91 +1501,107 @@ def run_screener_get(
                 rvol_val = "N/A"
                 short_float_val = "N/A"
             else:
+                from analyst_dashboard.data.sec_edgar_fetcher import is_nvda_form4_public_scoring_enabled
                 from analyst_dashboard.smart_money.radar_adapter import RadarSmartMoneyAdapter
+                from api.routes.analytics import (
+                    KNOWN_ETFS,
+                    _build_smart_money_confluence_inputs,
+                    _validate_and_prepare_nvda_form4_envelope,
+                    annotate_confluence_pillars,
+                    resolve_shared_fund_data,
+                    resolve_shared_held_smart_money_inputs,
+                    sec_fetcher,
+                )
+
                 confluence_hold = os.environ.get("ARX_CONFLUENCE_INTEGRITY_HOLD", "1") == "1"
-                if confluence_hold:
-                    # Invariant (Phase 4): ARX_CONFLUENCE_INTEGRITY_HOLD is active by default.
-                    # Smart Money trades must remain empty for scoring to guarantee zero production
-                    # score drift and zero ranking change. ARX_ALLOW_READ_ONLY_SM cannot be used
-                    # as an unauthorized production scoring activation path.
-                    sec_trades = []
-                    sm_evidence_state = "HELD"
-                    sm_adapter_res = {"status": "HELD", "evidence_state": "HELD", "trades": []}
-                else:
+                asset_class_str = "ETF" if sym in KNOWN_ETFS else "EQUITY"
+                days_to_earn = r.get("days_to_earnings")
+
+                smart_data = None
+                sm_evidence_state = "HELD" if confluence_hold else "UNAVAILABLE"
+                if is_nvda_form4_public_scoring_enabled(sym):
+                    sec_env = sec_fetcher.get_recent_filings_envelope(sym)
+                    pub_env, pub_err = _validate_and_prepare_nvda_form4_envelope(sym, sec_env)
+                    if pub_err is None and pub_env is not None and pub_env.get("status") == "AVAILABLE_WITH_RESULTS":
+                        smart_data = _build_smart_money_confluence_inputs(
+                            sym,
+                            asset_class=asset_class_str,
+                            include_curated=False,
+                            live_sec=pub_env,
+                        )
+                        if smart_data is not None:
+                            sm_evidence_state = "VERIFIED"
+
+                if smart_data is None and not confluence_hold:
                     sm_adapter_res = RadarSmartMoneyAdapter.get_radar_insider_trades(sym, as_of=price_date)
                     sm_evidence_state = sm_adapter_res.get("evidence_state", "UNAVAILABLE")
                     sec_trades = sm_adapter_res.get("trades") or []
-                cong_trades = smart_money_engine.get_congressional_trades(sym)
+                    cong_trades = smart_money_engine.get_congressional_trades(sym)
 
-                # Classify transactions into authentic open-market purchases vs sales via production classifier
-                trade_classification = classify_sec_trades(sec_trades)
-                buy_trades = trade_classification["buy_trades"]
-                sell_trades = trade_classification["sell_trades"]
-                has_insider_buy = trade_classification["has_insider_buy"]
-                has_insider_sell = trade_classification["has_insider_sell"]
-                has_congress = len(cong_trades) > 0
-                insider_val = trade_classification["total_buy_value_usd"]
-                days_to_earn = r.get("days_to_earnings")
+                    # Classify transactions into authentic open-market purchases vs sales via production classifier
+                    trade_classification = classify_sec_trades(sec_trades)
+                    buy_trades = trade_classification["buy_trades"]
+                    sell_trades = trade_classification["sell_trades"]
+                    has_insider_buy = trade_classification["has_insider_buy"]
+                    has_insider_sell = trade_classification["has_insider_sell"]
+                    has_congress = len(cong_trades) > 0
+                    insider_val = trade_classification["total_buy_value_usd"]
 
-                has_any_smart = has_insider_buy or has_insider_sell or has_congress
-                smart_data = {
-                    "has_insider_buy": has_insider_buy,
-                    "has_insider_sell": has_insider_sell,
-                    "insider_value_usd": insider_val if has_insider_buy else 0.0,
-                    "insider_name": (buy_trades[0].get("reporting_owner_name") or buy_trades[0].get("reporting_owner", "")) if has_insider_buy else ((sell_trades[0].get("reporting_owner_name") or sell_trades[0].get("reporting_owner", "")) if has_insider_sell else ""),
-                    "has_congress_buy": has_congress,
-                    "has_options_flow": False,
-                    "insider_buy_count_90d": len(buy_trades),
-                    "insider_sell_count_90d": len(sell_trades),
-                    "smart_money_evidence_state": sm_adapter_res.get("evidence_state", "UNAVAILABLE"),
-                } if has_any_smart else None
-    
-                # Authoritative factor snapshot from market database & strict provenance
-                from api.routes.analytics import KNOWN_ETFS
-                asset_class_str = "ETF" if sym in KNOWN_ETFS else "EQUITY"
+                    has_any_smart = has_insider_buy or has_insider_sell or has_congress
+                    smart_data = {
+                        "has_insider_buy": has_insider_buy,
+                        "has_insider_sell": has_insider_sell,
+                        "insider_value_usd": insider_val if has_insider_buy else 0.0,
+                        "net_institutional_flow_mil": round((trade_classification.get("total_buy_value_usd", 0.0) - trade_classification.get("total_sell_value_usd", 0.0)) / 1e6, 2),
+                        "insider_name": (buy_trades[0].get("reporting_owner_name") or buy_trades[0].get("reporting_owner", "")) if has_insider_buy else ((sell_trades[0].get("reporting_owner_name") or sell_trades[0].get("reporting_owner", "")) if has_insider_sell else ""),
+                        "has_congress_buy": has_congress,
+                        "has_options_flow": False,
+                        "insider_buy_count_90d": len(buy_trades),
+                        "insider_sell_count_90d": len(sell_trades),
+                        "smart_money_evidence_state": sm_adapter_res.get("evidence_state", "UNAVAILABLE"),
+                    } if has_any_smart else None
+
+                # Authoritative factor snapshot from market database & strict provenance (shared with Detail)
                 factor_snap = market_db.get_factor_snapshot(sym)
                 fund_prov = evaluate_factor_provenance(factor_snap, sym, asset_class=asset_class_str)
                 has_verified_funds = bool(fund_prov.get("isVerified"))
-
-                q_score = factor_snap.get("quality_score") if (factor_snap and factor_snap.get("quality_score") is not None) else (float(r.get("quality_score")) if r.get("quality_score") is not None else None)
-                g_score = factor_snap.get("growth_score") if (factor_snap and factor_snap.get("growth_score") is not None) else (float(r.get("growth_score")) if r.get("growth_score") is not None else None)
-                v_score = factor_snap.get("valuation_score") if (factor_snap and factor_snap.get("valuation_score") is not None) else (float(r.get("valuation_score")) if r.get("valuation_score") is not None else None)
-                pio_f = factor_snap.get("piotroski_f") if (factor_snap and factor_snap.get("piotroski_f") is not None) else (int(r.get("piotroski_f")) if r.get("piotroski_f") is not None else None)
-                res_roic = factor_snap.get("roic") if (factor_snap and factor_snap.get("roic") is not None) else roic_val
-                res_peg = factor_snap.get("peg") if (factor_snap and factor_snap.get("peg") is not None) else (float(r.get("peg_ratio")) if r.get("peg_ratio") is not None else None)
-
-                fund_data = {
-                    "qualityScore": q_score,
-                    "growthScore": g_score,
-                    "valuationScore": v_score,
-                    "piotroski_f": pio_f,
-                    "roic": res_roic,
-                    "peg": res_peg,
-                } if (has_verified_funds or asset_class_str == "ETF") and any(v is not None for v in [q_score, g_score, v_score, pio_f, res_roic, res_peg]) else None
+                fund_data = resolve_shared_fund_data(factor_snap, fund_prov)
 
                 cat_report = market_db.get_catalyst(sym)
                 if not cat_report and days_to_earn is not None:
                     cat_report = {"days_to_earnings": days_to_earn}
 
+                tech_inputs = {
+                    **(technicals or {}),
+                    **execution,
+                    "executionStatus": execution_status,
+                    "riskRewardRatio": rr_ratio,
+                    "setup_pattern": setup_pat,
+                    "stage_phase": execution.get("stage_phase") or ("Stage 2 Breakout" if execution_status == "IN_BUY_ZONE" else "Institutional Accumulation"),
+                    "rsi_14": (technicals or {}).get("rsi_14") or execution.get("rsi_14"),
+                    "stop_loss": stop_loss,
+                    "current_price": current_price,
+                    "observationDate": price_date,
+                }
                 # Compute multi-factor confluence conviction score
                 confluence_res = confluence_engine.calculate_confluence(
                     symbol=sym,
-                    technical_data={
-                        **(technicals or {}),
-                        **execution,
-                        "executionStatus": execution_status,
-                        "riskRewardRatio": rr_ratio,
-                        "setup_pattern": setup_pat,
-                        "stage_phase": execution.get("stage_phase") or ("Stage 2 Breakout" if execution_status == "IN_BUY_ZONE" else "Institutional Accumulation"),
-                        "rsi_14": (technicals or {}).get("rsi_14") or execution.get("rsi_14"),
-                        "stop_loss": stop_loss,
-                        "current_price": current_price,
-                    },
+                    technical_data=tech_inputs,
                     smart_money_data=smart_data,
                     fundamental_data=fund_data,
                     catalyst_data=cat_report,
                     macro_data=shared_macro,
                     fundamental_provenance=fund_prov,
+                    asset_class=asset_class_str,
+                )
+                annotate_confluence_pillars(
+                    confluence_res,
+                    technical_data=tech_inputs,
+                    fundamental_data=fund_data,
+                    fundamental_provenance=fund_prov,
+                    smart_money_data=smart_data,
+                    held_smart_money_meta=(resolve_shared_held_smart_money_inputs(sym) if smart_data is None else None),
+                    macro_data=shared_macro,
                     asset_class=asset_class_str,
                 )
     
@@ -1717,6 +1733,7 @@ def run_screener_get(
                 "optimalEntryMax": entry_max,
                 "stopLoss": stop_loss,
                 "stopLossPct": round(((stop_loss - current_price) / current_price) * 100, 1) if (stop_loss is not None and current_price is not None and current_price > 0) else None,
+                "stopDistanceDenominator": "DAILY_CLOSE",
                 "takeProfit1": tp1,
                 "takeProfit1Pct": round(((tp1 - current_price) / current_price) * 100, 1) if (tp1 is not None and current_price is not None and current_price > 0) else None,
                 "takeProfit2": tp2,
@@ -1740,8 +1757,10 @@ def run_screener_get(
                 "confluenceReasons": confluence_res["reasons"],
                 "confluenceWarnings": confluence_res["warnings"],
                 "verifiedPillarCount": confluence_res.get("verifiedPillarCount"),
+                "confluencePillars": confluence_res.get("pillars"),
+                "pillars": confluence_res.get("pillars"),
                 "fundamentalProvenance": fund_prov,
-                "pillarBreakdown": confluence_res.get("pillarBreakdown"),
+                "pillarBreakdown": confluence_res.get("pillars"),
                 "liquidityDefense": liq_def,
                 "smartMoneyEvidenceState": sm_evidence_state,
             })
@@ -1910,6 +1929,11 @@ def run_screener_get(
             "universeScope": resolved_universe_id,
             "universeBuildId": resolved_build_id,
             "marketDataAsOf": latest_price_date,
+            "snapshotAsOfDate": (
+                (vcp_snapshot.get("dataAsOf") or (vcp_snapshot.get("freshness") or {}).get("data_as_of") or vcp_snapshot.get("data_as_of"))
+                if isinstance(vcp_snapshot, dict)
+                else None
+            ) or latest_price_date,
             "marketDataOldestAsOf": oldest_price_date,
             "marketDataDistinctDateCount": len(distinct_price_dates),
             "marketDataMixedDates": len(distinct_price_dates) > 1,
@@ -1966,6 +1990,11 @@ def run_screener_get(
             "universeScope": resolved_universe_id,
             "activeUniverseBuildId": resolved_build_id,
             "marketDataAsOf": latest_price_date,
+            "snapshotAsOfDate": (
+                (vcp_snapshot.get("dataAsOf") or (vcp_snapshot.get("freshness") or {}).get("data_as_of") or vcp_snapshot.get("data_as_of"))
+                if isinstance(vcp_snapshot, dict)
+                else None
+            ) or latest_price_date,
             "marketDataOldestAsOf": oldest_price_date,
             "marketDataMixedDates": len(distinct_price_dates) > 1,
             "marketDataTimestamp": latest_price_date,

@@ -705,11 +705,17 @@ export interface ConfluencePillar {
   filingsCount?: number;
   certifiedFilingsCount?: number;
   cachedFilingsCount?: number;
+  parsedTransactionsCount?: number;
+  insiderNetFlowUsd?: number;
   pointContribution?: number;
   certifiedWatermark?: string | null;
   latestFilingDate?: string | null;
   coverageStatus?: string;
   issuerSupportStatus?: string | null;
+  verified?: boolean;
+  verificationStatus?: string;
+  verificationReason?: string;
+  evidenceCutoff?: string | null;
 }
 
 export interface ConfluenceData {
@@ -766,6 +772,8 @@ export interface AnalyticsResponse {
   marketSession?: string;
   marketPriceState?: MarketPriceState;
   priceState?: "AVAILABLE" | "DATA_UNAVAILABLE";
+  priceBasis?: string | null;
+  stopDistanceDenominator?: string | null;
   analysisReferencePrice?: number | null;
   analysisReferenceDate?: string | null;
   analysisReferenceSource?: string;
@@ -1237,6 +1245,7 @@ export interface CandidatePopulationModel {
   stage4RecordCount?: number;
   stageUnresolvedRecordCount?: number;
   marketDataAsOf?: string | null;
+  snapshotAsOfDate?: string | null;
   marketDataOldestAsOf?: string | null;
   marketDataDistinctDateCount?: number;
   marketDataMixedDates?: boolean;
@@ -1268,6 +1277,7 @@ export interface ScreenerResponse {
   nonStage2DiagnosticCount?: number;
   totalEvaluated?: number;
   marketDataAsOf?: string | null;
+  snapshotAsOfDate?: string | null;
   marketDataOldestAsOf?: string | null;
   marketDataMixedDates?: boolean;
   marketDataTimestamp?: string | null;
