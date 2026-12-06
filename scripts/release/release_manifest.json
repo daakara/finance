@@ -1401,8 +1401,8 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "description": "Hardened diff integrity validation with approved PR registry through PR #380 (incl. #364, #369..#379)",
-      "sha256": "4bb98fb042509e62a8ac938d156c52046362656aac46417c2374cf0b13df2e0b",
-      "size_bytes": 58456
+      "sha256": "91b771555e7ea590edfaa3e0397a9737ad3b516329d6f7d2ad19e080cd2e42a2",
+      "size_bytes": 58461
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
