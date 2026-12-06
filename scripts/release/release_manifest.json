@@ -1,7 +1,7 @@
 {
   "release_candidate_commit": "693ea46d53c151cda20fd526253ef64d5fcee09b",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 184,
+  "total_files": 190,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -300,6 +300,20 @@
       "sha256": "3d6db1b4574e9b3eef8940dae2929a177656998df874015262b99319b9cb5028",
       "size_bytes": 60522
     },
+    "analyst_dashboard/vcp/session_guard.py": {
+      "operation": "M",
+      "sha256": "75de354b06303a7376811f5136019f69ce2b2ebcd75a1162253b9e98452072b5",
+      "size_bytes": 34595,
+      "originating_pr_number": 389,
+      "governing_requirement": "PR #389: add shared resolve_latest_completed_session XNYS + post-close buffer helper"
+    },
+    "analyst_dashboard/vcp/tape_hydration.py": {
+      "operation": "A",
+      "sha256": "449b9760d95057166c69c617db87d4be9d787d441876b335a23d3b0cc35244d5",
+      "size_bytes": 20024,
+      "originating_pr_number": 389,
+      "governing_requirement": "PR #389: completed-session Alpaca SIP VCP tape hydration with explicit exception reporting"
+    },
     "api/middleware/api_key_auth.py": {
       "operation": "M",
       "originating_pr_number": 334,
@@ -333,10 +347,10 @@
     },
     "api/routes/screener.py": {
       "operation": "M",
-      "originating_pr_number": 386,
-      "governing_requirement": "PR #386: Radar/Analytics parity helpers, per-pillar metadata, snapshotAsOfDate, and FOX 26-filing support (#165)",
-      "sha256": "d9547401c17fcca895cc0e8cac58f5804d37ef4bfb21d4b98c3add6f0851704c",
-      "size_bytes": 144910
+      "originating_pr_number": 389,
+      "governing_requirement": "PR #389: align POST /vcp/natural-scan pre-scan SIP hydration and scan to shared completed XNYS cutoff",
+      "sha256": "1e4a49fdfae9dac60258e15325ff033c28780f9b2fbeaf39eb14d5743b18c538",
+      "size_bytes": 147648
     },
     "data/research/sourced_fundamentals/raw/CIK0001045810/CIK0001045810_companyfacts.json": {
       "operation": "A",
@@ -1070,13 +1084,20 @@
       "sha256": "6d61077b22293fbb95e0e9dc6c76a1c067461eed0c7f1e9eb1f5722a7975175b",
       "size_bytes": 725
     },
+    "scripts/ingest_alpaca_historical.py": {
+      "operation": "M",
+      "sha256": "676857f947ec90c4f7bc5573cf2f8a7a7d2f9cf50f76d3afb17415d5f729bb58",
+      "size_bytes": 77038,
+      "originating_pr_number": 389,
+      "governing_requirement": "PR #389: replace fixed 2026-10-19 SIP session ceiling with dynamic XNYS completed-session resolution"
+    },
     "scripts/release/rq02_diff_integrity.py": {
-      "sha256": "81e18c6f0446feb9c15abafbb63f353e0af50b5b21bd51045144f0e52a96bfb9",
+      "sha256": "7af79f55adfcaf8d8d2fc068664da912e59b48004ebb6ef05206b81f87d2a0ef",
       "status": "modified",
-      "pr": 388,
-      "note": "PR #386 APPROVED_PRS (#165)",
-      "size_bytes": 58476,
-      "originating_pr_number": 387,
+      "pr": 389,
+      "note": "PR #389 APPROVED_PRS",
+      "size_bytes": 58481,
+      "originating_pr_number": 389,
       "governing_requirement": "PR #386: NVDA evidence display fixes and Radar/Analytics parity (#165)"
     },
     "scripts/research/acquire_nvda_fundamentals.py": {
@@ -1086,6 +1107,13 @@
       "governing_requirement": "Issue #165 / Sprint P3 #231: Bounded acquisition tooling and offline normalizer qualification for NVDA SEC EDGAR fundamentals",
       "sha256": "80ee60f6acfb35a90563e0e3db91650987ea79770a21604180cabda22a667610",
       "size_bytes": 14952
+    },
+    "scripts/run_vcp_supervised_refresh.py": {
+      "operation": "A",
+      "sha256": "16955fed28ba0b317f70e38b966b21c6f903f2e70405695867772ae3cbe06b28",
+      "size_bytes": 14530,
+      "originating_pr_number": 389,
+      "governing_requirement": "PR #389: guarded supervised VCP tape hydration, pre-publication validation, and fenced publication CLI"
     },
     "scripts/smart_money/verify_brkb_unresolved_docs.py": {
       "operation": "A",
@@ -1102,6 +1130,13 @@
       "governing_requirement": "Issue #165 / Sprint P3 #231: Add regression tests for exact Sentry CSP connect-src and Matomo preload removal",
       "sha256": "c8d375baef4836d92df55a84a8d5a92509b13c4a810b119b34c60383087c552b",
       "size_bytes": 7350
+    },
+    "tests/test_alpaca_500_hydration_readiness.py": {
+      "operation": "M",
+      "sha256": "cff9e2a6ffe4d50085cecb442a41f4e664a040c4270e8f085885c68dfb19f05c",
+      "size_bytes": 8914,
+      "originating_pr_number": 389,
+      "governing_requirement": "PR #389: verify dynamic XNYS completed-session default and explicit override in SIP adapter"
     },
     "tests/test_api_key_auth_routing_security.py": {
       "operation": "A",
@@ -1418,6 +1453,13 @@
       "governing_requirement": "PR #348: Offline PARTIAL Smart Money preview snapshot, gap reconciliation, and activation/rollback (Issue #165)",
       "sha256": "d09bf2c7401a71b62a4d6c893769f3bb80551b4d4b4320c77a852a2f7f20596e",
       "size_bytes": 112650
+    },
+    "tests/test_vcp_tape_hydration_and_session_cutoff.py": {
+      "operation": "A",
+      "sha256": "71326b7afd4189aa80169f000904d8eb241f7172c47039163e67c2887504e8f0",
+      "size_bytes": 12376,
+      "originating_pr_number": 389,
+      "governing_requirement": "PR #389: tests for completed XNYS cutoff, NVDA/ROKU/TECH/UNKNOWN tape hydration, and natural-scan alignment"
     }
   },
   "qualification_framework_files": {
