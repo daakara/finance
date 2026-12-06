@@ -1,7 +1,7 @@
 {
   "release_candidate_commit": "693ea46d53c151cda20fd526253ef64d5fcee09b",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 181,
+  "total_files": 183,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -239,10 +239,10 @@
       "size_bytes": 15605
     },
     "api/routes/analytics.py": {
-      "sha256": "10fc2158e56312ba2f0cfc91cf3454e6cb454630687e424df4667f9e2e721771",
-      "size_bytes": 125260,
+      "sha256": "4b0b87f9228f1763452c63e4b7fb4236b751dd73b5f6c8aca19c7860981b6825",
+      "size_bytes": 126104,
       "status": "modified",
-      "pr": 386,
+      "pr": 387,
       "note": "PR #386 NVDA insider net flow, 16/17/47 receipt-certified count distinction, per-pillar metadata parity, and price/stop basis"
     },
     "api/routes/market.py": {
@@ -350,10 +350,10 @@
     },
     "frontend/app/page.tsx": {
       "operation": "M",
-      "originating_pr_number": 386,
+      "originating_pr_number": 387,
       "governing_requirement": "PR #386: expose API-supplied priceBasis in Asset Detail readiness bar",
-      "sha256": "9b34ee29fe48e58277bade8b458369b4efca3b41c5867b1b35559f8c19e35d64",
-      "size_bytes": 58660
+      "sha256": "e4018f5972977270a27d602b78faf2a4e734539f8fd39755afd8fb281b9c91e7",
+      "size_bytes": 58945
     },
     "frontend/app/radar/page.tsx": {
       "operation": "M",
@@ -396,11 +396,10 @@
     },
     "frontend/components/AdaptiveTerminal.tsx": {
       "operation": "M",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "originating_pr_number": 387,
       "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "cb6b9ef9cca4dcaf97e063aed73fb42b613b31ecd8c0e76370be33d9b0656b6c",
-      "size_bytes": 14326
+      "sha256": "5254cb1f941f9e0fd83d7a3ed533989286221cf08e8737e51648868d6d860149",
+      "size_bytes": 14425
     },
     "frontend/components/AssetFactorRadar.tsx": {
       "operation": "M",
@@ -452,11 +451,10 @@
     },
     "frontend/components/OptimalEntryExitCard.tsx": {
       "operation": "M",
-      "originating_pr_number": 329,
-      "originating_commit": "a1d40848f998c896547237e789d451b268001df1",
+      "originating_pr_number": 387,
       "governing_requirement": "PR #329: NVDA standard analysis truthfulness, planned R:R, and first-screen hierarchy",
-      "sha256": "ac93f7c8b3f2acb071cd10ba9ea4eb8922bcf7225cb1a916a4779e0702aeeece",
-      "size_bytes": 52247
+      "sha256": "a510a2c3936e9ccafd15dadbaaed7104feda26f458b6bd36c28f11214ba8afb3",
+      "size_bytes": 52375
     },
     "frontend/components/ParameterizedNoindexGuard.tsx": {
       "operation": "A",
@@ -508,11 +506,10 @@
     },
     "frontend/components/WeeklyConfluenceSpotlight.tsx": {
       "operation": "M",
-      "originating_pr_number": 351,
-      "originating_commit": "3ceb94f00f03ab17cc159c6423f03e566d3845eb",
+      "originating_pr_number": 387,
       "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
-      "sha256": "7dc05b231f01eb380d66addfedd9027198c91990dddc0956a374d23d9e2ec240",
-      "size_bytes": 51021
+      "sha256": "4389cd0e60f0744be9f74c38917329227d97872740b649bf9bbed7e2fb9ccc54",
+      "size_bytes": 51085
     },
     "frontend/components/WhyInspectModal.tsx": {
       "sha256": "243440a7db69584203e50cb46dbb46e1fc084fbcd9f5f168ae40ef4eb5cf5688",
@@ -663,11 +660,11 @@
       "size_bytes": 2824
     },
     "frontend/lib/api.ts": {
-      "sha256": "ce1141cbcce9a184f12b7bdbafe50b13db25b73420b1283d806a9b2fa30dd17f",
+      "sha256": "9eb707c847a80c038675a04f03da970b42d040bb9ad8a297e7762c7638bb0107",
       "status": "modified",
-      "pr": 386,
+      "pr": 387,
       "note": "PR #386 ConfluencePillar verification metadata, AnalyticsResponse priceBasis/stopDistanceDenominator, and ScreenerResponse snapshotAsOfDate",
-      "size_bytes": 205160
+      "size_bytes": 206262
     },
     "frontend/lib/assessmentEngine.ts": {
       "operation": "M",
@@ -724,10 +721,11 @@
       "note": "PR #376 default-off NVDA public Form 4 scoring canary"
     },
     "frontend/lib/insightGenerator.ts": {
-      "sha256": "9a42db4c17559a0f0a982f88f92aa643710a4ef1cbf577a3037edfd3198ed2fe",
+      "sha256": "a43b1055a8368d3d7085096d52baad941fffa5ddf25b75c9443dfb4a2284732e",
       "status": "modified",
-      "pr": 376,
-      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
+      "pr": 387,
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary",
+      "size_bytes": 43836
     },
     "frontend/lib/institutionalFeeds.ts": {
       "operation": "M",
@@ -747,11 +745,10 @@
     },
     "frontend/lib/preflightEvaluator.ts": {
       "operation": "M",
-      "originating_pr_number": 333,
-      "originating_commit": "f32514608a13d1ab46a1243465e5e7c24930b845",
+      "originating_pr_number": 387,
       "governing_requirement": "DEF-POL-CHK4-001: Fail closed Check #4 on unconfirmed distant earnings estimates and preserve 5-check denominator",
-      "sha256": "f46e8b11ef644a57da37698cb8ec1eddfe689eed3c4e0b9ccaf8efe4e271a42c",
-      "size_bytes": 52970
+      "sha256": "85b7d5b4e34eb11b3f6d4d6a16c63ac657052e5653dd822c28e6abfc3cde004d",
+      "size_bytes": 53533
     },
     "frontend/lib/radarPresentation.ts": {
       "operation": "M",
@@ -858,10 +855,11 @@
       "size_bytes": 10853
     },
     "frontend/types/insight.ts": {
-      "sha256": "558f5dc8843855b6721f393e3e8a21fe413327794990378d41ef7b224aa17412",
+      "sha256": "03a0fd095fe57f62296e45d63ab0a54c5dc29d9239543be8501c6f6d50d0b581",
       "status": "modified",
-      "pr": 376,
-      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
+      "pr": 387,
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary",
+      "size_bytes": 7801
     },
     "requirements.txt": {
       "operation": "M",
@@ -1215,12 +1213,12 @@
       "governing_requirement": "PR #377: mocked SEC tests for 24h holdback, ledger preservation, and cutoff stability (#165)"
     },
     "scripts/release/rq02_diff_integrity.py": {
-      "sha256": "b0b5f89ab389f5bbc1cdd81c50a02bb45a5525a044dccd32efadd3df2e1661a1",
+      "sha256": "e681bad8ad59cc0ef2d2b5ca8a31cbfe66b3b2be48bcade3427a1da9dd35dbe5",
       "status": "modified",
       "pr": 386,
       "note": "PR #386 APPROVED_PRS (#165)",
-      "size_bytes": 58466,
-      "originating_pr_number": 386,
+      "size_bytes": 58471,
+      "originating_pr_number": 387,
       "governing_requirement": "PR #386: NVDA evidence display fixes and Radar/Analytics parity (#165)"
     },
     "tests/test_nvda_retained_window_pg16.py": {
@@ -1392,17 +1390,31 @@
     },
     "tests/test_nvda_evidence_display_and_radar_parity.py": {
       "operation": "A",
-      "sha256": "42b21f28ddce1fe1abd398334ffd9d6aa40e21b197a9bfea306ce42fe4719567",
-      "size_bytes": 30034,
-      "originating_pr_number": 386,
+      "sha256": "745f87339e79c8ed79009c12249453d60bbe42efe45dbd43704b201f18787f14",
+      "size_bytes": 35977,
+      "originating_pr_number": 387,
       "governing_requirement": "PR #386: NVDA 16/17/47 receipt-inventory fixture, verified 10-Q trace/scoring, Radar/Analytics parity, FOX 26-filing case, and price/stop basis regressions (#165)"
     },
     "frontend/components/__tests__/NvdaEvidenceDisplayContract.test.tsx": {
       "operation": "A",
-      "originating_pr_number": 386,
+      "originating_pr_number": 387,
       "governing_requirement": "PR #386: Vitest regression verifying API-supplied insider net flow label, 16/17/47 counts, priceBasis, and snapshotAsOfDate",
-      "sha256": "43eeb04e38a5181813f2dc1958cb14218af84c245ce295e88db9ce97da7836ab",
-      "size_bytes": 5590
+      "sha256": "399f73d2f67cd955d3b876120e14c3e8ceaca8efdbb9f3910c177423c3065b66",
+      "size_bytes": 10161
+    },
+    "frontend/components/terminal/SharedExecutionLadder.tsx": {
+      "operation": "M",
+      "originating_pr_number": 387,
+      "governing_requirement": "PR #387: label API stop denominators and separate Smart Money score driver (display-only)",
+      "sha256": "9faf92a8e7d79d166a19bab4e6d681ca6a653dc761ed66c565b0590e4b8e1f09",
+      "size_bytes": 16689
+    },
+    "frontend/components/workstation/ExecutionCorridor.tsx": {
+      "operation": "M",
+      "originating_pr_number": 387,
+      "governing_requirement": "PR #387: label API stop denominators and separate Smart Money score driver (display-only)",
+      "sha256": "25abbbdc8506fcc6bdcf529ee79af3c8da9392629132139daf14e3cf40dcf526",
+      "size_bytes": 9464
     }
   },
   "qualification_framework_files": {
@@ -1413,8 +1425,8 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "description": "Hardened diff integrity validation with approved PR registry through PR #386 (incl. #364, #369..#385)",
-      "sha256": "b0b5f89ab389f5bbc1cdd81c50a02bb45a5525a044dccd32efadd3df2e1661a1",
-      "size_bytes": 58466
+      "sha256": "e681bad8ad59cc0ef2d2b5ca8a31cbfe66b3b2be48bcade3427a1da9dd35dbe5",
+      "size_bytes": 58471
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",
