@@ -14,6 +14,7 @@ from analyst_dashboard.smart_money.continuous_authorization import (
     EXPANSION_BATCH_2_ALLOWLIST_SHA256,
     EXPANSION_DISCOVERY_UNIVERSE_ID,
     SCOPE_EXPANSION_MANIFEST_DISCOVERY,
+    SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION,
     require_continuous_authorization,
 )
 from analyst_dashboard.smart_money.expansion_catalog_discovery import (
@@ -512,3 +513,191 @@ def test_brkb_holdback_changed_set_leaves_certification_pending(
     assert comp["added_accessions"] == ["0001193125-26-999999"]
     assert comp["missing_accessions"] == [expected_12[11]]
     assert "INVENTORY_CHANGED" in comp["pending_reasons"]
+
+
+def _batch2_replay_env(now_utc: datetime) -> Dict[str, str]:
+    env = _valid_manifest_env()
+    env["ARX_CONTINUOUS_AUTH_SCOPE"] = SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION
+    env["ARX_CONTINUOUS_AUTH_ISSUED_AT"] = (now_utc - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    env["ARX_CONTINUOUS_AUTH_EXPIRES_AT"] = (now_utc + timedelta(minutes=14)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return env
+
+
+def _batch2_initial_result(obs_utc: datetime, *, drop_cik: str | None = None, incomplete_cik: str | None = None) -> tuple[Dict[str, Any], Dict[str, str]]:
+    loaded = load_and_verify_discovery_manifest(BATCH2_MANIFEST_PATH)
+    cik_results: List[Dict[str, Any]] = []
+    acc_by_cik: Dict[str, str] = {}
+    obs_iso = obs_utc.isoformat()
+    obs_in_win = (obs_utc - timedelta(days=5)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    for idx, item in enumerate(loaded["issuers"]):
+        cik = item["cik"]
+        acc = f"0001000000-26-{100000 + idx:06d}"
+        acc_by_cik[cik] = acc
+        if cik == drop_cik:
+            continue
+        is_inc = cik == incomplete_cik
+        cik_results.append({
+            "cik": cik,
+            "primary_ticker": item["ticker"],
+            "covered_tickers": [item["ticker"]],
+            "observed_at_utc": obs_iso,
+            "discovery_status": "INCOMPLETE_BUDGET_EXHAUSTED" if is_inc else "COMPLETE",
+            "pagination_exhausted": not is_inc,
+            "form4_entries": [{
+                "accession_number": acc,
+                "form": "4",
+                "filing_date": obs_in_win[:10],
+                "acceptance_datetime": obs_in_win,
+                "primary_document": "ownership.xml",
+            }],
+        })
+    return {"completed_at": obs_iso, "cik_results": cik_results}, acc_by_cik
+
+
+def test_batch2_holdback_replay_separate_budget_after_full_initial_40(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now_utc = datetime.now(timezone.utc)
+    obs_utc = now_utc - timedelta(hours=25)
+    initial_res, acc_by_cik = _batch2_initial_result(obs_utc)
+
+    repo = _RestartableManifestRepo()
+    init_key = f"{SCOPE_EXPANSION_MANIFEST_DISCOVERY}:{EXPANSION_DISCOVERY_UNIVERSE_ID}:{EXPANSION_BATCH_2_ALLOWLIST_SHA256}"
+    replay_key = f"{SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION}:{EXPANSION_DISCOVERY_UNIVERSE_ID}:{EXPANSION_BATCH_2_ALLOWLIST_SHA256}"
+    loaded = load_and_verify_discovery_manifest(BATCH2_MANIFEST_PATH)
+    # Full 40/40 initial allowance already consumed across all 10 CIKs
+    repo.counts[init_key] = {item["ticker"]: 4 for item in loaded["issuers"]}
+
+    for k, v in _batch2_replay_env(now_utc).items():
+        monkeypatch.setenv(k, v)
+
+    def fake_send(self: requests.Session, request: requests.PreparedRequest, **kwargs: Any) -> requests.Response:
+        url = str(request.url)
+        for cik, acc in acc_by_cik.items():
+            if f"CIK{cik}.json" in url:
+                return _make_response(200, {
+                    "filings": {
+                        "recent": {
+                            "form": ["4"],
+                            "accessionNumber": [acc],
+                            "acceptanceDateTime": [(obs_utc - timedelta(days=5)).strftime("%Y-%m-%dT%H:%M:%S.000Z")],
+                            "filingDate": [(obs_utc - timedelta(days=5)).strftime("%Y-%m-%d")],
+                            "primaryDocument": ["ownership.xml"],
+                        },
+                        "files": [],
+                    }
+                })
+        raise AssertionError(f"Unexpected URL: {url}")
+
+    monkeypatch.setattr(requests.Session, "send", fake_send)
+    res = run_manifest_holdback_reenumeration(
+        manifest_path=BATCH2_MANIFEST_PATH,
+        initial_discovery_result=initial_res,
+        repository=repo,
+        max_retries_per_url=0,
+        now=now_utc,
+    )
+    assert res["scope"] == SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION
+    assert res["eligible_for_certification"] is True
+    assert res["certification_status"] == "ELIGIBLE"
+    assert res["discovery"]["total_wire_requests_this_run"] == 10
+    assert repo.count_catalog_discovery_attempts(init_key) == 40
+    assert repo.count_catalog_discovery_attempts(replay_key) == 10
+    assert len(res["issuer_comparisons"]) == 10
+    for ticker, comp in res["issuer_comparisons"].items():
+        assert comp["stable"] is True
+        assert comp["expected_count"] == 1
+        assert comp["observed_count"] == 1
+
+
+def test_batch2_holdback_rejects_missing_incomplete_or_early_evidence(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now_utc = datetime.now(timezone.utc)
+    for k, v in _batch2_replay_env(now_utc).items():
+        monkeypatch.setenv(k, v)
+
+    called = False
+
+    def fail_send(self: requests.Session, request: requests.PreparedRequest, **kwargs: Any) -> requests.Response:
+        nonlocal called
+        called = True
+        raise AssertionError("SEC request must not fire on invalid initial evidence or holdback")
+
+    monkeypatch.setattr(requests.Session, "send", fail_send)
+    repo = _RestartableManifestRepo()
+
+    missing_res, _ = _batch2_initial_result(now_utc - timedelta(hours=25), drop_cik="0001090872")
+    with pytest.raises(RuntimeError, match="INITIAL_DISCOVERY_EVIDENCE_MISSING"):
+        run_manifest_holdback_reenumeration(
+            manifest_path=BATCH2_MANIFEST_PATH, initial_discovery_result=missing_res, repository=repo, now=now_utc
+        )
+
+    incomplete_res, _ = _batch2_initial_result(now_utc - timedelta(hours=25), incomplete_cik="0001551152")
+    with pytest.raises(RuntimeError, match="INITIAL_DISCOVERY_INCOMPLETE"):
+        run_manifest_holdback_reenumeration(
+            manifest_path=BATCH2_MANIFEST_PATH, initial_discovery_result=incomplete_res, repository=repo, now=now_utc
+        )
+
+    early_res, _ = _batch2_initial_result(now_utc - timedelta(hours=23))
+    with pytest.raises(RuntimeError, match="HOLDBACK_WINDOW_NOT_ELAPSED"):
+        run_manifest_holdback_reenumeration(
+            manifest_path=BATCH2_MANIFEST_PATH, initial_discovery_result=early_res, repository=repo, now=now_utc
+        )
+    assert called is False
+
+
+def test_batch2_holdback_multi_cik_isolation_changed_and_exhausted_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now_utc = datetime.now(timezone.utc)
+    obs_utc = now_utc - timedelta(hours=25)
+    initial_res, acc_by_cik = _batch2_initial_result(obs_utc)
+
+    for k, v in _batch2_replay_env(now_utc).items():
+        monkeypatch.setenv(k, v)
+
+    repo = _RestartableManifestRepo()
+    replay_key = f"{SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION}:{EXPANSION_DISCOVERY_UNIVERSE_ID}:{EXPANSION_BATCH_2_ALLOWLIST_SHA256}"
+    # Seed 3/4 replay requests already used on ABBV -> overflow page blocked across restart
+    repo.counts[replay_key] = {"ABBV": 3}
+
+    def fake_send(self: requests.Session, request: requests.PreparedRequest, **kwargs: Any) -> requests.Response:
+        url = str(request.url)
+        for cik, acc in acc_by_cik.items():
+            if f"CIK{cik}.json" in url:
+                # A (0001090872) has a changed accession; ABBV (0001551152) has an overflow page blocked by 4/4 cap
+                ret_acc = "0001000000-26-999999" if cik == "0001090872" else acc
+                files = [{"name": "CIK0001551152-submissions-001.json"}] if cik == "0001551152" else []
+                return _make_response(200, {
+                    "filings": {
+                        "recent": {
+                            "form": ["4"],
+                            "accessionNumber": [ret_acc],
+                            "acceptanceDateTime": [(obs_utc - timedelta(days=5)).strftime("%Y-%m-%dT%H:%M:%S.000Z")],
+                            "filingDate": [(obs_utc - timedelta(days=5)).strftime("%Y-%m-%d")],
+                            "primaryDocument": ["ownership.xml"],
+                        },
+                        "files": files,
+                    }
+                })
+        raise AssertionError(f"Unexpected URL: {url}")
+
+    monkeypatch.setattr(requests.Session, "send", fake_send)
+    res = run_manifest_holdback_reenumeration(
+        manifest_path=BATCH2_MANIFEST_PATH,
+        initial_discovery_result=initial_res,
+        repository=repo,
+        max_retries_per_url=0,
+        now=now_utc,
+    )
+    assert res["eligible_for_certification"] is False
+    assert res["certification_status"] == "PENDING"
+    comps = res["issuer_comparisons"]
+    assert comps["A"]["certification_status"] == "PENDING"
+    assert "INVENTORY_CHANGED" in comps["A"]["pending_reasons"]
+    assert comps["ABBV"]["certification_status"] == "PENDING"
+    assert "PAGINATION_INCOMPLETE" in comps["ABBV"]["pending_reasons"]
+    # Other 8 CIKs remain isolated and ELIGIBLE
+    for t in ("ABNB", "ABT", "ACN", "ADBE", "ADI", "ADM", "AEP", "AFL"):
+        assert comps[t]["certification_status"] == "ELIGIBLE"
