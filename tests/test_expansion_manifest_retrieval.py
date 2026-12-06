@@ -454,3 +454,118 @@ def test_batch2_retrieval_268_ceiling_redirects_resume_and_adm_4a_hold(
     assert res2["wire_requests_this_run"] == 0
     assert res2["skipped_completed_count"] == 242
     assert res2["held_receipt_issuers"]["ADM"]["hold_receipt_certification"] is True
+
+
+def test_batch2_real_session_proceeds_past_4_per_issuer_and_blocks_269(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify real ContinuousOutboundSession + reservation path allows >4/issuer & >40 total and blocks #269."""
+    from analyst_dashboard.smart_money.continuous_authorization import (
+        SCOPE_EXPANSION_MANIFEST_DISCOVERY,
+        SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION,
+    )
+    from analyst_dashboard.smart_money.continuous_pipeline import ContinuousOutboundSession
+
+    for k, v in _batch2_retrieval_env().items():
+        monkeypatch.setenv(k, v)
+
+    # Confirm existing scope ceilings are preserved
+    s_fox = ContinuousOutboundSession(max_total_requests=100, max_per_issuer_requests=100)
+    assert s_fox.hard_max_total_ceiling == 268
+    monkeypatch.setenv("ARX_CONTINUOUS_AUTH_SCOPE", SCOPE_EXPANSION_FILING_RETRIEVAL)
+    s_legacy = ContinuousOutboundSession(max_total_requests=100, max_per_issuer_requests=100)
+    assert (s_legacy.hard_max_total_ceiling, s_legacy.hard_max_issuer_ceiling) == (60, 36)
+    for other_scope in (SCOPE_EXPANSION_MANIFEST_DISCOVERY, SCOPE_EXPANSION_MANIFEST_HOLDBACK_REENUMERATION):
+        monkeypatch.setenv("ARX_CONTINUOUS_AUTH_SCOPE", other_scope)
+        s_other = ContinuousOutboundSession(max_total_requests=100, max_per_issuer_requests=100)
+        assert (s_other.hard_max_total_ceiling, s_other.hard_max_issuer_ceiling) == (40, 4)
+
+    monkeypatch.setenv("ARX_CONTINUOUS_AUTH_SCOPE", SCOPE_EXPANSION_MANIFEST_FILING_RETRIEVAL)
+
+    loaded = load_and_verify_retrieval_manifest(BATCH2_RETRIEVAL_MANIFEST_PATH)
+    targets = loaded["targets"]
+    repo = _InMemoryBatch2RetrievalRepo()
+    budget_key = f"{SCOPE_EXPANSION_MANIFEST_FILING_RETRIEVAL}:{EXPANSION_DISCOVERY_UNIVERSE_ID}:{EXPANSION_BATCH_2_RETRIEVAL_MANIFEST_SHA256}"
+
+    # Seed 40 existing attempts (4 per issuer) and mark those 40 filings completed
+    by_ticker_seen: Dict[str, int] = {}
+    for t in targets:
+        tk = t["ticker"]
+        if by_ticker_seen.get(tk, 0) < 4:
+            by_ticker_seen[tk] = by_ticker_seen.get(tk, 0) + 1
+            repo.states.setdefault(t["cik"], {})[t["accession_number"]] = {
+                "has_ledger": True,
+                "tx_count": 1,
+                "xml_content": "<ownershipDocument/>",
+                "content_hash": "x",
+            }
+            repo.attempts.setdefault(budget_key, {})[tk] = repo.attempts.get(budget_key, {}).get(tk, 0) + 1
+    assert sum(repo.attempts[budget_key].values()) == 40
+
+    target_by_url = {t["url"]: t for t in targets}
+    adapter_calls: List[str] = []
+    seen_503_urls: set[str] = set()
+
+    def fake_adapter_send(
+        self: requests.adapters.HTTPAdapter,
+        request: requests.PreparedRequest,
+        **kwargs: Any,
+    ) -> requests.Response:
+        url = str(request.url)
+        adapter_calls.append(url)
+        # First 26 pending URLs return 503 once to exercise 1-retry-per-accession and hit 268 total at target 202
+        if url not in seen_503_urls and len(seen_503_urls) < 26:
+            seen_503_urls.add(url)
+            resp = requests.Response()
+            resp.status_code = 503
+            resp.url = url
+            resp._content = b"Service Unavailable"
+            return resp
+        t = target_by_url[url]
+        return _xml_response(200, _form4_xml(t["cik"], t["ticker"]), url)
+
+    class _NoSleepLimiter:
+        max_per_second = 5.0
+
+        def acquire(self) -> Dict[str, Any]:
+            return {
+                "limiter_admitted_monotonic": 0.0,
+                "limiter_admitted_utc": "2026-12-06T00:00:00Z",
+                "limiter_decision": "ADMITTED",
+                "limiter_interval_sec": 0.0,
+            }
+
+    monkeypatch.setattr(requests.adapters.HTTPAdapter, "send", fake_adapter_send)
+    res = run_expansion_manifest_retrieval(
+        manifest_path=BATCH2_RETRIEVAL_MANIFEST_PATH,
+        repository=repo,
+        rate_limiter=_NoSleepLimiter(),
+        max_retries_per_accession=1,
+    )
+
+    assert res["skipped_completed_count"] == 40
+    assert res["wire_requests_this_run"] == 228
+    assert res["cumulative_wire_requests"] == 268
+    assert len(adapter_calls) == 228
+    assert res["ingested_count"] == 202
+    assert res["incomplete_count"] == 1
+    assert res["incomplete_accessions"][0]["reason"] == "TOTAL_BUDGET_EXHAUSTED"
+    assert any(v > 4 for v in res["cumulative_by_issuer"].values())
+    assert res["cumulative_wire_requests"] > 40
+
+    # Also prove ContinuousOutboundSession itself blocks cumulative request #269 before HTTPAdapter.send
+    from analyst_dashboard.smart_money.continuous_authorization import EXPANSION_BATCH_2_RETRIEVAL_CIKS
+    from analyst_dashboard.smart_money.continuous_pipeline import ContinuousBudgetExceededError
+
+    direct_session = ContinuousOutboundSession(
+        rate_limiter=_NoSleepLimiter(),
+        max_total_requests=268,
+        max_per_issuer_requests=268,
+        issuers=[{"ticker": tk, "cik": ck} for tk, ck in EXPANSION_BATCH_2_RETRIEVAL_CIKS.items()],
+    )
+    direct_session.total_transmissions = 268
+    direct_session.set_current_issuer("AFL")
+    with pytest.raises(ContinuousBudgetExceededError, match="CYCLE_BUDGET_EXCEEDED"):
+        direct_session.get(targets[-1]["url"], timeout=5)
+    assert len(adapter_calls) == 228
+
