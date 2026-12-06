@@ -956,6 +956,8 @@ def _build_tactical_setup(
         "marketPriceState": market_price_state.to_dict(),
         "entryPivot": round(entry_pivot, 2) if entry_pivot else None,
         "stopLoss": round(stop_loss, 2) if stop_loss else None,
+        "stopLossPct": plan.get("stop_loss_pct"),
+        "stopDistanceDenominator": "PLANNED_ENTRY" if plan.get("stop_loss_pct") is not None else None,
         "target1": round(target1, 2) if target1 else None,
         "target2": round(target2, 2) if target2 else None,
         "confluenceScore": round(float(conf_score), 1) if conf_score is not None else 0.0,
@@ -1003,11 +1005,40 @@ _refresh_in_flight: Set[str] = set()
 _refresh_lock = threading.Lock()
 
 
+def _is_crypto_symbol(sym: str) -> bool:
+    upper = sym.upper().strip()
+    return bool("-" in upper or upper.endswith("-USD") or upper in KNOWN_CRYPTO_SYMBOLS)
+
+
+def _candles_from_dataframe(df: pd.DataFrame) -> List[Dict[str, Any]]:
+    rows: List[Dict[str, Any]] = []
+    for idx, row in df.iterrows():
+        vol_raw = row.get("Volume", 0)
+        try:
+            vol_num = float(vol_raw)
+            vol = int(vol_num) if math.isfinite(vol_num) and vol_num >= 0 else 0
+        except (ValueError, TypeError):
+            vol = 0
+        rows.append({
+            "time": idx.strftime("%Y-%m-%d") if hasattr(idx, "strftime") else str(idx).split("T")[0],
+            "open": round(float(row["Open"]), 2),
+            "high": round(float(row["High"]), 2),
+            "low": round(float(row["Low"]), 2),
+            "close": round(float(row["Close"]), 2),
+            "volume": vol,
+        })
+    return rows
+
+
 def _background_refresh_symbol(sym: str) -> None:
     try:
         hist_fetch = yf.Ticker(sym).history(period="6mo", interval="1d", timeout=5)
-        if not hist_fetch.empty and len(hist_fetch) >= 15:
-            market_db.save_daily_candles(sym, hist_fetch)
+        pruned_hist, prune_meta = validate_and_prune_daily_history(
+            hist_fetch,
+            is_crypto=_is_crypto_symbol(sym),
+        )
+        if prune_meta.get("valid") and pruned_hist is not None and len(pruned_hist) >= 15:
+            market_db.save_daily_candles(sym, pruned_hist)
             logger.info(f"Background candle refresh completed for {sym}")
     except Exception as e:
         logger.debug(f"Background candle refresh failed for {sym}: {e}")
@@ -1099,9 +1130,13 @@ def _compute_single_setup(
             # Cold cache miss with zero stored candles: bounded synchronous attempt
             try:
                 hist_fetch = yf.Ticker(sym).history(period="6mo", interval="1d", timeout=3)
-                if not hist_fetch.empty and len(hist_fetch) >= 15:
-                    market_db.save_daily_candles(sym, hist_fetch)
-                    db_candles = market_db.get_daily_candles(sym, limit=252)
+                pruned_hist, prune_meta = validate_and_prune_daily_history(
+                    hist_fetch,
+                    is_crypto=_is_crypto_symbol(sym),
+                )
+                if prune_meta.get("valid") and pruned_hist is not None and len(pruned_hist) >= 15:
+                    market_db.save_daily_candles(sym, pruned_hist)
+                    db_candles = market_db.get_daily_candles(sym, limit=252) or _candles_from_dataframe(pruned_hist)
                     is_stale = _is_history_stale(db_candles)
             except Exception as fetch_err:
                 logger.debug(f"On-demand refresh failed for {sym}: {fetch_err}")
@@ -1285,36 +1320,34 @@ def get_tactical_setup_for_symbol(
                     detail=f"Upstream market data provider failure for {upper}: {str(e)}",
                 )
 
-        if hist_fetch is None or hist_fetch.empty:
+        pruned_hist, prune_meta = validate_and_prune_daily_history(
+            hist_fetch,
+            is_crypto=_is_crypto_symbol(upper),
+        )
+        if not prune_meta.get("valid") or pruned_hist is None or len(pruned_hist) < 15:
             if db_candles and len(db_candles) >= 15 and is_stale:
                 return _sanitize_floats(_build_tactical_setup(upper, clean_role, db_candles, is_stale=True))
+            reason = str(prune_meta.get("reason") or "")
+            if "INTERIOR_CORRUPTION" in reason:
+                raise HTTPException(status_code=503, detail="Interior corruption detected in market price history")
+            if "INSUFFICIENT_BARS" in reason:
+                bars_count = prune_meta.get("bars_count", 0)
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Asset {upper} has only {bars_count} completed daily sessions on record. Minimum 15 daily sessions required for setup calculation.",
+                )
             raise HTTPException(
                 status_code=404,
-                detail=f"Asset {upper} is not recognized on exchange tape or has zero trade records.",
+                detail=f"Asset {upper} is not recognized on exchange tape or has zero valid trade records.",
             )
 
-        if len(hist_fetch) < 15:
-            if db_candles and len(db_candles) >= 15 and is_stale:
-                return _sanitize_floats(_build_tactical_setup(upper, clean_role, db_candles, is_stale=True))
-            raise HTTPException(
-                status_code=422,
-                detail=f"Asset {upper} has only {len(hist_fetch)} sessions on record. Minimum 15 daily sessions required for setup calculation.",
-            )
-
-        market_db.save_daily_candles(upper, hist_fetch)
+        try:
+            market_db.save_daily_candles(upper, pruned_hist)
+        except Exception as save_err:
+            logger.warning(f"Failed persisting refreshed candles for {upper}: {save_err}")
         db_candles = market_db.get_daily_candles(upper, limit=252)
-        if not db_candles and not hist_fetch.empty:
-            db_candles = [
-                {
-                    "time": idx.strftime("%Y-%m-%d") if hasattr(idx, "strftime") else str(idx).split("T")[0],
-                    "open": float(row["Open"]),
-                    "high": float(row["High"]),
-                    "low": float(row["Low"]),
-                    "close": float(row["Close"]),
-                    "volume": int(row.get("Volume", 0)),
-                }
-                for idx, row in hist_fetch.iterrows()
-            ]
+        if not db_candles and not pruned_hist.empty:
+            db_candles = _candles_from_dataframe(pruned_hist)
         is_stale = False
 
     try:

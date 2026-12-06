@@ -11,7 +11,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from analyst_dashboard.analyzers.smart_money import SmartMoneyEngine
-from analyst_dashboard.data.market_db import MarketDatabaseEngine
+from analyst_dashboard.data.market_db import MarketDatabase, MarketDatabaseEngine
 from analyst_dashboard.data.market_price_state import MarketPriceState
 from analyst_dashboard.research.sourced_fundamentals.snapshot_bridge import publish_nvda_offline_snapshot
 from analyst_dashboard.smart_money.radar_adapter import RadarSmartMoneyAdapter
@@ -171,7 +171,7 @@ class _StubTicker:
         self._df = df
         self.info = {"shortName": symbol, "sector": "Technology", "industry": "Semiconductors", "trailingPE": 50.0}
 
-    def history(self, period="1y", interval="1d"):
+    def history(self, period="1y", interval="1d", timeout=None):
         return self._df
 
 
@@ -859,3 +859,112 @@ def test_live_and_daily_close_views_expose_price_basis_and_stop_denominator(tmp_
     assert cand["priceBasis"] == "DAILY_CLOSE"
     assert cand["stopDistanceDenominator"] == "DAILY_CLOSE"
     assert cand["stopLossPct"] == round(((cand["stopLoss"] - cand["currentPrice"]) / cand["currentPrice"]) * 100, 1)
+
+
+def test_save_daily_candles_skips_nan_open_rows_without_integrity_error(tmp_path):
+    db = MarketDatabase(db_path=str(tmp_path / "candles.db"))
+    dates = pd.bdate_range("2026-10-01", periods=3)
+    df = pd.DataFrame(
+        {
+            "Open": [100.0, 101.0, float("nan")],
+            "High": [102.0, 103.0, float("nan")],
+            "Low": [99.0, 100.0, float("nan")],
+            "Close": [101.0, 102.0, float("nan")],
+            "Volume": [1_000_000, 1_100_000, 0],
+        },
+        index=dates,
+    )
+    db.save_daily_candles("NVDA", df)
+    saved_df = db.get_daily_candles("NVDA", limit=10)
+    assert len(saved_df) == 2
+
+    db.save_daily_candles(
+        "FOX",
+        [
+            {"time": "2026-10-01", "open": 60.0, "high": 61.5, "low": 59.5, "close": 61.0, "volume": 500_000},
+            {"time": "2026-10-02", "open": None, "high": 62.0, "low": 60.0, "close": 61.5, "volume": 0},
+        ],
+    )
+    saved_fox = db.get_daily_candles("FOX", limit=10)
+    assert len(saved_fox) == 1
+    assert saved_fox[0]["open"] == 60.0
+
+
+def test_tactical_setup_nvda_handles_trailing_nan_and_exposes_stop_metadata(tmp_path, monkeypatch):
+    # Seed stale candles (>5 days old) so GET /api/v1/analytics/setups/NVDA triggers on-demand refresh
+    db = MarketDatabaseEngine(db_path=str(tmp_path / "setups.db"))
+    stale_dates = pd.bdate_range("2026-09-01", periods=30)
+    stale_closes = np.linspace(145.0, 150.57, len(stale_dates))
+    stale_df = pd.DataFrame(
+        {
+            "Open": stale_closes * 0.995,
+            "High": stale_closes * 1.015,
+            "Low": stale_closes * 0.985,
+            "Close": stale_closes,
+            "Volume": np.full(len(stale_dates), 40_000_000.0),
+        },
+        index=stale_dates,
+    )
+    db.save_daily_candles("NVDA", stale_df)
+
+    valid_recent = _recent_nvda_ohlcv().iloc[-40:]
+    nan_idx = valid_recent.index[-1] + pd.offsets.BDay(1)
+    nan_row = pd.DataFrame(
+        {"Open": [float("nan")], "High": [float("nan")], "Low": [float("nan")], "Close": [float("nan")], "Volume": [0.0]},
+        index=[nan_idx],
+    )
+    df_with_trailing_nan = pd.concat([valid_recent, nan_row])
+    last_date = str(valid_recent.index[-1])[:10]
+    cached_envelope, shadow_envelope, _ = _build_verified_nvda_form4_fixture(last_date)
+    price_state = MarketPriceState(
+        symbol="NVDA",
+        live_spot_price=None,
+        live_observed_at=None,
+        live_source="NONE",
+        live_freshness="UNAVAILABLE",
+        analysis_reference_price=150.57,
+        analysis_reference_date=last_date,
+        analysis_reference_source="COMPLETED_SESSION",
+        market_session="CLOSED",
+    )
+    monkeypatch.setenv("ARX_NVDA_FORM4_PUBLIC_SCORING", "true")
+
+    app = FastAPI()
+    app.include_router(analytics_route.router, prefix="/api/v1/analytics")
+    client = TestClient(app)
+
+    # Case 1: yfinance returns trailing NaN-Open bar -> pruned & saved cleanly, returns 200
+    with (
+        patch.object(analytics_route, "market_db", db),
+        patch.object(analytics_route, "fred_fetcher", _StubFredFetcher(last_date)),
+        patch.object(analytics_route.yf, "Ticker", side_effect=lambda s: _StubTicker(s, df_with_trailing_nan)),
+        patch.object(analytics_route.sec_fetcher, "get_recent_filings_envelope", return_value=cached_envelope),
+        patch.object(analytics_route.sec_fetcher, "get_shadow_form4_envelope", return_value=shadow_envelope),
+        patch.object(analytics_route, "resolve_dual_price_state", return_value=price_state),
+    ):
+        resp = client.get("/api/v1/analytics/setups/NVDA?user_role=LONG_TERM")
+    assert resp.status_code == 200, resp.text
+    payload = resp.json()
+    assert payload["symbol"] == "NVDA"
+    assert payload["stopLoss"] is not None and payload["stopLoss"] > 0
+    assert payload["stopLossPct"] is not None
+    assert payload["stopDistanceDenominator"] == "PLANNED_ENTRY"
+
+    # Case 2: yfinance returns interior NaN corruption -> stale cached candles still serve 200 cleanly
+    stale_only_db = MarketDatabaseEngine(db_path=str(tmp_path / "setups_corrupt.db"))
+    stale_only_db.save_daily_candles("NVDA", stale_df)
+    corrupt_df = valid_recent.copy()
+    corrupt_df.iloc[10, corrupt_df.columns.get_loc("Open")] = float("nan")
+    with (
+        patch.object(analytics_route, "market_db", stale_only_db),
+        patch.object(analytics_route, "fred_fetcher", _StubFredFetcher(last_date)),
+        patch.object(analytics_route.yf, "Ticker", side_effect=lambda s: _StubTicker(s, corrupt_df)),
+        patch.object(analytics_route.sec_fetcher, "get_recent_filings_envelope", return_value=cached_envelope),
+        patch.object(analytics_route.sec_fetcher, "get_shadow_form4_envelope", return_value=shadow_envelope),
+        patch.object(analytics_route, "resolve_dual_price_state", return_value=price_state),
+    ):
+        resp_corrupt = client.get("/api/v1/analytics/setups/NVDA?user_role=LONG_TERM")
+    assert resp_corrupt.status_code == 200, resp_corrupt.text
+    corrupt_payload = resp_corrupt.json()
+    assert corrupt_payload["executionStatus"] == "STALE_MARKET_DATA"
+    assert corrupt_payload["decisionState"] == "STALE_DATA"

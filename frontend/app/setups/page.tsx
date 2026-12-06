@@ -19,6 +19,7 @@ import {
   getApiBaseUrl,
   ARX_API_HEADERS,
   recordBrokerFill,
+  formatSetupBracketStopDistance,
 } from '../../lib/api';
 import { formatOrderPlanString, copyOrderPlanToClipboard } from '../../lib/orderClipboard';
 import { validateFillParams, generateIdempotencyKey } from '../../lib/tradeLifecycle';
@@ -32,11 +33,6 @@ type SetupLoadState = 'LOADING' | 'ACTIONABLE' | 'SUPPRESSED_CRITERIA' | 'UNSUPP
 function formatPrice(val: number | null | undefined, prefix = "$"): string {
   if (val === null || val === undefined || isNaN(val) || val <= 0) return "--";
   return `${prefix}${val.toFixed(2)}`;
-}
-
-function formatPct(val: number | null | undefined): string {
-  if (val === null || val === undefined || isNaN(val)) return "--";
-  return `${val >= 0 ? "+" : ""}${val.toFixed(1)}%`;
 }
 
 interface SetupsContentProps {
@@ -230,6 +226,8 @@ function SetupsContent({ executionMode, onSetupChange }: SetupsContentProps) {
                 entryPivot: opt.optimal_entry_max,
                 entryMin: opt.optimal_entry_min ?? undefined,
                 stopLoss: opt.stop_loss,
+                stopLossPct: typeof opt.stop_loss_pct === 'number' && Number.isFinite(opt.stop_loss_pct) ? opt.stop_loss_pct : null,
+                stopDistanceDenominator: data.stopDistanceDenominator ?? (typeof opt.stop_loss_pct === 'number' && Number.isFinite(opt.stop_loss_pct) ? 'PLANNED_ENTRY' : null),
                 target1: opt.take_profit_1 || 0,
                 target2: opt.take_profit_2 || 0,
                 confluenceScore: typeof data.confluence?.confluenceScore === 'number' &&
@@ -731,79 +729,101 @@ function SetupsContent({ executionMode, onSetupChange }: SetupsContentProps) {
                 </div>
 
                 {/* Level 0: Asymmetric Execution Ticket Ladder */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-mono">
-                  {/* Risk Bracket: Entry Pivot & Stop Loss */}
-                  <div className="p-4 rounded-xl bg-[var(--surface-2)] border border-[var(--border-subtle)] space-y-3">
-                    <div className="flex items-center justify-between text-[10px] uppercase font-bold text-slate-400 tracking-wider">
-                      <span>Risk Definition Bracket</span>
-                      <span className="text-rose-400">Stop: -{formatPct(sizing.stopDistancePct)}</span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="min-w-0">
-                        <span className="text-[10px] text-[var(--text-muted)] uppercase block">Buy Zone (Entry Corridor)</span>
-                        <span className="text-base font-bold text-white font-mono block whitespace-normal break-words leading-tight">
-                          {formatPrice(effectiveSetup.entryMin || sizing.entryPivot)}
-                          {effectiveSetup.entryMin && effectiveSetup.entryMin !== sizing.entryPivot && (
-                            <span className="text-slate-400"> &mdash; {formatPrice(sizing.entryPivot)}</span>
-                          )}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[10px] text-[var(--text-muted)] uppercase block">STP $ (Floor)</span>
-                        <span className="text-xl font-bold text-rose-400">{formatPrice(sizing.stopLoss)}</span>
-                      </div>
-                    </div>
-                  </div>
+                {(() => {
+                  const bracketStopText = formatSetupBracketStopDistance(
+                    effectiveSetup.stopLossPct,
+                    effectiveSetup.stopDistanceDenominator,
+                    sizing.stopDistancePct
+                  );
+                  const summaryStopDollar =
+                    sizing.stopDistanceDollar > 0
+                      ? sizing.stopDistanceDollar
+                      : (effectiveSetup.entryPivot > 0 && effectiveSetup.stopLoss > 0 && effectiveSetup.entryPivot > effectiveSetup.stopLoss
+                          ? effectiveSetup.entryPivot - effectiveSetup.stopLoss
+                          : 0);
+                  const summaryStopDisplay =
+                    summaryStopDollar > 0 && bracketStopText !== '--'
+                      ? `${formatPrice(summaryStopDollar)} (${bracketStopText})`
+                      : '--';
 
-                  {/* Reward Milestones: Target 1 & Target 2 */}
-                  <div className="p-4 rounded-xl bg-[var(--surface-2)] border border-[var(--border-subtle)] space-y-3">
-                    <div className="flex items-center justify-between text-[10px] uppercase font-bold text-slate-400 tracking-wider">
-                      <span>Asymmetric Reward Milestones</span>
-                      <span className="text-emerald-400">R:R {sizing.rMultipleTarget1}R+</span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <span className="text-[10px] text-[var(--text-muted)] uppercase block">TGT $ (Primary TP1)</span>
-                        <span className="text-xl font-bold text-emerald-400">{formatPrice(effectiveSetup.target1)}</span>
-                      </div>
-                      <div>
-                        <span className="text-[10px] text-[var(--text-muted)] uppercase block">TGT $ (Runner TP2)</span>
-                        <span className="text-xl font-bold text-purple-400">{formatPrice(effectiveSetup.target2)}</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                  return (
+                    <>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-mono">
+                        {/* Risk Bracket: Entry Pivot & Stop Loss */}
+                        <div className="p-4 rounded-xl bg-[var(--surface-2)] border border-[var(--border-subtle)] space-y-3">
+                          <div className="flex items-center justify-between text-[10px] uppercase font-bold text-slate-400 tracking-wider">
+                            <span>Risk Definition Bracket</span>
+                            <span className="text-rose-400">Stop: {bracketStopText}</span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-3">
+                            <div className="min-w-0">
+                              <span className="text-[10px] text-[var(--text-muted)] uppercase block">Buy Zone (Entry Corridor)</span>
+                              <span className="text-base font-bold text-white font-mono block whitespace-normal break-words leading-tight">
+                                {formatPrice(effectiveSetup.entryMin || sizing.entryPivot)}
+                                {effectiveSetup.entryMin && effectiveSetup.entryMin !== sizing.entryPivot && (
+                                  <span className="text-slate-400"> &mdash; {formatPrice(sizing.entryPivot)}</span>
+                                )}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-[10px] text-[var(--text-muted)] uppercase block">STP $ (Floor)</span>
+                              <span className="text-xl font-bold text-rose-400">{formatPrice(sizing.stopLoss)}</span>
+                            </div>
+                          </div>
+                        </div>
 
-                {/* Mode-Specific Information Panels */}
-                {executionMode === 'STANDARD' && (
-                  <div
-                    role="tabpanel"
-                    id="panel-mode-standard"
-                    aria-labelledby="tab-mode-standard"
-                    tabIndex={0}
-                    className="p-4 rounded-xl bg-[var(--surface-2)] border border-[var(--border-subtle)] space-y-3 text-xs font-mono focus-ring"
-                  >
-                    <div className="text-xs font-bold text-slate-300">Order Execution Summary</div>
-                    <div className="grid grid-cols-2 gap-3 text-xs">
-                      <div className="flex justify-between border-b border-slate-900 pb-1.5">
-                        <span className="text-slate-400">Stop Distance:</span>
-                        <span className="text-white">{formatPrice(sizing.stopDistanceDollar)} ({formatPct(sizing.stopDistancePct)})</span>
+                        {/* Reward Milestones: Target 1 & Target 2 */}
+                        <div className="p-4 rounded-xl bg-[var(--surface-2)] border border-[var(--border-subtle)] space-y-3">
+                          <div className="flex items-center justify-between text-[10px] uppercase font-bold text-slate-400 tracking-wider">
+                            <span>Asymmetric Reward Milestones</span>
+                            <span className="text-emerald-400">R:R {sizing.rMultipleTarget1}R+</span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <span className="text-[10px] text-[var(--text-muted)] uppercase block">TGT $ (Primary TP1)</span>
+                              <span className="text-xl font-bold text-emerald-400">{formatPrice(effectiveSetup.target1)}</span>
+                            </div>
+                            <div>
+                              <span className="text-[10px] text-[var(--text-muted)] uppercase block">TGT $ (Runner TP2)</span>
+                              <span className="text-xl font-bold text-purple-400">{formatPrice(effectiveSetup.target2)}</span>
+                            </div>
+                          </div>
+                        </div>
                       </div>
-                      <div className="flex justify-between border-b border-slate-900 pb-1.5">
-                        <span className="text-slate-400">Position Size:</span>
-                        <span className="text-slate-200 font-bold font-mono">{sizing.isAvailable ? `${sizing.recommendedShares} Shares` : 'Unavailable'}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-slate-400">Capital Allocated:</span>
-                        <span className="text-white font-bold">{sizing.isAvailable ? `$${sizing.estimatedCapitalAllocated.toLocaleString()}` : '--'}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-slate-400">Reward / Risk:</span>
-                        <span className="text-emerald-400 font-bold">{sizing.rMultipleTarget1}R (Target 1)</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
+
+                      {/* Mode-Specific Information Panels */}
+                      {executionMode === 'STANDARD' && (
+                        <div
+                          role="tabpanel"
+                          id="panel-mode-standard"
+                          aria-labelledby="tab-mode-standard"
+                          tabIndex={0}
+                          className="p-4 rounded-xl bg-[var(--surface-2)] border border-[var(--border-subtle)] space-y-3 text-xs font-mono focus-ring"
+                        >
+                          <div className="text-xs font-bold text-slate-300">Order Execution Summary</div>
+                          <div className="grid grid-cols-2 gap-3 text-xs">
+                            <div className="flex justify-between border-b border-slate-900 pb-1.5">
+                              <span className="text-slate-400">Stop Distance:</span>
+                              <span className="text-white">{summaryStopDisplay}</span>
+                            </div>
+                            <div className="flex justify-between border-b border-slate-900 pb-1.5">
+                              <span className="text-slate-400">Position Size:</span>
+                              <span className="text-slate-200 font-bold font-mono">{sizing.isAvailable ? `${sizing.recommendedShares} Shares` : 'Unavailable'}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-slate-400">Capital Allocated:</span>
+                              <span className="text-white font-bold">{sizing.isAvailable ? `$${sizing.estimatedCapitalAllocated.toLocaleString()}` : '--'}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-slate-400">Reward / Risk:</span>
+                              <span className="text-emerald-400 font-bold">{sizing.rMultipleTarget1}R (Target 1)</span>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
 
                 {executionMode === 'GUIDED' && (
                   <div

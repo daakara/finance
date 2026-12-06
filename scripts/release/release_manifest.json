@@ -1,7 +1,7 @@
 {
   "release_candidate_commit": "693ea46d53c151cda20fd526253ef64d5fcee09b",
   "base_anchor_commit": "2eccc64a2cb3c649ad4d584a942285a6406d1ce0",
-  "total_files": 183,
+  "total_files": 184,
   "qualification_policy_version": "2.2.0-D074A4",
   "directive": "ARX-S4-RADAR-001",
   "files": {
@@ -12,6 +12,12 @@
       "originating_pr_number": 323,
       "originating_commit": "478243106f57a49c9a6ced05867ccac792b898f5",
       "governing_requirement": "PR #323: dynamic provider-backed asset discovery without scoring/identity promotion"
+    },
+    ".github/workflows/sm-backup-pg16-compat.yml": {
+      "sha256": "7644d7c0eb6a6284f0ba081e5002e6ee7c8a5a1128594179a12f5c4412173105",
+      "status": "modified",
+      "pr": 371,
+      "note": "PR #371 PG16 NVDA retained window replay"
     },
     ".github/workflows/sm-continuous-authorization.yml": {
       "operation": "M",
@@ -36,6 +42,13 @@
       "originating_pr_number": 324,
       "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
       "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+    },
+    "analyst_dashboard/analyzers/decision_trace.py": {
+      "operation": "M",
+      "sha256": "8b779e80a48189f7fce79021d6182a96270ab48297a0314f3284aa93915c4141",
+      "size_bytes": 19256,
+      "originating_pr_number": 386,
+      "governing_requirement": "PR #386: verified-only 10-Q fundamentals and separate certified/parsed Smart Money counts in decisionTrace (#165)"
     },
     "analyst_dashboard/analyzers/scanner_contract.py": {
       "operation": "M",
@@ -83,6 +96,13 @@
       "governing_requirement": "PR #323: discover new US listings from existing authenticated reference directory without history or scoring prerequisites",
       "sha256": "a9b70e3aa640b8d5b0bf744c60177003144dd9de517e0e482fce5adf3525afa4",
       "size_bytes": 5041
+    },
+    "analyst_dashboard/data/market_db.py": {
+      "operation": "M",
+      "sha256": "e435806666746c14c9bca6012d271d8d82f4bf599c9e31235799826b6f1339a4",
+      "size_bytes": 41486,
+      "originating_pr_number": 388,
+      "governing_requirement": "PR #374: add accession_number column and anti-masking POINT_IN_TIME selector in get_factor_snapshot (#165)"
     },
     "analyst_dashboard/data/sec_edgar_fetcher.py": {
       "sha256": "61198762c128d42e96fc25205e4bad3eb16de4730d1dc483b93596456af5b8ba",
@@ -142,6 +162,13 @@
       "sha256": "97a0cf158ff3b740f1bc9157d00f5adf98b1f329b9b26b9ebc3a6798ca7e7879",
       "size_bytes": 18384
     },
+    "analyst_dashboard/research/sourced_fundamentals/snapshot_bridge.py": {
+      "operation": "A",
+      "sha256": "03c69a53b0c49d41649cb9b34816e27363c25e106d123a1ed1ab3d8f23fe0773",
+      "size_bytes": 6904,
+      "originating_pr_number": 374,
+      "governing_requirement": "PR #374: NVDA-only offline 10-Q snapshot bridge with HOLD_SEC_001 preservation (#165)"
+    },
     "analyst_dashboard/smart_money/brkb_doc_verify.py": {
       "operation": "A",
       "sha256": "a1f97185893401fd6a69282959bf6b200f5ed12a9f360afb99ac95316559702b",
@@ -149,6 +176,13 @@
       "originating_pr_number": 353,
       "originating_commit": "823536ebe5e4b3e92b3382f3f3ec2d7a71e3642d",
       "governing_requirement": "PR #353: isolated one-shot read-only BRK-B document verification path (#165)"
+    },
+    "analyst_dashboard/smart_money/canary_runner.py": {
+      "operation": "A",
+      "originating_pr_number": 380,
+      "governing_requirement": "PR #380: issuer-CIK guard, direct-insert protection, and stub XML alignment (#165)",
+      "sha256": "36020588bb0b9fbd32241d58003fef7f619c1e10efb8d5584f39e913a0ecb9cb",
+      "size_bytes": 86820
     },
     "analyst_dashboard/smart_money/cohort_canonical_transfer.py": {
       "operation": "A",
@@ -182,6 +216,27 @@
       "sha256": "440459e1752471b3e444b8ac28d62be3e499ae0843bd8c6681d512751683af92",
       "size_bytes": 132640
     },
+    "analyst_dashboard/smart_money/expansion_catalog_discovery.py": {
+      "operation": "A",
+      "sha256": "bda85b35c46b0d2ff2ede1e24b3d007f65884e05ad6c2e48fc3083afca782ca5",
+      "size_bytes": 38068,
+      "originating_pr_number": 383,
+      "governing_requirement": "PR #383: Batch 2 manifest post-holdback replay with separate auditable budget (#165)"
+    },
+    "analyst_dashboard/smart_money/expansion_manifest_retrieval.py": {
+      "operation": "M",
+      "sha256": "50c5194ca2af11a2274dc76a46bc240d0953735c4aa6b2d160f8e364431a462a",
+      "size_bytes": 24230,
+      "originating_pr_number": 384,
+      "governing_requirement": "PR #384: Batch 2 243-target retrieval manifest, 268 ceiling, and ADM 4/A hold (#165)"
+    },
+    "analyst_dashboard/smart_money/form4_parser.py": {
+      "operation": "M",
+      "originating_pr_number": 380,
+      "governing_requirement": "PR #380: add normalize_cik and verify_form4_xml_issuer_cik fail-closed guard (#165)",
+      "sha256": "39b280c61f8e7490167a1e2e6b980c25a89cded3033ff72cb858eea5f9908bab",
+      "size_bytes": 18654
+    },
     "analyst_dashboard/smart_money/historical_backfill.py": {
       "operation": "M",
       "originating_pr_number": 380,
@@ -189,6 +244,13 @@
       "governing_requirement": "PR #380: enforce verify_form4_xml_issuer_cik before persistence (#165)",
       "sha256": "27bc6cdfc06bfee1941e9e519a5e6de7f2c9ebb4c4e23b9192cc45ef90722dd3",
       "size_bytes": 26634
+    },
+    "analyst_dashboard/smart_money/pilot_runner.py": {
+      "operation": "A",
+      "originating_pr_number": 380,
+      "governing_requirement": "PR #380: issuer-CIK guard, direct-insert protection, and stub XML alignment (#165)",
+      "sha256": "b829859ea3867dd7331de90141ec85f4687fda6896282b0c6e0e70e45fc649b2",
+      "size_bytes": 43315
     },
     "analyst_dashboard/smart_money/smart_money_scheduler.py": {
       "operation": "M",
@@ -222,6 +284,14 @@
       "sha256": "081d712aff17479bd1afec2b4cfd90c5864084f4ed1d2b027087f865f70f74ae",
       "size_bytes": 180260
     },
+    "analyst_dashboard/smart_money/storage/postgres_schema.py": {
+      "operation": "M",
+      "originating_pr_number": 364,
+      "originating_commit": "adc4768f",
+      "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
+      "sha256": "0884e2b168256921448c622eda23416a11084606034e3bc38eeb82818049ca64",
+      "size_bytes": 13677
+    },
     "analyst_dashboard/smart_money/worker.py": {
       "operation": "M",
       "originating_pr_number": 342,
@@ -239,10 +309,10 @@
       "size_bytes": 15605
     },
     "api/routes/analytics.py": {
-      "sha256": "4b0b87f9228f1763452c63e4b7fb4236b751dd73b5f6c8aca19c7860981b6825",
-      "size_bytes": 126104,
+      "sha256": "744e7bab6c5577f6be16673a3a03df02da9e6ae5704a58c7ab116182f4fc72ba",
+      "size_bytes": 127699,
       "status": "modified",
-      "pr": 387,
+      "pr": 388,
       "note": "PR #386 NVDA insider net flow, 16/17/47 receipt-certified count distinction, per-pillar metadata parity, and price/stop basis"
     },
     "api/routes/market.py": {
@@ -316,6 +386,27 @@
       "sha256": "e71a88074c519256b18d83588ed59c92ce111265d14275003d9b8943c2860298",
       "size_bytes": 17102
     },
+    "docs/research/UB-ARX-BRKB-90D-REFRESH-MANIFEST.json": {
+      "operation": "A",
+      "originating_pr_number": 382,
+      "governing_requirement": "PR #382: manifest-bound BRK-B holdback re-enumeration helper (#165)",
+      "sha256": "57394eef713868fab0bdbefd57fbba6472e183b46fe23845cd0d1e60d432e7a0",
+      "size_bytes": 1233
+    },
+    "docs/research/UB-ARX-EXPANSION-BATCH2-10-ISSUER-MANIFEST.json": {
+      "operation": "A",
+      "sha256": "a762b9cf1e59b4410e54facd96ec2d47fcc7115b5c5828b6721ce90af621f2db",
+      "size_bytes": 1375,
+      "originating_pr_number": 378,
+      "governing_requirement": "PR #378: Batch 2 10-issuer expansion discovery manifest fixture (#165)"
+    },
+    "docs/research/UB-ARX-EXPANSION-BATCH2-243-RETRIEVAL-MANIFEST.json": {
+      "operation": "A",
+      "originating_pr_number": 384,
+      "governing_requirement": "PR #384: Batch 2 243-target retrieval manifest, 268 ceiling, and ADM 4/A hold (#165)",
+      "sha256": "dd0be14c531304239800f786ea38f8a0853fa76fa6f91bd19a89d080c3b3c020",
+      "size_bytes": 90998
+    },
     "docs/scoring-semantics.md": {
       "operation": "M",
       "sha256": "ce7b2cec1cec1156271d0159610ad7b60941b81abb64e733f7d7af60bb065c1f",
@@ -340,6 +431,14 @@
       "sha256": "422cbe13bc77c6ca39b62fdd82b6fe8adf3d732f8720341bc9abf751364b5db9",
       "size_bytes": 19463
     },
+    "frontend/app/guide/page.tsx": {
+      "operation": "M",
+      "originating_pr_number": 356,
+      "originating_commit": "ee12afa36f0fce5e24bbc45261e7e14bf4369e48",
+      "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
+      "sha256": "3fdc31ed606662acef2d0243d0c8937f0e61e1ced2b61390d0e8fceeabc8787b",
+      "size_bytes": 5588
+    },
     "frontend/app/layout.tsx": {
       "operation": "M",
       "originating_pr_number": 351,
@@ -355,12 +454,28 @@
       "sha256": "e4018f5972977270a27d602b78faf2a4e734539f8fd39755afd8fb281b9c91e7",
       "size_bytes": 58945
     },
+    "frontend/app/politician/[slug]/page.tsx": {
+      "operation": "M",
+      "originating_pr_number": 362,
+      "originating_commit": "cfe1cdd2",
+      "governing_requirement": "PR #362: Phase 2 bidirectional stock->strategy and politician->committee topic linking",
+      "sha256": "4edaf84052490d4c1590b94e5a9be2fb2bf06e2edf6affa21b2db174bb2f5a63",
+      "size_bytes": 13400
+    },
     "frontend/app/radar/page.tsx": {
       "operation": "M",
-      "originating_pr_number": 386,
+      "originating_pr_number": 388,
       "governing_requirement": "PR #386: display snapshotAsOfDate and API-supplied priceBasis on Radar",
-      "sha256": "24be86d85cd049e41b97d6af7ce7a5ab4709e919adb9f79ff69e3c602d57ef68",
-      "size_bytes": 142887
+      "sha256": "1d7a746a6bbe0b1bf7fb911f2df3eb40744d0fb18b05a2179fbbdce4955bb2c0",
+      "size_bytes": 147273
+    },
+    "frontend/app/screener/layout.tsx": {
+      "operation": "M",
+      "originating_pr_number": 356,
+      "originating_commit": "ee12afa36f0fce5e24bbc45261e7e14bf4369e48",
+      "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
+      "sha256": "7ff4cffc685317bdaaf0dde42f4331b5604497be7d33b2db6746d31786d247fb",
+      "size_bytes": 2170
     },
     "frontend/app/screener/page.tsx": {
       "operation": "M",
@@ -372,11 +487,10 @@
     },
     "frontend/app/setups/page.tsx": {
       "operation": "M",
-      "originating_pr_number": 356,
-      "originating_commit": "ee12afa36f0fce5e24bbc45261e7e14bf4369e48",
+      "originating_pr_number": 388,
       "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
-      "sha256": "63f98152ee762d406901f6a63444216fe9c6bc672c4e47d9023077405dac2ad4",
-      "size_bytes": 62753
+      "sha256": "286c4ee6b4e47de66dcb2a22d97925c498e1b9e32adbcd437de3ab692bd27a93",
+      "size_bytes": 64274
     },
     "frontend/app/smart-money/page.tsx": {
       "operation": "M",
@@ -386,6 +500,14 @@
       "sha256": "fc5f32c053acaf52dd3b3278e7e6ac0e794ade0ca5f866abcc0a0b346cf5366c",
       "size_bytes": 50133
     },
+    "frontend/app/stock/[ticker]/page.tsx": {
+      "operation": "M",
+      "originating_pr_number": 366,
+      "originating_commit": "32520319",
+      "governing_requirement": "PR #366: Link stock detail pages to published /compare/[pair]/ pages",
+      "sha256": "5b499e8743a8c48e62fe6d20a97882e0ee0adb1c6645725247540f04bd07a6ce",
+      "size_bytes": 28595
+    },
     "frontend/app/stock/page.tsx": {
       "operation": "M",
       "originating_pr_number": 351,
@@ -393,6 +515,14 @@
       "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
       "sha256": "eaac10d8e00f7f06ff14b983bceef7cfa520a4418e4a87246f4dd6542a0c3128",
       "size_bytes": 19759
+    },
+    "frontend/app/strategy/[type]/page.tsx": {
+      "operation": "M",
+      "originating_pr_number": 358,
+      "originating_commit": "186d839f5fcd8678eda0753a530842d6ad371666",
+      "governing_requirement": "PR #358: Prod-lineage VCP definition and strategy content differentiation (PR #338 VCP scope)",
+      "sha256": "b8012efda1b7fd569cc08b72a44829470c332969d55be219f1cc01ad3c6d23de",
+      "size_bytes": 14075
     },
     "frontend/components/AdaptiveTerminal.tsx": {
       "operation": "M",
@@ -533,6 +663,13 @@
       "originating_commit": "1ae7eaa766e66debf691f38b7075b1fb7c63da73",
       "governing_requirement": "PR #328: focused behavioral regression suite for Form 4 labels, mobile chart readability, and preflight accounting"
     },
+    "frontend/components/__tests__/NvdaEvidenceDisplayContract.test.tsx": {
+      "operation": "A",
+      "originating_pr_number": 388,
+      "governing_requirement": "PR #386: Vitest regression verifying API-supplied insider net flow label, 16/17/47 counts, priceBasis, and snapshotAsOfDate",
+      "sha256": "a09c7ca1aa464b70ba47e2efcc87d00c5a92c063742bd198da14ed8d1430e690",
+      "size_bytes": 12729
+    },
     "frontend/components/__tests__/NvdaStandardUxTruthfulness.test.tsx": {
       "operation": "A",
       "originating_pr_number": 329,
@@ -543,11 +680,10 @@
     },
     "frontend/components/__tests__/RadarPageRenderTruth.test.tsx": {
       "operation": "A",
-      "originating_pr_number": 345,
-      "originating_commit": "e004b6eaf21ca23ec5597edba2cf895eafbe8e6b",
+      "originating_pr_number": 388,
       "governing_requirement": "PR #348: Offline PARTIAL Smart Money preview snapshot, gap reconciliation, and activation/rollback (Issue #165)",
-      "sha256": "cceb82a1a087912ede3f99ab8a3b9960a33d164832985aa849802d9dd16aa973",
-      "size_bytes": 18762
+      "sha256": "6226c0d7d697b7a5a79d4c8bf6f022a2bdf924a1cdfaa59cb3a3ca163270bab8",
+      "size_bytes": 23415
     },
     "frontend/components/__tests__/RiskMetricsAndSizingBehavior.test.tsx": {
       "operation": "A",
@@ -556,6 +692,12 @@
       "originating_pr_number": 324,
       "originating_commit": "1132b43023f2f17d13809576c99a0c491cec2c25",
       "governing_requirement": "TASK-OPEN-03 / PR #324: Cornish\u2013Fisher valid-return sufficiency, unavailable propagation, calendar and sizing safety, and evidence tracking"
+    },
+    "frontend/components/__tests__/StandardVerdictPillarStrip.test.tsx": {
+      "sha256": "f782ce620bce03bf741e76adb7c69d136884332a570454cab9ab44feaaa76390",
+      "status": "modified",
+      "pr": 376,
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
     },
     "frontend/components/discovery/DiscoveryLandingView.tsx": {
       "operation": "M",
@@ -589,11 +731,33 @@
       "sha256": "e03faa8d6df11716f1da7567e3efe7ffb4bc467ed31ad7bf38144747c444aa85",
       "size_bytes": 6862
     },
+    "frontend/components/terminal/SharedExecutionLadder.tsx": {
+      "operation": "M",
+      "originating_pr_number": 387,
+      "governing_requirement": "PR #387: label API stop denominators and separate Smart Money score driver (display-only)",
+      "sha256": "9faf92a8e7d79d166a19bab4e6d681ca6a653dc761ed66c565b0590e4b8e1f09",
+      "size_bytes": 16689
+    },
     "frontend/components/terminal/StandardTerminalView.tsx": {
       "sha256": "9ed0d36f3bd6f91b3169339b5ebc99045ad2ed954802943a26f93db98651175d",
       "status": "modified",
       "pr": 376,
       "note": "PR #376 default-off NVDA public Form 4 scoring canary"
+    },
+    "frontend/components/workstation/ExecutionCorridor.tsx": {
+      "operation": "M",
+      "originating_pr_number": 387,
+      "governing_requirement": "PR #387: label API stop denominators and separate Smart Money score driver (display-only)",
+      "sha256": "25abbbdc8506fcc6bdcf529ee79af3c8da9392629132139daf14e3cf40dcf526",
+      "size_bytes": 9464
+    },
+    "frontend/functions/_middleware.ts": {
+      "operation": "A",
+      "originating_pr_number": 354,
+      "originating_commit": "07e560a5e2e8298712c3d948336b44a53dec70bb",
+      "governing_requirement": "PR #354: Edge X-Robots-Tag noindex for parameterized hubs & structure test alignment",
+      "sha256": "9c226dc3cc958bd3a7e5f06b23c670b6c02c03689a4d41d5542478d555e4f2e1",
+      "size_bytes": 1198
     },
     "frontend/functions/api/assets/search.ts": {
       "operation": "A",
@@ -635,6 +799,14 @@
       "sha256": "6bb0f4ff68edd1bc7ce83a2f5d521364ed1c153ecadb0caa6b2981f52815c5b1",
       "size_bytes": 5441
     },
+    "frontend/lib/__tests__/bidirectionalTopicLinking.test.ts": {
+      "operation": "A",
+      "originating_pr_number": 366,
+      "originating_commit": "32520319",
+      "governing_requirement": "PR #366: Link stock detail pages to published /compare/[pair]/ pages",
+      "sha256": "7d232d166a88ea0f7784a7f216297c24e6ff3cf50c99259c36aa760d2d71f393",
+      "size_bytes": 2195
+    },
     "frontend/lib/__tests__/limitedHistoryPresentation.test.ts": {
       "operation": "A",
       "originating_pr_number": 323,
@@ -660,11 +832,11 @@
       "size_bytes": 2824
     },
     "frontend/lib/api.ts": {
-      "sha256": "9eb707c847a80c038675a04f03da970b42d040bb9ad8a297e7762c7638bb0107",
+      "sha256": "e333144773c95a87386e2b89d965e4eb902b4fb979c7daae59dd45e03b69cce1",
       "status": "modified",
-      "pr": 387,
+      "pr": 388,
       "note": "PR #386 ConfluencePillar verification metadata, AnalyticsResponse priceBasis/stopDistanceDenominator, and ScreenerResponse snapshotAsOfDate",
-      "size_bytes": 206262
+      "size_bytes": 206833
     },
     "frontend/lib/assessmentEngine.ts": {
       "operation": "M",
@@ -720,6 +892,14 @@
       "pr": 376,
       "note": "PR #376 default-off NVDA public Form 4 scoring canary"
     },
+    "frontend/lib/glossaryCatalog.ts": {
+      "operation": "M",
+      "originating_pr_number": 365,
+      "originating_commit": "9d182a5c5bb895bae2be03f80b7509f5e5fe7f21",
+      "governing_requirement": "PR #365: Refine Cornish-Fisher VaR glossary entry (PR #338 VaR scope)",
+      "sha256": "96105e2d6a06da3355e72212dadd8e97b9f00f4cb0998a54b7c00131b2969e60",
+      "size_bytes": 22036
+    },
     "frontend/lib/insightGenerator.ts": {
       "sha256": "a43b1055a8368d3d7085096d52baad941fffa5ddf25b75c9443dfb4a2284732e",
       "status": "modified",
@@ -752,19 +932,32 @@
     },
     "frontend/lib/radarPresentation.ts": {
       "operation": "M",
-      "originating_pr_number": 345,
-      "originating_commit": "c999a7045bab8231d3d2fc2bb632b1ac4bd46610",
+      "originating_pr_number": 388,
       "governing_requirement": "PR #348: Offline PARTIAL Smart Money preview snapshot, gap reconciliation, and activation/rollback (Issue #165)",
-      "sha256": "5ffe6172ffa855e97ed5d660a9698ed3e62f8aab240e7e2da4497c177f926313",
-      "size_bytes": 25737
+      "sha256": "90f7ee654023a23d08fcb7660df0c7c4f8b7f9755ae17cb540fb1f6ce1fbc7bc",
+      "size_bytes": 28406
     },
     "frontend/lib/radarRanking.ts": {
       "operation": "M",
-      "originating_pr_number": 345,
-      "originating_commit": "e004b6eaf21ca23ec5597edba2cf895eafbe8e6b",
+      "originating_pr_number": 388,
       "governing_requirement": "PR #348: Offline PARTIAL Smart Money preview snapshot, gap reconciliation, and activation/rollback (Issue #165)",
-      "sha256": "2e0029d56737f29dc3797a3fb4d6715836856d056b16529124e148550b775967",
-      "size_bytes": 10357
+      "sha256": "ad248101c815277e748ad01673ed437dcc091b8418be913ae2466d0e92a9755b",
+      "size_bytes": 11664
+    },
+    "frontend/lib/seoCatalogs.ts": {
+      "operation": "M",
+      "originating_pr_number": 366,
+      "originating_commit": "32520319",
+      "governing_requirement": "PR #366: Link stock detail pages to published /compare/[pair]/ pages",
+      "sha256": "576bb4c48463079aec94a9070806ea5650d4d0c4523ea3345fe5cfc75f40fa6b",
+      "size_bytes": 27336
+    },
+    "frontend/lib/simulation/governorSizingEngine.ts": {
+      "operation": "M",
+      "originating_pr_number": 388,
+      "governing_requirement": "PR #388: support optional API stopLossPct and stopDistanceDenominator in TradeSetupSpec",
+      "sha256": "434f0411a4db2f21e5514c3e8d9199cd0640aed82265f5e1c88381aa6603425c",
+      "size_bytes": 17710
     },
     "frontend/lib/tradeMarkers.ts": {
       "operation": "A",
@@ -797,6 +990,14 @@
       "governing_requirement": "PR #351: Technical SEO redirects, canonicals, parameterized noindex guard, and internal links (prod-lineage)",
       "sha256": "d4cdee7b28cd17ec79bdcf31ec234f5b466baf5b1f64710df14bea68a1fc585c",
       "size_bytes": 391
+    },
+    "frontend/scripts/verify-seo-phase1.mjs": {
+      "operation": "M",
+      "originating_pr_number": 363,
+      "originating_commit": "2bb902f7",
+      "governing_requirement": "PR #363: Align verify-seo-phase1.mjs with maintained route contract and directory-only stock discovery",
+      "sha256": "83338235ce1e8b1d4bd0b037fbed01691262b006ec834c7850a0689c210080f9",
+      "size_bytes": 19469
     },
     "frontend/tests/cspAndTelemetryConsoleIntegrity.test.ts": {
       "operation": "A",
@@ -869,6 +1070,15 @@
       "sha256": "6d61077b22293fbb95e0e9dc6c76a1c067461eed0c7f1e9eb1f5722a7975175b",
       "size_bytes": 725
     },
+    "scripts/release/rq02_diff_integrity.py": {
+      "sha256": "81e18c6f0446feb9c15abafbb63f353e0af50b5b21bd51045144f0e52a96bfb9",
+      "status": "modified",
+      "pr": 388,
+      "note": "PR #386 APPROVED_PRS (#165)",
+      "size_bytes": 58476,
+      "originating_pr_number": 387,
+      "governing_requirement": "PR #386: NVDA evidence display fixes and Radar/Analytics parity (#165)"
+    },
     "scripts/research/acquire_nvda_fundamentals.py": {
       "operation": "A",
       "originating_pr_number": 318,
@@ -925,6 +1135,13 @@
       "originating_commit": "823536ebe5e4b3e92b3382f3f3ec2d7a71e3642d",
       "governing_requirement": "PR #353: isolated one-shot read-only BRK-B document verification path (#165)"
     },
+    "tests/test_brkb_scoped_reader_exclusion.py": {
+      "operation": "A",
+      "originating_pr_number": 379,
+      "governing_requirement": "PR #379: unit and PG16 tests for 17-to-13 BRK-B scoped exclusion and isolation (#165)",
+      "sha256": "36f2e2551e9cdee4a988147de43817b79aac6d3771c43eeb85e4f8eecb059a3d",
+      "size_bytes": 19686
+    },
     "tests/test_category_b_analytics.py": {
       "operation": "M",
       "sha256": "7ade743cb33afa3a8e6659152ba8741dcf80ffa8c381dd17d0fb0e8bec7d4ec2",
@@ -957,6 +1174,27 @@
       "sha256": "7fc95ed62b19d4224d28ffafb22d8caeac34a0ee5624d9c09ac40f4d3f6cabb8",
       "size_bytes": 14479
     },
+    "tests/test_expansion_catalog_discovery.py": {
+      "operation": "A",
+      "sha256": "84e706b1b8323a0ec45ebf2cb9e49ba08e750a6d754b40c0763814a9c4db1363",
+      "size_bytes": 33608,
+      "originating_pr_number": 377,
+      "governing_requirement": "PR #377: mocked SEC tests for 24h holdback, ledger preservation, and cutoff stability (#165)"
+    },
+    "tests/test_expansion_manifest_discovery.py": {
+      "operation": "A",
+      "sha256": "df379b80a37633acc4f76ae0f58bd1f5d7314effe37b2bd697b43077db7b5eac",
+      "size_bytes": 30623,
+      "originating_pr_number": 383,
+      "governing_requirement": "PR #383: Batch 2 manifest post-holdback replay with separate auditable budget (#165)"
+    },
+    "tests/test_expansion_manifest_retrieval.py": {
+      "operation": "A",
+      "sha256": "98f72627bd6c4a453a54394d6260a1c7027d5cf9c66f438cd171920fa2296a5e",
+      "size_bytes": 26543,
+      "originating_pr_number": 385,
+      "governing_requirement": "PR #385: allow Batch 2 manifest retrieval 268 ceiling in ContinuousOutboundSession (#165)"
+    },
     "tests/test_fred_sec_presentation_integrity.py": {
       "operation": "M",
       "originating_pr_number": 318,
@@ -973,6 +1211,13 @@
       "sha256": "a98fbf1ba7cfc92193577157d60b5709c66d6470e0ff81c856926b1d628da7eb",
       "size_bytes": 3028
     },
+    "tests/test_issuer_cik_guard_and_allowlist.py": {
+      "operation": "A",
+      "originating_pr_number": 380,
+      "governing_requirement": "PR #380: unit tests for issuer-CIK guard and per-ticker allowlist (#165)",
+      "sha256": "33cad7af754023713d78517d1538adf6436e82a19f33ed103c0116ddcbbccbd8",
+      "size_bytes": 12727
+    },
     "tests/test_nextjs_frontend_structure.py": {
       "operation": "M",
       "originating_pr_number": 354,
@@ -981,6 +1226,39 @@
       "sha256": "5a2d213a8752a3918e3b61ddef8cbfd923756cb36bcd1dd8e5f4bd1acd40ad77",
       "size_bytes": 34359
     },
+    "tests/test_nvda_evidence_display_and_radar_parity.py": {
+      "operation": "A",
+      "sha256": "65bc75d1673d3419fabfa91137613091a2ce4863c0e1815b4ad78548b964af81",
+      "size_bytes": 41160,
+      "originating_pr_number": 388,
+      "governing_requirement": "PR #386: NVDA 16/17/47 receipt-inventory fixture, verified 10-Q trace/scoring, Radar/Analytics parity, FOX 26-filing case, and price/stop basis regressions (#165)"
+    },
+    "tests/test_nvda_form4_shadow_pg16_route.py": {
+      "operation": "A",
+      "sha256": "d41065b075b69a0878b719c7e3341c92581dacb6bb78bf01688f437bf9bfbc9b",
+      "size_bytes": 15582,
+      "originating_pr_number": 369,
+      "governing_requirement": "PR #369: PG16 real-route parity and zero-row certified-zero integration tests (#165)"
+    },
+    "tests/test_nvda_form4_shadow_scoring.py": {
+      "sha256": "a152c56fec04351170d6a0519fb7cd793f2535be150c5a79061f4e8749faa025",
+      "status": "modified",
+      "pr": 376,
+      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
+    },
+    "tests/test_nvda_retained_window_pg16.py": {
+      "sha256": "9c048959636f4d37030d8169f856a471b7b8a7a939dbc8b7e480ddac430ccba3",
+      "status": "added",
+      "pr": 371,
+      "note": "PR #371 synthetic PG16 retained window replay test"
+    },
+    "tests/test_nvda_sec_fundamentals_snapshot_bridge.py": {
+      "operation": "A",
+      "sha256": "43e359590c7cadcb6d243454e6d757b6db883b94c108c3a5d97afed1665c7cb9",
+      "size_bytes": 12635,
+      "originating_pr_number": 374,
+      "governing_requirement": "PR #374: real-route disposable DB, selector, historical, and stale-evidence regressions (#165)"
+    },
     "tests/test_offline_fundamentals_reader.py": {
       "operation": "A",
       "originating_pr_number": 318,
@@ -988,6 +1266,14 @@
       "governing_requirement": "Issue #165 / Sprint P3 #231: Offline regressions for hash/issuer/accession verification, null preservation, and anti-masking protection",
       "sha256": "b6548f08c11b82115cbb761ec428d71b8e5c43f035add1611f00e26a4425e6f6",
       "size_bytes": 9463
+    },
+    "tests/test_scope_correction_pg16.py": {
+      "operation": "A",
+      "originating_pr_number": 355,
+      "originating_commit": "2abe066405cab4b81418f7c4927d334b6d5aaff1",
+      "governing_requirement": "PR #355: honor verified BRK-B issuer scope corrections (#165)",
+      "sha256": "444a05d03f7ad15ef35107a80f3114bef89f27f635e98a5798129f1d29ee5424",
+      "size_bytes": 40565
     },
     "tests/test_sec_disclosure_postgres_integration.py": {
       "operation": "M",
@@ -1013,6 +1299,21 @@
       "sha256": "35deae6ceeae171d69822197517406f1c336bc2d5979559474e538d70514a304",
       "size_bytes": 25864
     },
+    "tests/test_setup_validity_and_stop_out_context.py": {
+      "operation": "A",
+      "sha256": "a9ce6c09f04a6de56562727c056cd60ffa2831ff94ba6bed9aca8da663c4b4b2",
+      "size_bytes": 7658,
+      "originating_pr_number": 375,
+      "governing_requirement": "PR #375: live NVDA delayed-quote, confirmed setup breach, and tracked position stop-out tests (#165)"
+    },
+    "tests/test_shared_cik_and_verified_zero.py": {
+      "operation": "A",
+      "originating_pr_number": 364,
+      "originating_commit": "065101fa",
+      "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
+      "sha256": "a9599acfd75de532474bea0ccb73debbc23e2c949e254b73bd2a252ee3bc385a",
+      "size_bytes": 14237
+    },
     "tests/test_sm_act_027_postgres_projection.py": {
       "operation": "M",
       "originating_pr_number": 345,
@@ -1028,6 +1329,27 @@
       "governing_requirement": "PR #345: Hold dated Smart Money Form 4 reads on web (Issue #165)",
       "sha256": "3644d966f373c788d57e7cc108a1b30f513cc90cc432cdb615994b639f5b503e",
       "size_bytes": 65862
+    },
+    "tests/test_smart_money_backup_automation.py": {
+      "operation": "A",
+      "originating_pr_number": 380,
+      "governing_requirement": "PR #380: issuer-CIK guard, direct-insert protection, and stub XML alignment (#165)",
+      "sha256": "8a518ff8845da934dff5f1a1f6a67e967886f68be0e06350ea28bbb3164f2973",
+      "size_bytes": 9144
+    },
+    "tests/test_smart_money_backup_containment_fault_injection.py": {
+      "operation": "A",
+      "originating_pr_number": 380,
+      "governing_requirement": "PR #380: issuer-CIK guard, direct-insert protection, and stub XML alignment (#165)",
+      "sha256": "3e5b0a0c48a436124ae3a4df7db831b3d15e74a96ab663b51ca99f23d4e0a954",
+      "size_bytes": 15964
+    },
+    "tests/test_smart_money_backup_containment_postgres_integration.py": {
+      "operation": "A",
+      "originating_pr_number": 380,
+      "governing_requirement": "PR #380: issuer-CIK guard, direct-insert protection, and stub XML alignment (#165)",
+      "sha256": "99999c278781ea8de2f35612ae64f03876e1e71215b5cea9b5cf98cbbc3eb116",
+      "size_bytes": 13044
     },
     "tests/test_smart_money_backup_retention_bounded_adversarial.py": {
       "operation": "M",
@@ -1061,291 +1383,6 @@
       "sha256": "e0e0740d600130a43775528e0e403dd8e708d0942d974c94fc5b061502436c3a",
       "size_bytes": 56573
     },
-    "tests/test_smart_money_two_issuer_trial.py": {
-      "operation": "M",
-      "originating_pr_number": 345,
-      "originating_commit": "ad0108205ac78562a429c79b75842e0d1ba7df63",
-      "governing_requirement": "PR #348: Offline PARTIAL Smart Money preview snapshot, gap reconciliation, and activation/rollback (Issue #165)",
-      "sha256": "d09bf2c7401a71b62a4d6c893769f3bb80551b4d4b4320c77a852a2f7f20596e",
-      "size_bytes": 112650
-    },
-    "frontend/functions/_middleware.ts": {
-      "operation": "A",
-      "originating_pr_number": 354,
-      "originating_commit": "07e560a5e2e8298712c3d948336b44a53dec70bb",
-      "governing_requirement": "PR #354: Edge X-Robots-Tag noindex for parameterized hubs & structure test alignment",
-      "sha256": "9c226dc3cc958bd3a7e5f06b23c670b6c02c03689a4d41d5542478d555e4f2e1",
-      "size_bytes": 1198
-    },
-    "tests/test_scope_correction_pg16.py": {
-      "operation": "A",
-      "originating_pr_number": 355,
-      "originating_commit": "2abe066405cab4b81418f7c4927d334b6d5aaff1",
-      "governing_requirement": "PR #355: honor verified BRK-B issuer scope corrections (#165)",
-      "sha256": "444a05d03f7ad15ef35107a80f3114bef89f27f635e98a5798129f1d29ee5424",
-      "size_bytes": 40565
-    },
-    "frontend/app/guide/page.tsx": {
-      "operation": "M",
-      "originating_pr_number": 356,
-      "originating_commit": "ee12afa36f0fce5e24bbc45261e7e14bf4369e48",
-      "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
-      "sha256": "3fdc31ed606662acef2d0243d0c8937f0e61e1ced2b61390d0e8fceeabc8787b",
-      "size_bytes": 5588
-    },
-    "frontend/app/screener/layout.tsx": {
-      "operation": "M",
-      "originating_pr_number": 356,
-      "originating_commit": "ee12afa36f0fce5e24bbc45261e7e14bf4369e48",
-      "governing_requirement": "PR #356: Prod-lineage prerendered H1s on /radar/ and /setups/ & title dedup (PR #335)",
-      "sha256": "7ff4cffc685317bdaaf0dde42f4331b5604497be7d33b2db6746d31786d247fb",
-      "size_bytes": 2170
-    },
-    "frontend/app/strategy/[type]/page.tsx": {
-      "operation": "M",
-      "originating_pr_number": 358,
-      "originating_commit": "186d839f5fcd8678eda0753a530842d6ad371666",
-      "governing_requirement": "PR #358: Prod-lineage VCP definition and strategy content differentiation (PR #338 VCP scope)",
-      "sha256": "b8012efda1b7fd569cc08b72a44829470c332969d55be219f1cc01ad3c6d23de",
-      "size_bytes": 14075
-    },
-    "frontend/lib/glossaryCatalog.ts": {
-      "operation": "M",
-      "originating_pr_number": 365,
-      "originating_commit": "9d182a5c5bb895bae2be03f80b7509f5e5fe7f21",
-      "governing_requirement": "PR #365: Refine Cornish-Fisher VaR glossary entry (PR #338 VaR scope)",
-      "sha256": "96105e2d6a06da3355e72212dadd8e97b9f00f4cb0998a54b7c00131b2969e60",
-      "size_bytes": 22036
-    },
-    "frontend/components/__tests__/StandardVerdictPillarStrip.test.tsx": {
-      "sha256": "f782ce620bce03bf741e76adb7c69d136884332a570454cab9ab44feaaa76390",
-      "status": "modified",
-      "pr": 376,
-      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
-    },
-    "frontend/lib/seoCatalogs.ts": {
-      "operation": "M",
-      "originating_pr_number": 366,
-      "originating_commit": "32520319",
-      "governing_requirement": "PR #366: Link stock detail pages to published /compare/[pair]/ pages",
-      "sha256": "576bb4c48463079aec94a9070806ea5650d4d0c4523ea3345fe5cfc75f40fa6b",
-      "size_bytes": 27336
-    },
-    "frontend/app/stock/[ticker]/page.tsx": {
-      "operation": "M",
-      "originating_pr_number": 366,
-      "originating_commit": "32520319",
-      "governing_requirement": "PR #366: Link stock detail pages to published /compare/[pair]/ pages",
-      "sha256": "5b499e8743a8c48e62fe6d20a97882e0ee0adb1c6645725247540f04bd07a6ce",
-      "size_bytes": 28595
-    },
-    "frontend/app/politician/[slug]/page.tsx": {
-      "operation": "M",
-      "originating_pr_number": 362,
-      "originating_commit": "cfe1cdd2",
-      "governing_requirement": "PR #362: Phase 2 bidirectional stock->strategy and politician->committee topic linking",
-      "sha256": "4edaf84052490d4c1590b94e5a9be2fb2bf06e2edf6affa21b2db174bb2f5a63",
-      "size_bytes": 13400
-    },
-    "frontend/lib/__tests__/bidirectionalTopicLinking.test.ts": {
-      "operation": "A",
-      "originating_pr_number": 366,
-      "originating_commit": "32520319",
-      "governing_requirement": "PR #366: Link stock detail pages to published /compare/[pair]/ pages",
-      "sha256": "7d232d166a88ea0f7784a7f216297c24e6ff3cf50c99259c36aa760d2d71f393",
-      "size_bytes": 2195
-    },
-    "frontend/scripts/verify-seo-phase1.mjs": {
-      "operation": "M",
-      "originating_pr_number": 363,
-      "originating_commit": "2bb902f7",
-      "governing_requirement": "PR #363: Align verify-seo-phase1.mjs with maintained route contract and directory-only stock discovery",
-      "sha256": "83338235ce1e8b1d4bd0b037fbed01691262b006ec834c7850a0689c210080f9",
-      "size_bytes": 19469
-    },
-    "analyst_dashboard/smart_money/storage/postgres_schema.py": {
-      "operation": "M",
-      "originating_pr_number": 364,
-      "originating_commit": "adc4768f",
-      "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
-      "sha256": "0884e2b168256921448c622eda23416a11084606034e3bc38eeb82818049ca64",
-      "size_bytes": 13677
-    },
-    "tests/test_shared_cik_and_verified_zero.py": {
-      "operation": "A",
-      "originating_pr_number": 364,
-      "originating_commit": "065101fa",
-      "governing_requirement": "PR #364: Resolve shared-CIK ticker aliases via governed_issuers and account certified VERIFIED_ZERO (#165)",
-      "sha256": "a9599acfd75de532474bea0ccb73debbc23e2c949e254b73bd2a252ee3bc385a",
-      "size_bytes": 14237
-    },
-    "tests/test_nvda_form4_shadow_scoring.py": {
-      "sha256": "a152c56fec04351170d6a0519fb7cd793f2535be150c5a79061f4e8749faa025",
-      "status": "modified",
-      "pr": 376,
-      "note": "PR #376 default-off NVDA public Form 4 scoring canary"
-    },
-    ".github/workflows/sm-backup-pg16-compat.yml": {
-      "sha256": "7644d7c0eb6a6284f0ba081e5002e6ee7c8a5a1128594179a12f5c4412173105",
-      "status": "modified",
-      "pr": 371,
-      "note": "PR #371 PG16 NVDA retained window replay"
-    },
-    "tests/test_nvda_form4_shadow_pg16_route.py": {
-      "operation": "A",
-      "sha256": "d41065b075b69a0878b719c7e3341c92581dacb6bb78bf01688f437bf9bfbc9b",
-      "size_bytes": 15582,
-      "originating_pr_number": 369,
-      "governing_requirement": "PR #369: PG16 real-route parity and zero-row certified-zero integration tests (#165)"
-    },
-    "analyst_dashboard/smart_money/expansion_catalog_discovery.py": {
-      "operation": "A",
-      "sha256": "bda85b35c46b0d2ff2ede1e24b3d007f65884e05ad6c2e48fc3083afca782ca5",
-      "size_bytes": 38068,
-      "originating_pr_number": 383,
-      "governing_requirement": "PR #383: Batch 2 manifest post-holdback replay with separate auditable budget (#165)"
-    },
-    "tests/test_expansion_catalog_discovery.py": {
-      "operation": "A",
-      "sha256": "84e706b1b8323a0ec45ebf2cb9e49ba08e750a6d754b40c0763814a9c4db1363",
-      "size_bytes": 33608,
-      "originating_pr_number": 377,
-      "governing_requirement": "PR #377: mocked SEC tests for 24h holdback, ledger preservation, and cutoff stability (#165)"
-    },
-    "scripts/release/rq02_diff_integrity.py": {
-      "sha256": "e681bad8ad59cc0ef2d2b5ca8a31cbfe66b3b2be48bcade3427a1da9dd35dbe5",
-      "status": "modified",
-      "pr": 386,
-      "note": "PR #386 APPROVED_PRS (#165)",
-      "size_bytes": 58471,
-      "originating_pr_number": 387,
-      "governing_requirement": "PR #386: NVDA evidence display fixes and Radar/Analytics parity (#165)"
-    },
-    "tests/test_nvda_retained_window_pg16.py": {
-      "sha256": "9c048959636f4d37030d8169f856a471b7b8a7a939dbc8b7e480ddac430ccba3",
-      "status": "added",
-      "pr": 371,
-      "note": "PR #371 synthetic PG16 retained window replay test"
-    },
-    "analyst_dashboard/smart_money/expansion_manifest_retrieval.py": {
-      "operation": "M",
-      "sha256": "50c5194ca2af11a2274dc76a46bc240d0953735c4aa6b2d160f8e364431a462a",
-      "size_bytes": 24230,
-      "originating_pr_number": 384,
-      "governing_requirement": "PR #384: Batch 2 243-target retrieval manifest, 268 ceiling, and ADM 4/A hold (#165)"
-    },
-    "tests/test_expansion_manifest_retrieval.py": {
-      "operation": "A",
-      "sha256": "98f72627bd6c4a453a54394d6260a1c7027d5cf9c66f438cd171920fa2296a5e",
-      "size_bytes": 26543,
-      "originating_pr_number": 385,
-      "governing_requirement": "PR #385: allow Batch 2 manifest retrieval 268 ceiling in ContinuousOutboundSession (#165)"
-    },
-    "analyst_dashboard/data/market_db.py": {
-      "operation": "M",
-      "sha256": "92693f0ccfd17294157e995064ec334ef61d9930b613b9b2c0efff6f63361149",
-      "size_bytes": 40628,
-      "originating_pr_number": 374,
-      "governing_requirement": "PR #374: add accession_number column and anti-masking POINT_IN_TIME selector in get_factor_snapshot (#165)"
-    },
-    "analyst_dashboard/research/sourced_fundamentals/snapshot_bridge.py": {
-      "operation": "A",
-      "sha256": "03c69a53b0c49d41649cb9b34816e27363c25e106d123a1ed1ab3d8f23fe0773",
-      "size_bytes": 6904,
-      "originating_pr_number": 374,
-      "governing_requirement": "PR #374: NVDA-only offline 10-Q snapshot bridge with HOLD_SEC_001 preservation (#165)"
-    },
-    "tests/test_nvda_sec_fundamentals_snapshot_bridge.py": {
-      "operation": "A",
-      "sha256": "43e359590c7cadcb6d243454e6d757b6db883b94c108c3a5d97afed1665c7cb9",
-      "size_bytes": 12635,
-      "originating_pr_number": 374,
-      "governing_requirement": "PR #374: real-route disposable DB, selector, historical, and stale-evidence regressions (#165)"
-    },
-    "analyst_dashboard/analyzers/decision_trace.py": {
-      "operation": "M",
-      "sha256": "8b779e80a48189f7fce79021d6182a96270ab48297a0314f3284aa93915c4141",
-      "size_bytes": 19256,
-      "originating_pr_number": 386,
-      "governing_requirement": "PR #386: verified-only 10-Q fundamentals and separate certified/parsed Smart Money counts in decisionTrace (#165)"
-    },
-    "tests/test_setup_validity_and_stop_out_context.py": {
-      "operation": "A",
-      "sha256": "a9ce6c09f04a6de56562727c056cd60ffa2831ff94ba6bed9aca8da663c4b4b2",
-      "size_bytes": 7658,
-      "originating_pr_number": 375,
-      "governing_requirement": "PR #375: live NVDA delayed-quote, confirmed setup breach, and tracked position stop-out tests (#165)"
-    },
-    "docs/research/UB-ARX-EXPANSION-BATCH2-10-ISSUER-MANIFEST.json": {
-      "operation": "A",
-      "sha256": "a762b9cf1e59b4410e54facd96ec2d47fcc7115b5c5828b6721ce90af621f2db",
-      "size_bytes": 1375,
-      "originating_pr_number": 378,
-      "governing_requirement": "PR #378: Batch 2 10-issuer expansion discovery manifest fixture (#165)"
-    },
-    "tests/test_expansion_manifest_discovery.py": {
-      "operation": "A",
-      "sha256": "df379b80a37633acc4f76ae0f58bd1f5d7314effe37b2bd697b43077db7b5eac",
-      "size_bytes": 30623,
-      "originating_pr_number": 383,
-      "governing_requirement": "PR #383: Batch 2 manifest post-holdback replay with separate auditable budget (#165)"
-    },
-    "tests/test_brkb_scoped_reader_exclusion.py": {
-      "operation": "A",
-      "originating_pr_number": 379,
-      "governing_requirement": "PR #379: unit and PG16 tests for 17-to-13 BRK-B scoped exclusion and isolation (#165)",
-      "sha256": "36f2e2551e9cdee4a988147de43817b79aac6d3771c43eeb85e4f8eecb059a3d",
-      "size_bytes": 19686
-    },
-    "analyst_dashboard/smart_money/form4_parser.py": {
-      "operation": "M",
-      "originating_pr_number": 380,
-      "governing_requirement": "PR #380: add normalize_cik and verify_form4_xml_issuer_cik fail-closed guard (#165)",
-      "sha256": "39b280c61f8e7490167a1e2e6b980c25a89cded3033ff72cb858eea5f9908bab",
-      "size_bytes": 18654
-    },
-    "tests/test_issuer_cik_guard_and_allowlist.py": {
-      "operation": "A",
-      "originating_pr_number": 380,
-      "governing_requirement": "PR #380: unit tests for issuer-CIK guard and per-ticker allowlist (#165)",
-      "sha256": "33cad7af754023713d78517d1538adf6436e82a19f33ed103c0116ddcbbccbd8",
-      "size_bytes": 12727
-    },
-    "analyst_dashboard/smart_money/canary_runner.py": {
-      "operation": "A",
-      "originating_pr_number": 380,
-      "governing_requirement": "PR #380: issuer-CIK guard, direct-insert protection, and stub XML alignment (#165)",
-      "sha256": "36020588bb0b9fbd32241d58003fef7f619c1e10efb8d5584f39e913a0ecb9cb",
-      "size_bytes": 86820
-    },
-    "analyst_dashboard/smart_money/pilot_runner.py": {
-      "operation": "A",
-      "originating_pr_number": 380,
-      "governing_requirement": "PR #380: issuer-CIK guard, direct-insert protection, and stub XML alignment (#165)",
-      "sha256": "b829859ea3867dd7331de90141ec85f4687fda6896282b0c6e0e70e45fc649b2",
-      "size_bytes": 43315
-    },
-    "tests/test_smart_money_backup_automation.py": {
-      "operation": "A",
-      "originating_pr_number": 380,
-      "governing_requirement": "PR #380: issuer-CIK guard, direct-insert protection, and stub XML alignment (#165)",
-      "sha256": "8a518ff8845da934dff5f1a1f6a67e967886f68be0e06350ea28bbb3164f2973",
-      "size_bytes": 9144
-    },
-    "tests/test_smart_money_backup_containment_fault_injection.py": {
-      "operation": "A",
-      "originating_pr_number": 380,
-      "governing_requirement": "PR #380: issuer-CIK guard, direct-insert protection, and stub XML alignment (#165)",
-      "sha256": "3e5b0a0c48a436124ae3a4df7db831b3d15e74a96ab663b51ca99f23d4e0a954",
-      "size_bytes": 15964
-    },
-    "tests/test_smart_money_backup_containment_postgres_integration.py": {
-      "operation": "A",
-      "originating_pr_number": 380,
-      "governing_requirement": "PR #380: issuer-CIK guard, direct-insert protection, and stub XML alignment (#165)",
-      "sha256": "99999c278781ea8de2f35612ae64f03876e1e71215b5cea9b5cf98cbbc3eb116",
-      "size_bytes": 13044
-    },
     "tests/test_smart_money_nvda_canary_runner.py": {
       "operation": "A",
       "originating_pr_number": 380,
@@ -1374,47 +1411,13 @@
       "sha256": "a648a7b77d46fb6ec176e6808e582c7069e67200ff0b4687ee14ff086a9e7141",
       "size_bytes": 22212
     },
-    "docs/research/UB-ARX-BRKB-90D-REFRESH-MANIFEST.json": {
-      "operation": "A",
-      "originating_pr_number": 382,
-      "governing_requirement": "PR #382: manifest-bound BRK-B holdback re-enumeration helper (#165)",
-      "sha256": "57394eef713868fab0bdbefd57fbba6472e183b46fe23845cd0d1e60d432e7a0",
-      "size_bytes": 1233
-    },
-    "docs/research/UB-ARX-EXPANSION-BATCH2-243-RETRIEVAL-MANIFEST.json": {
-      "operation": "A",
-      "originating_pr_number": 384,
-      "governing_requirement": "PR #384: Batch 2 243-target retrieval manifest, 268 ceiling, and ADM 4/A hold (#165)",
-      "sha256": "dd0be14c531304239800f786ea38f8a0853fa76fa6f91bd19a89d080c3b3c020",
-      "size_bytes": 90998
-    },
-    "tests/test_nvda_evidence_display_and_radar_parity.py": {
-      "operation": "A",
-      "sha256": "745f87339e79c8ed79009c12249453d60bbe42efe45dbd43704b201f18787f14",
-      "size_bytes": 35977,
-      "originating_pr_number": 387,
-      "governing_requirement": "PR #386: NVDA 16/17/47 receipt-inventory fixture, verified 10-Q trace/scoring, Radar/Analytics parity, FOX 26-filing case, and price/stop basis regressions (#165)"
-    },
-    "frontend/components/__tests__/NvdaEvidenceDisplayContract.test.tsx": {
-      "operation": "A",
-      "originating_pr_number": 387,
-      "governing_requirement": "PR #386: Vitest regression verifying API-supplied insider net flow label, 16/17/47 counts, priceBasis, and snapshotAsOfDate",
-      "sha256": "399f73d2f67cd955d3b876120e14c3e8ceaca8efdbb9f3910c177423c3065b66",
-      "size_bytes": 10161
-    },
-    "frontend/components/terminal/SharedExecutionLadder.tsx": {
+    "tests/test_smart_money_two_issuer_trial.py": {
       "operation": "M",
-      "originating_pr_number": 387,
-      "governing_requirement": "PR #387: label API stop denominators and separate Smart Money score driver (display-only)",
-      "sha256": "9faf92a8e7d79d166a19bab4e6d681ca6a653dc761ed66c565b0590e4b8e1f09",
-      "size_bytes": 16689
-    },
-    "frontend/components/workstation/ExecutionCorridor.tsx": {
-      "operation": "M",
-      "originating_pr_number": 387,
-      "governing_requirement": "PR #387: label API stop denominators and separate Smart Money score driver (display-only)",
-      "sha256": "25abbbdc8506fcc6bdcf529ee79af3c8da9392629132139daf14e3cf40dcf526",
-      "size_bytes": 9464
+      "originating_pr_number": 345,
+      "originating_commit": "ad0108205ac78562a429c79b75842e0d1ba7df63",
+      "governing_requirement": "PR #348: Offline PARTIAL Smart Money preview snapshot, gap reconciliation, and activation/rollback (Issue #165)",
+      "sha256": "d09bf2c7401a71b62a4d6c893769f3bb80551b4d4b4320c77a852a2f7f20596e",
+      "size_bytes": 112650
     }
   },
   "qualification_framework_files": {
@@ -1425,8 +1428,8 @@
     },
     "scripts/release/rq02_diff_integrity.py": {
       "description": "Hardened diff integrity validation with approved PR registry through PR #386 (incl. #364, #369..#385)",
-      "sha256": "e681bad8ad59cc0ef2d2b5ca8a31cbfe66b3b2be48bcade3427a1da9dd35dbe5",
-      "size_bytes": 58471
+      "sha256": "81e18c6f0446feb9c15abafbb63f353e0af50b5b21bd51045144f0e52a96bfb9",
+      "size_bytes": 58476
     },
     "scripts/release/rq03_backend_regression.py": {
       "description": "Backend regression runner including Cornish-Fisher, Radar, and ApiKeyAuth routing security test suites",

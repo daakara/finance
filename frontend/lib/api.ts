@@ -1028,6 +1028,20 @@ export function formatStopDistanceLabel(
   return `${formattedPct} ${formatStopDistanceDenominator(denominator)}`;
 }
 
+export function formatSetupBracketStopDistance(
+  apiStopLossPct?: number | null,
+  denominator?: string | null,
+  sizingStopDistancePct?: number | null
+): string {
+  if (typeof apiStopLossPct === "number" && Number.isFinite(apiStopLossPct) && apiStopLossPct !== 0) {
+    return formatStopDistanceLabel(apiStopLossPct, denominator ?? "PLANNED_ENTRY");
+  }
+  if (typeof sizingStopDistancePct === "number" && Number.isFinite(sizingStopDistancePct) && sizingStopDistancePct > 0) {
+    return `-${sizingStopDistancePct.toFixed(1)}% from planned entry`;
+  }
+  return "--";
+}
+
 export function normalizeRadarCapabilities(
   incoming?: Partial<RadarCapabilities> | null
 ): RadarCapabilities {

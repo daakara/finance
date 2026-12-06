@@ -9,9 +9,11 @@ import OptimalEntryExitCard from "../OptimalEntryExitCard";
 import {
   AnalyticsResponse,
   formatPriceObservationDate,
+  formatSetupBracketStopDistance,
   formatStopDistanceLabel,
 } from "../../lib/api";
 import { generateQuantitativeInsight } from "../../lib/insightGenerator";
+import { resolveRadarCandidateRationale } from "../../lib/radarPresentation";
 
 vi.mock("../../components/InfoTooltip", () => ({
   default: () => <span data-testid="info-tooltip" />,
@@ -280,5 +282,57 @@ describe("NVDA evidence display contract", () => {
     render(<CompositeConvictionCard symbol="FOX" data={foxAnalytics} userRole="LONG_TERM" />);
     expect(screen.getByText(/C-Suite Executive purchased \$10\.3M USD on open market/i)).toBeTruthy();
     expect(screen.getByText(/Aggregate insider net flow is -\$0\.4M/i)).toBeTruthy();
+  });
+
+  it("never renders -+0.0% on /setups FOX bracket stop and uses API stop metadata", () => {
+    expect(formatSetupBracketStopDistance(-6.44, "PLANNED_ENTRY", 0)).toBe("-6.44% from planned entry");
+    expect(formatSetupBracketStopDistance(null, null, 0)).toBe("--");
+    expect(formatSetupBracketStopDistance(undefined, undefined, 0)).not.toContain("-+0.0%");
+
+    const setupsPageSrc = fs.readFileSync(
+      path.resolve(__dirname, "../../app/setups/page.tsx"),
+      "utf-8"
+    );
+    expect(setupsPageSrc).not.toContain("-{formatPct(");
+    expect(setupsPageSrc).toContain("formatSetupBracketStopDistance");
+  });
+
+  it("traces FOX on-demand Radar Form 4 rationale to verified SEC Form 4 source and cutoff", () => {
+    const foxVerified = resolveRadarCandidateRationale({
+      ticker: "FOX",
+      sector: "Communication Services",
+      vcpStage: "Minervini VCP (Volatility Contraction Pattern)",
+      categories: ["VCP", "SMART_MONEY"],
+      executionStatus: "IN_BUY_ZONE",
+      smartMoneyEvidenceState: "VERIFIED",
+      smartMoneyEvidenceSource: "SEC Form 4",
+      smartMoneyEvidenceCutoff: "2026-12-05T00:12:38Z",
+      smartMoneyCertifiedFilingsCount: 26,
+      smartMoneyParsedTransactionsCount: 46,
+      smartMoneyScoreDriver: "C-Suite Executive purchased $10.3M USD on open market.",
+      smartMoneyAggregateNetFlowUsd: -350609.44,
+    });
+    expect(foxVerified.summary).toContain("SEC Form 4");
+    expect(foxVerified.summary).toContain("$10.3M");
+    expect(foxVerified.summary).toContain("-$0.4M aggregate insider net flow");
+    expect(foxVerified.summary).toContain("26 certified filings / 46 parsed transactions");
+    expect(foxVerified.summary).toContain("cutoff 2026-12-05T00:12:38Z");
+    expect(foxVerified.summary).not.toContain("Form 4 filing transactions unverified");
+
+    const unverifiedFallback = resolveRadarCandidateRationale({
+      ticker: "FOX",
+      categories: ["VCP", "SMART_MONEY"],
+      executionStatus: "IN_BUY_ZONE",
+      smartMoneyEvidenceState: null,
+    });
+    expect(unverifiedFallback.summary).toContain("Form 4 filing transactions unverified");
+
+    const radarPageSrc = fs.readFileSync(
+      path.resolve(__dirname, "../../app/radar/page.tsx"),
+      "utf-8"
+    );
+    expect(radarPageSrc).toContain('rawPriceBasis === "COMPLETED_SESSION_CLOSE"');
+    expect(radarPageSrc).toContain("smartMoneyEvidenceCutoff:");
+    expect(radarPageSrc).toContain("smartMoneyAggregateNetFlowUsd:");
   });
 });

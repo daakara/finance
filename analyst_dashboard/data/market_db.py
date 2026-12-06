@@ -1,6 +1,7 @@
 import sqlite3
 import os
 import json
+import math
 import time
 import functools
 import logging
@@ -254,56 +255,91 @@ class MarketDatabaseEngine:
         finally:
             conn.close()
 
+    @staticmethod
+    def _parse_valid_ohlcv_row(
+        open_val: Any,
+        high_val: Any,
+        low_val: Any,
+        close_val: Any,
+        volume_val: Any = 0,
+    ) -> Optional[Tuple[float, float, float, float, int]]:
+        """Validate OHLC prices are finite positive numbers and coerce volume safely."""
+        parsed: List[float] = []
+        for val in (open_val, high_val, low_val, close_val):
+            if val is None or isinstance(val, bool):
+                return None
+            try:
+                num = float(val)
+            except (ValueError, TypeError):
+                return None
+            if not math.isfinite(num) or num <= 0.0:
+                return None
+            parsed.append(round(num, 2))
+
+        vol = 0
+        if volume_val is not None and not isinstance(volume_val, bool):
+            try:
+                vol_num = float(volume_val)
+                if math.isfinite(vol_num) and vol_num >= 0.0:
+                    vol = int(vol_num)
+            except (ValueError, TypeError):
+                vol = 0
+
+        return parsed[0], parsed[1], parsed[2], parsed[3], vol
+
     @retry_sqlite()
     def save_daily_candles(self, symbol: str, data: Any):
         """Save OHLCV candles (pandas DataFrame or list of dicts) to database."""
         if data is None:
             return
         upper = symbol.upper().strip()
+        rows_to_save: List[Tuple[str, float, float, float, float, int]] = []
+        if pd is not None and isinstance(data, pd.DataFrame):
+            if data.empty:
+                return
+            for idx, row in data.iterrows():
+                date_str = idx.strftime("%Y-%m-%d") if hasattr(idx, "strftime") else str(idx).split("T")[0]
+                ohlcv = self._parse_valid_ohlcv_row(
+                    row["Open"],
+                    row["High"],
+                    row["Low"],
+                    row["Close"],
+                    row.get("Volume", 0),
+                )
+                if ohlcv is None:
+                    logger.warning(f"Skipping invalid OHLCV candle for {upper} on {date_str}")
+                    continue
+                rows_to_save.append((date_str, *ohlcv))
+        elif isinstance(data, list):
+            for item in data:
+                date_str = str(item.get("time") or item.get("trade_date") or item.get("date")).split("T")[0]
+                ohlcv = self._parse_valid_ohlcv_row(
+                    item.get("open", item.get("Open")),
+                    item.get("high", item.get("High")),
+                    item.get("low", item.get("Low")),
+                    item.get("close", item.get("Close")),
+                    item.get("volume", item.get("Volume", 0)),
+                )
+                if ohlcv is None:
+                    logger.warning(f"Skipping invalid OHLCV candle for {upper} on {date_str}")
+                    continue
+                rows_to_save.append((date_str, *ohlcv))
+        if not rows_to_save:
+            return
+
         conn = self._get_connection()
         try:
             with conn:
                 cursor = conn.cursor()
-                if pd is not None and isinstance(data, pd.DataFrame):
-                    if data.empty:
-                        return
-                    for idx, row in data.iterrows():
-                        date_str = idx.strftime("%Y-%m-%d") if hasattr(idx, "strftime") else str(idx).split("T")[0]
-                        cursor.execute("""
-                            INSERT OR REPLACE INTO asset_ohlcv_daily (symbol, trade_date, open, high, low, close, volume)
-                            VALUES (?, ?, ?, ?, ?, ?, ?)
-                        """, (
-                            upper,
-                            date_str,
-                            round(float(row["Open"]), 2),
-                            round(float(row["High"]), 2),
-                            round(float(row["Low"]), 2),
-                            round(float(row["Close"]), 2),
-                            int(row.get("Volume", 0)),
-                        ))
-                        # Prevent contradictory candle provenance after legacy replacement (PREFLIGHT-001 Target 5)
-                        cursor.execute("""
-                            DELETE FROM asset_ohlcv_provenance WHERE symbol = ? AND trade_date = ?
-                        """, (upper, date_str))
-                elif isinstance(data, list):
-                    for item in data:
-                        date_str = str(item.get("time") or item.get("trade_date") or item.get("date")).split("T")[0]
-                        cursor.execute("""
-                            INSERT OR REPLACE INTO asset_ohlcv_daily (symbol, trade_date, open, high, low, close, volume)
-                            VALUES (?, ?, ?, ?, ?, ?, ?)
-                        """, (
-                            upper,
-                            date_str,
-                            round(float(item.get("open", item.get("Open", 0.0))), 2),
-                            round(float(item.get("high", item.get("High", 0.0))), 2),
-                            round(float(item.get("low", item.get("Low", 0.0))), 2),
-                            round(float(item.get("close", item.get("Close", 0.0))), 2),
-                            int(item.get("volume", item.get("Volume", 0))),
-                        ))
-                        # Prevent contradictory candle provenance after legacy replacement (PREFLIGHT-001 Target 5)
-                        cursor.execute("""
-                            DELETE FROM asset_ohlcv_provenance WHERE symbol = ? AND trade_date = ?
-                        """, (upper, date_str))
+                for date_str, o_val, h_val, l_val, c_val, vol in rows_to_save:
+                    cursor.execute("""
+                        INSERT OR REPLACE INTO asset_ohlcv_daily (symbol, trade_date, open, high, low, close, volume)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """, (upper, date_str, o_val, h_val, l_val, c_val, vol))
+                    # Prevent contradictory candle provenance after legacy replacement (PREFLIGHT-001 Target 5)
+                    cursor.execute("""
+                        DELETE FROM asset_ohlcv_provenance WHERE symbol = ? AND trade_date = ?
+                    """, (upper, date_str))
         finally:
             conn.close()
 
